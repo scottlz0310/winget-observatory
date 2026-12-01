@@ -182,8 +182,12 @@ export function summarizeReviewFeedback(params: {
   };
 }
 
+function formatSingleLine(text: string): string {
+  return text.replace(/\r?\n/g, " ");
+}
+
 function escapeMarkdownCell(text: string): string {
-  return text.replace(/\\/g, "\\\\").replace(/\|/g, "\\|").replace(/\r?\n/g, " ");
+  return formatSingleLine(text).replace(/\\/g, "\\\\").replace(/\|/g, "\\|");
 }
 
 function formatExcerpt(body: string, maxLength = 280): string {
@@ -297,7 +301,7 @@ export function formatReviewFeedbackMarkdown(params: {
       const dateStr = formatJstDate(Date.parse(rec.mergedAt ?? rec.closedAt ?? rec.updatedAt));
       const firstTimerBadge = rec.isFirstTimeAuthor === true ? " / 初回作者" : "";
       lines.push(
-        `- **[#${rec.number}](${rec.url})** ${escapeMarkdownCell(rec.title)} (${rec.state}, ${dateStr}${installerTag ? `, \`${installerTag}\`` : ""}${firstTimerBadge})`,
+        `- **[#${rec.number}](${rec.url})** ${formatSingleLine(rec.title)} (${rec.state}, ${dateStr}${installerTag ? `, \`${installerTag}\`` : ""}${firstTimerBadge})`,
       );
 
       for (const item of rec.feedbackItems.slice(0, 3)) {
