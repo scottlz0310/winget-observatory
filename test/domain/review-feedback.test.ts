@@ -1369,4 +1369,34 @@ describe("review-feedback domain logic", () => {
       filterReviewFeedbackRecords([closedNegatedWithLabel], { blockingOnly: true }),
     ).toHaveLength(0);
   });
+
+  test("formatReviewFeedbackMarkdown は事例一覧のタイトル内インラインコードを変形せず、テーブルセルのみエスケープする", () => {
+    const record = buildReviewFeedbackEntry({
+      pr: makeBasePr({
+        number: 900099,
+        url: "https://github.com/microsoft/winget-pkgs/pull/900099",
+        title: "New package: `C:\\Tools\\App` 1.0\nline2",
+      }),
+      installer: parseInstallerManifestMetadata([
+        { path: "a.installer.yaml", text: "InstallerType: portable\\zip|x\n" },
+      ]),
+      isFirstTimeAuthor: true,
+      collectedAt: "2026-11-27T00:00:00.000Z",
+    }) as ReviewFeedbackRecord;
+
+    const summary = summarizeReviewFeedback({
+      repository: "microsoft/winget-pkgs",
+      records: [record],
+      generatedAt: "2026-11-27T00:00:00.000Z",
+    });
+    const md = formatReviewFeedbackMarkdown({ summary, records: [record] });
+
+    // テーブル外の事例一覧では Windows パスを含むインラインコードがそのまま維持され、改行のみ空白化される
+    expect(md).toContain(
+      "**[#900099](https://github.com/microsoft/winget-pkgs/pull/900099)** New package: `C:\\Tools\\App` 1.0 line2",
+    );
+    expect(md).not.toContain("`C:\\\\Tools\\\\App`");
+    // テーブルセル内はバックスラッシュ・パイプがエスケープされる
+    expect(md).toContain("| `portable\\\\zip\\|x` |");
+  });
 });
