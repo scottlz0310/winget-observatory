@@ -1,4 +1,4 @@
-import { describe, expect, test } from "bun:test";
+import { afterEach, beforeEach, describe, expect, setSystemTime, test } from "bun:test";
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -10,6 +10,12 @@ import { parseSampleCache, serializeSampleCacheEntries } from "../../src/domain/
 import type { SampleCacheEntry } from "../../src/models/sample-cache";
 
 describe("CLI: 過去実績との比較・ライバル PR", () => {
+  beforeEach(() => {
+    setSystemTime(new Date("2026-11-15T00:00:00Z"));
+  });
+  afterEach(() => {
+    setSystemTime();
+  });
   const labels = ["New-Package", "Azure-Pipeline-Passed", "Validation-Completed"].map((name) => ({
     name,
   }));

@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, test } from "bun:test";
+import { afterEach, beforeEach, describe, expect, setSystemTime, test } from "bun:test";
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -123,11 +123,13 @@ describe("CLI: マージ済み PR のサンプルキャッシュ", () => {
       .map((l) => JSON.parse(l));
 
   beforeEach(() => {
+    setSystemTime(new Date("2026-11-15T00:00:00Z"));
     dir = mkdtempSync(join(tmpdir(), "winget-sample-cache-"));
     cachePath = join(dir, "merged-samples.jsonl");
     calls = { timeline: [], detail: [] };
   });
   afterEach(() => {
+    setSystemTime();
     rmSync(dir, { recursive: true, force: true });
   });
 
