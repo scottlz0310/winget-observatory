@@ -183,7 +183,7 @@ export function summarizeReviewFeedback(params: {
 }
 
 function escapeMarkdownCell(text: string): string {
-  return text.replace(/\|/g, "\\|").replace(/\r?\n/g, " ");
+  return text.replace(/\\/g, "\\\\").replace(/\|/g, "\\|").replace(/\r?\n/g, " ");
 }
 
 function formatExcerpt(body: string, maxLength = 280): string {

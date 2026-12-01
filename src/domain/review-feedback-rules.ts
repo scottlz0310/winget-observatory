@@ -10,6 +10,7 @@ import type {
   ReviewFeedbackCategoryId,
   ReviewFeedbackComment,
 } from "../models/review-feedback";
+import { stripHtmlComments } from "./html-comments";
 import { isCiRerunCommandComment } from "./intervention";
 
 /** カテゴリ定義（表示ラベルとキーワードルール） */
@@ -172,7 +173,7 @@ export function isPolicyCommandOnlyComment(body: string | null | undefined): boo
   if (typeof body !== "string") {
     return false;
   }
-  const normalized = body.replace(/<!--[\s\S]*?-->/g, "").trim();
+  const normalized = stripHtmlComments(body).trim();
   if (!normalized) {
     return true;
   }
@@ -187,7 +188,7 @@ export function isWingetbotCommandOnlyComment(body: string | null | undefined): 
   if (typeof body !== "string") {
     return false;
   }
-  const normalized = body.replace(/<!--[\s\S]*?-->/g, "").trim();
+  const normalized = stripHtmlComments(body).trim();
   if (!normalized) {
     return false;
   }
@@ -228,10 +229,7 @@ export function isVerifyMemoOnlyComment(body: string | null | undefined): boolea
   if (typeof body !== "string") {
     return false;
   }
-  const normalized = body
-    .replace(/<!--[\s\S]*?-->/g, "")
-    .replace(/\r\n/g, "\n")
-    .trim();
+  const normalized = stripHtmlComments(body).replace(/\r\n/g, "\n").trim();
   if (!normalized) {
     return false;
   }
@@ -274,7 +272,7 @@ export function isStaleCloseCommandOnlyComment(body: string | null | undefined):
   if (typeof body !== "string") {
     return false;
   }
-  const normalized = body.replace(/<!--[\s\S]*?-->/g, "").trim();
+  const normalized = stripHtmlComments(body).trim();
   return /^Close\s+with\s+reason\s*:\s*Stale\s*;?$/i.test(normalized);
 }
 
@@ -285,7 +283,7 @@ export function isFalsePositiveNoteOnlyComment(body: string | null | undefined):
   if (typeof body !== "string") {
     return false;
   }
-  const normalized = body.replace(/<!--[\s\S]*?-->/g, "").trim();
+  const normalized = stripHtmlComments(body).trim();
   return /^`[^`\r\n]+`\s*-\s*False\s+Positive\s+match\b[^\r\n]*$/i.test(normalized);
 }
 
@@ -322,10 +320,7 @@ export function isAutomaticValidationNoiseComment(body: string | null | undefine
   if (typeof body !== "string") {
     return false;
   }
-  const normalized = body
-    .replace(/<!--[\s\S]*?-->/g, "")
-    .replace(/\r\n/g, "\n")
-    .trim();
+  const normalized = stripHtmlComments(body).replace(/\r\n/g, "\n").trim();
   const lines = normalized.split("\n");
   const firstLine = lines[0]?.trim() ?? "";
   const headerMatch = /^Automatic\s+Validation\s+ended\s+with\s*:(.*)$/i.exec(firstLine);
@@ -366,7 +361,7 @@ export function isFeedbackNoiseComment(body: string | null | undefined): boolean
   if (typeof body !== "string") {
     return true;
   }
-  const normalized = body.replace(/<!--[\s\S]*?-->/g, "").trim();
+  const normalized = stripHtmlComments(body).trim();
   if (!normalized) {
     return true;
   }
@@ -463,10 +458,7 @@ export function isAuthorNoiseComment(body: string | null | undefined): boolean {
   if (typeof body !== "string") {
     return true;
   }
-  const normalized = body
-    .replace(/<!--[\s\S]*?-->/g, "")
-    .replace(/\r\n/g, "\n")
-    .trim();
+  const normalized = stripHtmlComments(body).replace(/\r\n/g, "\n").trim();
   if (!normalized) {
     return true;
   }

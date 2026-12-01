@@ -9,6 +9,7 @@ import type {
   PrInterventionSummary,
 } from "../models/depths";
 import { DAY_MS, round1 } from "./formatters";
+import { stripHtmlComments } from "./html-comments";
 
 export type { FirstReviewCohortCandidate } from "./mainstream-cohort";
 export {
@@ -148,7 +149,7 @@ export function isCiRerunCommandComment(body: string | null | undefined): boolea
   if (typeof body !== "string") {
     return false;
   }
-  const normalized = body.replace(/<!--[\s\S]*?-->/g, "").trim();
+  const normalized = stripHtmlComments(body).trim();
   return CI_RERUN_COMMAND_PATTERN.test(normalized);
 }
 
@@ -182,10 +183,7 @@ function hasManualAppendInDeterministicBody(body: string): boolean {
   if (markerIdx >= 0) {
     const closeIdx = body.indexOf(")", markerIdx);
     if (closeIdx >= 0) {
-      const trailing = body
-        .slice(closeIdx + 1)
-        .replace(/<!--[\s\S]*?-->/g, "")
-        .trim();
+      const trailing = stripHtmlComments(body.slice(closeIdx + 1)).trim();
       if (trailing.length > 0) {
         return true;
       }
