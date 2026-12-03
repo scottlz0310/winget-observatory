@@ -13,6 +13,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `src/domain/html-comments.ts`, `src/domain/intervention.ts`, `src/domain/review-feedback-rules.ts`, `src/domain/review-feedback-report.ts`: コメント正規化の HTML コメント除去を共通ヘルパー `stripHtmlComments`（反復スキャン方式）へ集約し、`escapeMarkdownCell` でバックスラッシュのエスケープを追加（#172）
 - `.github/workflows/release.yml`, `.github/workflows/verify-npm-release.yml`, `packages/verify-gate/scripts/verify-published-package.ts`: npm 公開（`publish-npm` / GitHub Release `finalize`）と npm レジストリ反映後の事後照合・実インストール検証を別ワークフロー（`Verify npm Release`）へ責務分離し、npm 側の非同期反映ラグでリリース公開が止まらない構成へ変更。`verify-published-package.ts` に `--wait-seconds` / `--poll-interval-seconds` 待機オプションを追加し、未反映タイムアウト（終了コード `4`）と改ざん・SLSA provenance 不一致等の検証失敗（終了コード `1`・即失敗）を明確に分離
 
+### Fixed
+
+- `packages/verify-gate/src/sandbox-plan.ts`: Windows Sandbox テンプレートの XML 要素名を `<VGpu>` から正規の `<vGPU>` へ修正し、vGPU 無効化が実機で無視される不具合を解消。あわせて `verify-inside-sandbox.ps1` の `winget uninstall` を `--manifest $ManifestDir --silent --accept-source-agreements --disable-interactivity` 第一選択（失敗時は `--id $PackageIdentifier --silent --accept-source-agreements --disable-interactivity` へフォールバック）へ修正し、カタログ未登録の新規パッケージおよび `msstore` ソース契約未同意による誤失敗を解消。ホスト側ランチャー（`run-sandbox-test.ps1`）に Windows 11 24H2+ MSIX 版 Sandbox 終了手順（`wsb list` / `wsb stop --id <id>`）の案内を追加（#168）
+
 ## [0.7.0] - 2026-11-27
 
 ### Added

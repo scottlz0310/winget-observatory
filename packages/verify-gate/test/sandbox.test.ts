@@ -167,7 +167,8 @@ describe("Windows Sandbox integration (sandbox-plan & sandbox-evaluator)", () =>
       outputHostDir: "C:\\out\\dir",
       enableVgpu: true,
     });
-    expect(xml).toContain("<VGpu>Enable</VGpu>");
+    expect(xml).toContain("<vGPU>Enable</vGPU>");
+    expect(xml).not.toContain("<VGpu>");
     expect(xml).toContain("<HostFolder>C:\\work\\a&amp;b</HostFolder>");
     expect(xml).toContain("<ReadOnly>true</ReadOnly>");
   });
@@ -204,12 +205,14 @@ describe("Windows Sandbox integration (sandbox-plan & sandbox-evaluator)", () =>
       expect(prepared.hostLauncherPath).toBe(join(outDir, "run-sandbox-test.ps1"));
       const launcherText = readFileSync(prepared.hostLauncherPath, "utf8");
       expect(launcherText).toContain("wsb.exe");
+      expect(launcherText).toContain("wsb stop --id <id>");
       expect(launcherText).toContain("Containers-DisposableClientVM");
       expect(launcherText).toContain("winget-verify-gate sandbox eval");
       expect(prepared.recommendedOfficialCommand).toContain("SandboxTest.ps1");
 
       const wsbText = readFileSync(prepared.wsbPath, "utf8");
-      expect(wsbText).toContain("<VGpu>Disable</VGpu>");
+      expect(wsbText).toContain("<vGPU>Disable</vGPU>");
+      expect(wsbText).not.toContain("<VGpu>");
       expect(wsbText).toContain("verify-inside-sandbox.ps1");
 
       const scriptBytes = readFileSync(prepared.sandboxScriptPath);
@@ -224,6 +227,12 @@ describe("Windows Sandbox integration (sandbox-plan & sandbox-evaluator)", () =>
         "'https://github.com/example/myapp/releases/download/v1.2.3/myapp-setup.exe'",
       );
       expect(scriptText).toContain("winget settings --enable LocalManifestFiles");
+      expect(scriptText).toContain(
+        "winget uninstall --manifest $ManifestDir --silent --accept-source-agreements --disable-interactivity",
+      );
+      expect(scriptText).toContain(
+        "winget uninstall --id $PackageIdentifier --silent --accept-source-agreements --disable-interactivity",
+      );
       expect(scriptText).toContain("installedArchitecture = $installedArchitecture");
       expect(scriptText).toContain("$SkipUninstall = $true");
       expect(scriptText).toContain("'extra-cmd'");
@@ -271,6 +280,20 @@ describe("Windows Sandbox integration (sandbox-plan & sandbox-evaluator)", () =>
         expect(psOut).toContain("R4=https://example.invalid/App.exe");
         expect(psOut).toContain("R5=https://example.invalid/app.exe");
         expect(psOut).toContain("R6=https://example.invalid/dl?token=abc");
+
+        // 生成した 2 つの PowerShell スクリプトに Windows PowerShell 5.1 構文エラーがないこと
+        const parseCheck = [
+          "$errors = $null",
+          `[System.Management.Automation.Language.Parser]::ParseFile('${prepared.sandboxScriptPath.replace(/'/g, "''")}', [ref]$null, [ref]$errors) | Out-Null`,
+          "if ($errors.Count -gt 0) { throw ($errors | Out-String) }",
+          `[System.Management.Automation.Language.Parser]::ParseFile('${prepared.hostLauncherPath.replace(/'/g, "''")}', [ref]$null, [ref]$errors) | Out-Null`,
+          "if ($errors.Count -gt 0) { throw ($errors | Out-String) }",
+        ].join("\n");
+        const parseProc = Bun.spawnSync(["powershell.exe", "-NoProfile", "-Command", parseCheck], {
+          stdout: "pipe",
+          stderr: "pipe",
+        });
+        expect(parseProc.exitCode).toBe(0);
       }
 
       // シングルクォートを含む特殊引数でも安全にエスケープされる
