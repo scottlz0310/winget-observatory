@@ -95,7 +95,7 @@ function renderBottomRowTable(
     elapsedBasis === "created" ? "<th>起票からの経過</th>" : "<th>更新からの経過</th>";
   return `
     <div class="table-scroll">
-      <table>
+      <table class="matrix-bottom-table">
         <thead>
           <tr>
             <th>順位</th>
@@ -239,7 +239,7 @@ function renderMainstreamCohortView(params: {
       : "";
     return `
       <tr>
-        <td style="min-width: 170px;">
+        <td class="matrix-pr-cell">
           <div style="display: flex; align-items: center; gap: 0.35rem; flex-wrap: wrap;">
             <a href="${escapeHtml(item.Url)}" target="_blank" rel="noopener noreferrer" style="font-weight: 600; white-space: nowrap;">#${escapeHtml(item.Number)}</a>
             ${stateBadge}${ftBadge}
@@ -367,7 +367,7 @@ function renderRecentMergedFrontierView(params: {
       : "";
     return `
       <tr>
-        <td style="min-width: 170px;">
+        <td class="matrix-pr-cell">
           <div style="display: flex; align-items: center; gap: 0.35rem; flex-wrap: wrap;">
             <a href="https://github.com/${escapeHtml(repo)}/pull/${escapeHtml(sample.Number)}" target="_blank" rel="noopener noreferrer" style="font-weight: 600; white-space: nowrap;">#${escapeHtml(sample.Number)}</a>
             ${ftBadge}
@@ -498,8 +498,10 @@ export function renderWaitlineMatrixSection(
       </button>
     </div>
 
-    <h3 class="matrix-phase-header">① メンテナ初動（初回人間アクション）</h3>
-    <div class="matrix-phase-grid">
+    <div class="matrix-quadrant-grid">
+      <div class="matrix-phase-column">
+        <h3 class="matrix-phase-header">① メンテナ初動（初回人間アクション）</h3>
+        <div class="matrix-phase-grid">
       <div class="card" style="padding: 1.25rem; border-top: 4px solid #0ea5e9;">
         <h4 style="font-size: 1.05rem; font-weight: 600; color: #0284c7; margin-bottom: 0.4rem;">🎯 初動前線（主戦場ライン・早ければ）</h4>
         <p class="section-note" style="margin-bottom: 0.6rem;">
@@ -559,10 +561,12 @@ export function renderWaitlineMatrixSection(
               : undefined,
         })}
       </div>
-    </div>
+        </div>
+      </div>
 
-    <h3 class="matrix-phase-header">② 最終マージ（FIFO 完了）</h3>
-    <div class="matrix-phase-grid">
+      <div class="matrix-phase-column">
+        <h3 class="matrix-phase-header">② 最終マージ（FIFO 完了）</h3>
+        <div class="matrix-phase-grid">
       <div class="card" style="padding: 1.25rem; border-top: 4px solid var(--primary);">
         <h4 style="font-size: 1.05rem; font-weight: 600; color: var(--primary); margin-bottom: 0.4rem;">🚀 マージ前線（直近マージ実績・早ければ）</h4>
         <p class="section-note" style="margin-bottom: 0.6rem;">
@@ -624,6 +628,8 @@ export function renderWaitlineMatrixSection(
           showCommitCount: true,
           badgeStyle: "background: #dcfce7; color: #15803d; font-weight: 600;",
         })}
+      </div>
+        </div>
       </div>
     </div>
     ${MATRIX_FILTER_INLINE_SCRIPT}

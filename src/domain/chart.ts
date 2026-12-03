@@ -75,8 +75,8 @@ function formatXTick(timeMs: number): string {
   return `${iso.slice(5, 10)} ${iso.slice(11, 16)}`;
 }
 
-const DUAL_WIDTH = 640;
-const DUAL_HEIGHT = 280;
+export const DUAL_CHART_WIDTH = 640;
+export const DUAL_CHART_HEIGHT = 280;
 const DUAL_MARGIN = { left: 56, right: 56, top: 58, bottom: 34 };
 
 function computeAxisBounds(points: ChartPoint[], requestedDecimals?: number) {
@@ -121,8 +121,8 @@ export function renderDualAxisLineChartSvg(options: DualAxisLineChartOptions): s
   const leftBounds = computeAxisBounds(leftPoints, options.leftDecimals);
   const rightBounds = computeAxisBounds(rightPoints, options.rightDecimals);
 
-  const plotW = DUAL_WIDTH - DUAL_MARGIN.left - DUAL_MARGIN.right;
-  const plotH = DUAL_HEIGHT - DUAL_MARGIN.top - DUAL_MARGIN.bottom;
+  const plotW = DUAL_CHART_WIDTH - DUAL_MARGIN.left - DUAL_MARGIN.right;
+  const plotH = DUAL_CHART_HEIGHT - DUAL_MARGIN.top - DUAL_MARGIN.bottom;
   const px = (x: number): number => DUAL_MARGIN.left + ((x - xMin) / (xMax - xMin)) * plotW;
   const pyLeft = (y: number): number =>
     DUAL_MARGIN.top +
@@ -145,11 +145,11 @@ export function renderDualAxisLineChartSvg(options: DualAxisLineChartOptions): s
         : "";
     const rightText =
       rightPoints.length > 0
-        ? `<text x="${num(DUAL_WIDTH - DUAL_MARGIN.right + 6)}" y="${num(y + 4)}" text-anchor="start" style="fill: var(--text-muted)" font-size="11">${xmlEscape(formatYTick(yRightVal, rightBounds.decimals))}</text>`
+        ? `<text x="${num(DUAL_CHART_WIDTH - DUAL_MARGIN.right + 6)}" y="${num(y + 4)}" text-anchor="start" style="fill: var(--text-muted)" font-size="11">${xmlEscape(formatYTick(yRightVal, rightBounds.decimals))}</text>`
         : "";
 
     return (
-      `<line x1="${DUAL_MARGIN.left}" y1="${num(y)}" x2="${num(DUAL_WIDTH - DUAL_MARGIN.right)}" y2="${num(y)}" style="stroke: var(--border-color)" />` +
+      `<line x1="${DUAL_MARGIN.left}" y1="${num(y)}" x2="${num(DUAL_CHART_WIDTH - DUAL_MARGIN.right)}" y2="${num(y)}" style="stroke: var(--border-color)" />` +
       leftText +
       rightText
     );
@@ -161,13 +161,13 @@ export function renderDualAxisLineChartSvg(options: DualAxisLineChartOptions): s
       ? `<text x="${DUAL_MARGIN.left}" y="${DUAL_MARGIN.top - 8}" text-anchor="start" font-size="11" font-weight="600" style="fill: var(--text-muted)">${xmlEscape(options.leftAxisLabel)}</text>`
       : "") +
     (options.rightAxisLabel
-      ? `<text x="${num(DUAL_WIDTH - DUAL_MARGIN.right)}" y="${DUAL_MARGIN.top - 8}" text-anchor="end" font-size="11" font-weight="600" style="fill: var(--text-muted)">${xmlEscape(options.rightAxisLabel)}</text>`
+      ? `<text x="${num(DUAL_CHART_WIDTH - DUAL_MARGIN.right)}" y="${DUAL_MARGIN.top - 8}" text-anchor="end" font-size="11" font-weight="600" style="fill: var(--text-muted)">${xmlEscape(options.rightAxisLabel)}</text>`
       : "");
 
   const xLabels = Array.from({ length: X_TICKS }, (_, i) => {
     const ratio = i / (X_TICKS - 1);
     const anchor = i === 0 ? "start" : i === X_TICKS - 1 ? "end" : "middle";
-    return `<text x="${num(DUAL_MARGIN.left + ratio * plotW)}" y="${DUAL_HEIGHT - 10}" text-anchor="${anchor}" style="fill: var(--text-muted)" font-size="11">${xmlEscape(formatXTick(xMin + (xMax - xMin) * ratio))}</text>`;
+    return `<text x="${num(DUAL_MARGIN.left + ratio * plotW)}" y="${DUAL_CHART_HEIGHT - 10}" text-anchor="${anchor}" style="fill: var(--text-muted)" font-size="11">${xmlEscape(formatXTick(xMin + (xMax - xMin) * ratio))}</text>`;
   }).join("");
 
   const lines = series
@@ -196,7 +196,8 @@ export function renderDualAxisLineChartSvg(options: DualAxisLineChartOptions): s
   const renderLegendRow = (items: typeof series, rowY: number, startX: number) => {
     const useCompact = items.length >= 3;
     const rowStartX = useCompact ? 24 : startX;
-    const stepX = useCompact ? Math.floor((DUAL_WIDTH - rowStartX * 2) / items.length) : 180;
+    const stepX =
+      items.length >= 2 ? Math.floor((DUAL_CHART_WIDTH - rowStartX * 2) / items.length) : 0;
     return items
       .map((s, i) => {
         const x = rowStartX + i * stepX;
@@ -214,7 +215,7 @@ export function renderDualAxisLineChartSvg(options: DualAxisLineChartOptions): s
     renderLegendRow(leftS, 14, DUAL_MARGIN.left) + renderLegendRow(rightS, 32, DUAL_MARGIN.left);
 
   const title = xmlEscape(options.title);
-  return `<svg viewBox="0 0 ${DUAL_WIDTH} ${DUAL_HEIGHT}" role="img" aria-label="${title}" style="width: 100%; height: auto; display: block;"><title>${title}</title>${yGrid}${axisHeaders}${xLabels}${lines}${legend}</svg>`;
+  return `<svg viewBox="0 0 ${DUAL_CHART_WIDTH} ${DUAL_CHART_HEIGHT}" role="img" aria-label="${title}" style="width: 100%; height: auto; display: block;"><title>${title}</title>${yGrid}${axisHeaders}${xLabels}${lines}${legend}</svg>`;
 }
 
 export interface TimelineMarker {
@@ -236,9 +237,9 @@ export interface TimelineOptions {
   overallBand?: { startMs: number; endMs: number };
 }
 
-const TL_WIDTH = 640;
-const TL_HEIGHT = 120;
-const TL_MARGIN = { left: 28, right: 28 };
+export const TIMELINE_WIDTH = 640;
+export const TIMELINE_HEIGHT = 120;
+export const TIMELINE_MARGIN = { left: 28, right: 28 } as const;
 const TL_AXIS_Y = 68;
 /** 隣り合う印のラベルが重ならないよう、段をずらして並べる */
 const TL_LABEL_ROWS = [50, 30];
@@ -263,9 +264,9 @@ export function renderTimelineSvg(options: TimelineOptions): string | null {
   const endMs = Math.max(...markers.map((m) => m.dateMs), ...bandEndpoints, options.nowMs + DAY_MS);
   const span = endMs - options.nowMs;
   const domainEnd = endMs + span * 0.05;
-  const plotW = TL_WIDTH - TL_MARGIN.left - TL_MARGIN.right;
+  const plotW = TIMELINE_WIDTH - TIMELINE_MARGIN.left - TIMELINE_MARGIN.right;
   const px = (ms: number): number =>
-    TL_MARGIN.left +
+    TIMELINE_MARGIN.left +
     ((Math.min(Math.max(ms, options.nowMs), domainEnd) - options.nowMs) /
       (domainEnd - options.nowMs)) *
       plotW;
@@ -320,5 +321,5 @@ export function renderTimelineSvg(options: TimelineOptions): string | null {
     .join("");
 
   const title = xmlEscape(options.title);
-  return `<svg viewBox="0 0 ${TL_WIDTH} ${TL_HEIGHT}" role="img" aria-label="${title}" style="width: 100%; height: auto; display: block;"><title>${title}</title><line x1="${TL_MARGIN.left}" y1="${TL_AXIS_Y}" x2="${TL_WIDTH - TL_MARGIN.right}" y2="${TL_AXIS_Y}" stroke-width="2" style="stroke: var(--border-color)" />${overallBand}${band}${ticks}${marks}</svg>`;
+  return `<svg viewBox="0 0 ${TIMELINE_WIDTH} ${TIMELINE_HEIGHT}" role="img" aria-label="${title}" style="width: 100%; height: auto; display: block;"><title>${title}</title><line x1="${TIMELINE_MARGIN.left}" y1="${TL_AXIS_Y}" x2="${TIMELINE_WIDTH - TIMELINE_MARGIN.right}" y2="${TL_AXIS_Y}" stroke-width="2" style="stroke: var(--border-color)" />${overallBand}${band}${ticks}${marks}</svg>`;
 }

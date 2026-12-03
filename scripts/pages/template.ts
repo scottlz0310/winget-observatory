@@ -277,60 +277,68 @@ ${DASHBOARD_CSS}
       </div>
     </header>
 
-    ${renderIntegratedForecastHero({
-      targetPrNum,
-      repo,
-      progress,
-      band: bandSnapshot,
-      timelineSvg,
-    })}
+    <div class="dashboard-hero-split">
+      ${renderIntegratedForecastHero({
+        targetPrNum,
+        repo,
+        progress,
+        band: bandSnapshot,
+        timelineSvg,
+      })}
 
-    ${renderKpiGridSection({
-      progress,
-      repo,
-      metrics,
-      activeDeltaBadge,
-      frontDeltaBadge,
-      behindDeltaBadge,
-    })}
+      ${renderKpiGridSection({
+        progress,
+        repo,
+        metrics,
+        activeDeltaBadge,
+        frontDeltaBadge,
+        behindDeltaBadge,
+      })}
+    </div>
 
-    <section data-chart-section>
-      <h2 class="section-title">📉 待ち件数の推移（キュー推移と正常底の進行の統合時系列）</h2>
-      <p class="section-note">
-        左軸は基準 PR より前の待ち件数（実質待ち・累積待ち）、右軸は各待機ラインの起票経過日数（⚓ マージ正常底・全体 ／ 🌱 マージ正常底・初回提出者のみ、👀 初動前線・初回提出者 7日介入中央値）です（直近最大 ${CHART_MAX_POINTS} 観測点を表示）。
-      </p>
-      ${
-        hasChartPopulationToggle
-          ? `<div class="sample-filter-bar" role="group" aria-label="統合時系列チャートの右軸母集団フィルタ">
-        <button type="button" class="sample-filter-btn is-active" data-chart-filter="all" aria-pressed="true">
-          ⚓ 全体（健康的大底）
-        </button>
-        <button type="button" class="sample-filter-btn" data-chart-filter="first-timer" aria-pressed="false">
-          🌱 初回提出者のみ
-        </button>
+    <div class="dashboard-split dashboard-split--chart-exit">
+      <section data-chart-section>
+        <h2 class="section-title">📉 待ち件数の推移（キュー推移と正常底の進行の統合時系列）</h2>
+        <p class="section-note">
+          左軸は基準 PR より前の待ち件数（実質待ち・累積待ち）、右軸は各待機ラインの起票経過日数（⚓ マージ正常底・全体 ／ 🌱 マージ正常底・初回提出者のみ、👀 初動前線・初回提出者 7日介入中央値）です（直近最大 ${CHART_MAX_POINTS} 観測点を表示）。
+        </p>
+        ${
+          hasChartPopulationToggle
+            ? `<div class="sample-filter-bar" role="group" aria-label="統合時系列チャートの右軸母集団フィルタ">
+          <button type="button" class="sample-filter-btn is-active" data-chart-filter="all" aria-pressed="true">
+            ⚓ 全体（健康的大底）
+          </button>
+          <button type="button" class="sample-filter-btn" data-chart-filter="first-timer" aria-pressed="false">
+            🌱 初回提出者のみ
+          </button>
+        </div>
+        <div data-chart-view="all">${renderChartCard(queueChartAll)}</div>
+        <div data-chart-view="first-timer" style="display: none;">${renderChartCard(queueChartFirstTimer)}</div>
+        ${CHART_FILTER_INLINE_SCRIPT}`
+            : renderChartCard(fallbackQueueChart)
+        }
+      </section>
+
+      <section>${renderExitBreakdownSection(exitBreakdown)}</section>
+    </div>
+
+    <div class="dashboard-split dashboard-split--stats-context">
+      <section>${renderDurationStatsSection(progress, formatHumanDays)}</section>
+
+      <div class="dashboard-stack">
+        ${renderOvertakeSection(progress)}
+
+        ${renderTriageFlowSection({
+          progress,
+          repo,
+          targetUrl,
+          targetPrNum,
+          metrics,
+        })}
+
+        ${renderRivalsSection(progress)}
       </div>
-      <div data-chart-view="all">${renderChartCard(queueChartAll)}</div>
-      <div data-chart-view="first-timer" style="display: none;">${renderChartCard(queueChartFirstTimer)}</div>
-      ${CHART_FILTER_INLINE_SCRIPT}`
-          : renderChartCard(fallbackQueueChart)
-      }
-    </section>
-
-    ${renderExitBreakdownSection(exitBreakdown)}
-
-    ${renderDurationStatsSection(progress, formatHumanDays)}
-
-    ${renderOvertakeSection(progress)}
-
-    ${renderTriageFlowSection({
-      progress,
-      repo,
-      targetUrl,
-      targetPrNum,
-      metrics,
-    })}
-
-    ${renderRivalsSection(progress)}
+    </div>
 
     ${renderWaitlineMatrixSection(depths, progress, repo)}
 

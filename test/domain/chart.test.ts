@@ -1,5 +1,13 @@
 import { describe, expect, test } from "bun:test";
-import { renderDualAxisLineChartSvg, renderTimelineSvg } from "../../src/domain/chart";
+import {
+  DUAL_CHART_HEIGHT,
+  DUAL_CHART_WIDTH,
+  renderDualAxisLineChartSvg,
+  renderTimelineSvg,
+  TIMELINE_HEIGHT,
+  TIMELINE_MARGIN,
+  TIMELINE_WIDTH,
+} from "../../src/domain/chart";
 
 const HOUR = 60 * 60 * 1000;
 const T0 = Date.parse("2026-11-07T00:00:00Z");
@@ -64,7 +72,7 @@ describe("Domain: renderTimelineSvg", () => {
       overallBand: { startMs: T0 + 1 * DAY, endMs: T0 + 12 * DAY },
     }) as string;
     const xs = circleXs(svg);
-    expect(xs[0]).toBe(28);
+    expect(xs[0]).toBe(TIMELINE_MARGIN.left);
     expect(xs[1]).toBeGreaterThan(xs[0]);
     expect(svg.match(/<rect /g)?.length).toBe(2);
   });
@@ -89,8 +97,9 @@ describe("Domain: renderTimelineSvg", () => {
     // 100 日後の終端は 55 日後のマーカー位置より大幅に右側にあること
     for (const rect of rects) {
       expect(rect.endX).toBeGreaterThan(maxMarkerX + 100);
-      expect(rect.endX).toBeLessThanOrEqual(640 - 28);
+      expect(rect.endX).toBeLessThanOrEqual(TIMELINE_WIDTH - TIMELINE_MARGIN.right);
     }
+    expect(svg).toContain(`viewBox="0 0 ${TIMELINE_WIDTH} ${TIMELINE_HEIGHT}"`);
     // 右端の軸目盛りは 100 日後（2027-02-15）+ 5%余白付近（02/20）まで伸びていること（55日後の 01/01 付近で切れない）
     expect(svg).toContain("02/20");
     expect(svg).not.toContain("01/03");
@@ -165,6 +174,7 @@ describe("Domain: renderDualAxisLineChartSvg", () => {
 
     expect(svg).not.toBeNull();
     const str = svg as string;
+    expect(str).toContain(`viewBox="0 0 ${DUAL_CHART_WIDTH} ${DUAL_CHART_HEIGHT}"`);
     expect(str).toContain('aria-label="統合チャート"');
     expect(str).toContain("待ち件数");
     expect(str).toContain("先頭の遅れ（日）");

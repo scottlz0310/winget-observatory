@@ -287,7 +287,7 @@ export function renderIntegratedForecastHero(params: {
         </div>
       </div>
 
-      ${timelineSvg ? `<div style="margin: 0.75rem 0;">${timelineSvg}</div>` : ""}
+      ${timelineSvg ? `<div class="hero-timeline">${timelineSvg}</div>` : ""}
 
       ${renderHeroStatusGrid({ progress, band, repo })}
 
@@ -317,7 +317,7 @@ export function renderKpiGridSection(params: {
   behindDeltaBadge: DeltaBadge;
 }): string {
   const { progress, repo, metrics, activeDeltaBadge, frontDeltaBadge, behindDeltaBadge } = params;
-  return `<div class="grid" style="margin-top: 1.5rem;">
+  return `<div class="grid kpi-grid">
       <div class="card">
         <div class="card-title">実質待ち件数 (更新順の順位)</div>
         <div class="card-value">${formatNumber(progress?.ActiveAhead)} <span style="font-size: 1rem; font-weight: normal;">件</span></div>
