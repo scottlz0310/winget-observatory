@@ -233,6 +233,12 @@ describe("Windows Sandbox integration (sandbox-plan & sandbox-evaluator)", () =>
       expect(scriptText).toContain(
         "winget uninstall --id $PackageIdentifier --silent --accept-source-agreements --disable-interactivity",
       );
+      expect(scriptText).toContain(
+        "$manifestSnippet = $uninstallOut.Substring(0, [Math]::Min(550, $uninstallOut.Length))",
+      );
+      expect(scriptText).toContain(
+        "$fallbackSnippet = $fallbackOut.Substring(0, [Math]::Min(550, $fallbackOut.Length))",
+      );
       expect(scriptText).toContain("installedArchitecture = $installedArchitecture");
       expect(scriptText).toContain("$SkipUninstall = $true");
       expect(scriptText).toContain("'extra-cmd'");
@@ -294,6 +300,43 @@ describe("Windows Sandbox integration (sandbox-plan & sandbox-evaluator)", () =>
           stderr: "pipe",
         });
         expect(parseProc.exitCode).toBe(0);
+
+        // 両経路失敗時に初回出力が 1,200 文字超でもフォールバック側の終了コード・診断が logSnippet に残ることを検証
+        const uninstallBlockMatch = scriptText.match(
+          /\$uninstallOutcome = \$null[\s\S]*?\$arpAfterUninstall = @\(Get-ArpSnapshot\)\n\}/,
+        );
+        expect(uninstallBlockMatch).not.toBeNull();
+        const uninstallProbePs = [
+          "function Get-ArpSnapshot { @() }",
+          "function winget {",
+          "  param([Parameter(ValueFromRemainingArguments=$true)]$Args)",
+          "  if ($Args -contains '--manifest') {",
+          "    Write-Output ('M' * 2000)",
+          "    $global:LASTEXITCODE = -1978335212",
+          "  } else {",
+          "    Write-Output 'ID_FALLBACK_DIAGNOSTIC'",
+          "    $global:LASTEXITCODE = -1978335162",
+          "  }",
+          "}",
+          "$SkipUninstall = $false",
+          "$installExitCode = 0",
+          "$ManifestDir = 'C:\\manifest'",
+          "$PackageIdentifier = 'Example.MyApp'",
+          uninstallBlockMatch?.[0] ?? "",
+          "Write-Output ('EXIT=' + $uninstallOutcome.exitCode)",
+          "Write-Output ('LEN=' + $uninstallOutcome.logSnippet.Length)",
+          "Write-Output $uninstallOutcome.logSnippet",
+        ].join("\n");
+        const uninstallProc = Bun.spawnSync(
+          ["powershell.exe", "-NoProfile", "-Command", uninstallProbePs],
+          { stdout: "pipe", stderr: "pipe" },
+        );
+        expect(uninstallProc.exitCode).toBe(0);
+        const uninstallOut = new TextDecoder().decode(uninstallProc.stdout);
+        expect(uninstallOut).toContain("EXIT=-1978335162");
+        expect(uninstallOut).toContain("[manifest exit=-1978335212]");
+        expect(uninstallOut).toContain("[id fallback exit=-1978335162]");
+        expect(uninstallOut).toContain("ID_FALLBACK_DIAGNOSTIC");
       }
 
       // シングルクォートを含む特殊引数でも安全にエスケープされる
