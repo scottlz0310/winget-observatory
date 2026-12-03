@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.8.0] - 2026-12-03
+
 ### Changed
 
 - `scripts/pages/styles.ts`, `scripts/pages/template.ts`, `scripts/pages/sections/hero-and-kpi.ts`, `scripts/pages/sections/waitline-matrix.ts`, `src/domain/chart.ts`: GitHub Pages ダッシュボードの大画面ブレークポイント（`>= 1600px`）でコンテナ最大幅を `2400px` へ拡張し、最上部（統合処理バンド＋KPI 5 カード 2+2+1）・中段（統合時系列チャート＋離脱の内訳、所要日数統計＋追い越し比較・キュー構造・ライバル PR）の 2 カラム化および 2×2 待機ラインの本来の 4 象限配置（左列＝①メンテナ初動、右列＝②最終マージ、`align-items: start`）を実装。標準幅以下（`<= 1599px`）は従来どおり `1100px` 上限と SVG `viewBox`（`640×280` / `640×120`）を維持しつつ、SVG への `max-width` / `max-height` 上限設定と凡例間隔の自動配分でモバイル視認性とワイド画面のバランスを両立
@@ -418,7 +420,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - Renovate 設定（`renovate.json`）
   - リポジトリドキュメント（`README.md`）
 
-[Unreleased]: https://github.com/scottlz0310/winget-observatory/compare/v0.7.0...HEAD
+[Unreleased]: https://github.com/scottlz0310/winget-observatory/compare/v0.8.0...HEAD
+[0.8.0]: https://github.com/scottlz0310/winget-observatory/compare/v0.7.0...v0.8.0
 [0.7.0]: https://github.com/scottlz0310/winget-observatory/compare/v0.6.0...v0.7.0
 [0.6.0]: https://github.com/scottlz0310/winget-observatory/compare/v0.5.0...v0.6.0
 [0.5.0]: https://github.com/scottlz0310/winget-observatory/compare/v0.4.0...v0.5.0
