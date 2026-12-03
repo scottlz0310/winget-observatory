@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- `scripts/pages/styles.ts`, `scripts/pages/template.ts`, `scripts/pages/sections/hero-and-kpi.ts`, `scripts/pages/sections/waitline-matrix.ts`, `src/domain/chart.ts`: GitHub Pages ダッシュボードのコンテナ最大幅を `1100px` から `2400px` へ拡張し、大画面ブレークポイント（`>= 1600px`）で最上部（統合処理バンド＋KPI 5 カード 2+2+1）・中段（統合時系列チャート＋離脱の内訳、所要日数統計＋追い越し比較・キュー構造・ライバル PR）の 2 カラム化および 2×2 待機ラインの本来の 4 象限配置（左列＝①メンテナ初動、右列＝②最終マージ、`align-items: start`）を実装。あわせて SVG チャートの `viewBox` 比率（時系列 `920×300`・タイムライン `800×116`）と高さ上限（`420px` / `150px`）を調整し、ワイド画面での縦巨大化・凡例重なりを防止
 - `src/domain/html-comments.ts`, `src/domain/intervention.ts`, `src/domain/review-feedback-rules.ts`, `src/domain/review-feedback-report.ts`: コメント正規化の HTML コメント除去を共通ヘルパー `stripHtmlComments`（反復スキャン方式）へ集約し、`escapeMarkdownCell` でバックスラッシュのエスケープを追加（#172）
 - `.github/workflows/release.yml`, `.github/workflows/verify-npm-release.yml`, `packages/verify-gate/scripts/verify-published-package.ts`: npm 公開（`publish-npm` / GitHub Release `finalize`）と npm レジストリ反映後の事後照合・実インストール検証を別ワークフロー（`Verify npm Release`）へ責務分離し、npm 側の非同期反映ラグでリリース公開が止まらない構成へ変更。`verify-published-package.ts` に `--wait-seconds` / `--poll-interval-seconds` 待機オプションを追加し、未反映タイムアウト（終了コード `4`）と改ざん・SLSA provenance 不一致等の検証失敗（終了コード `1`・即失敗）を明確に分離
 

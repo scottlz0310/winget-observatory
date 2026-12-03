@@ -36,7 +36,7 @@ export const DASHBOARD_CSS = `    :root {
       line-height: 1.6;
       padding: 1.5rem;
     }
-    .container { max-width: 1100px; margin: 0 auto; }
+    .container { max-width: 2400px; margin: 0 auto; }
     header {
       margin-bottom: 2rem;
       border-bottom: 1px solid var(--border-color);
@@ -256,10 +256,38 @@ export const DASHBOARD_CSS = `    :root {
     .sample-row-same-condition td:first-child {
       border-left: 4px solid var(--success);
     }
+    .dashboard-hero-split,
+    .dashboard-split {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr);
+      gap: 1.5rem;
+      margin-bottom: 1.5rem;
+    }
+    .dashboard-hero-split > *,
+    .dashboard-split > *,
+    .dashboard-stack > * {
+      min-width: 0;
+    }
+    .dashboard-stack {
+      display: flex;
+      flex-direction: column;
+    }
+    .kpi-grid {
+      margin-bottom: 0;
+    }
+    .hero-timeline {
+      margin: 0.75rem 0;
+    }
+    .hero-timeline svg {
+      max-height: 150px;
+    }
+    .chart-card svg {
+      max-height: 420px;
+    }
     .forecast-panel { margin-bottom: 0.5rem; }
     .hero-band-card {
       border: 2px solid var(--primary);
-      margin-bottom: 1.5rem;
+      margin-bottom: 0;
       background: linear-gradient(to bottom right, var(--card-bg), rgba(37, 99, 235, 0.04));
     }
     .hero-band-summary {
@@ -301,11 +329,20 @@ export const DASHBOARD_CSS = `    :root {
       font-weight: 600;
     }
     .section-note { font-size: 0.875rem; color: var(--text-muted); margin: -0.5rem 0 1rem; }
+    .matrix-quadrant-grid {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr);
+      gap: 1.5rem;
+      margin-bottom: 1.5rem;
+    }
+    .matrix-phase-column {
+      min-width: 0;
+    }
     .matrix-phase-header {
       font-size: 1rem;
       font-weight: 700;
       color: var(--text-color);
-      margin: 1.25rem 0 0.75rem;
+      margin: 0 0 0.75rem;
       padding-bottom: 0.35rem;
       border-bottom: 2px solid var(--border-color);
     }
@@ -313,7 +350,17 @@ export const DASHBOARD_CSS = `    :root {
       display: grid;
       grid-template-columns: repeat(2, minmax(0, 1fr));
       gap: 1.5rem;
-      margin-bottom: 1.5rem;
+    }
+    .matrix-bottom-table th,
+    .matrix-bottom-table td {
+      padding: 0.65rem 0.75rem;
+    }
+    .matrix-bottom-table th:not(:last-child),
+    .matrix-bottom-table td:not(:last-child) {
+      white-space: nowrap;
+    }
+    .matrix-pr-cell {
+      min-width: 170px;
     }
     .table-scroll {
       width: 100%;
@@ -323,6 +370,57 @@ export const DASHBOARD_CSS = `    :root {
     }
     .table-scroll table {
       margin-bottom: 0;
+    }
+    @media (min-width: 1600px) {
+      .dashboard-hero-split {
+        grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr);
+        align-items: start;
+      }
+      .dashboard-hero-split .kpi-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+      .dashboard-hero-split .kpi-grid > .card:last-child:nth-child(odd) {
+        grid-column: 1 / -1;
+      }
+      .dashboard-split--chart-exit {
+        grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr);
+        align-items: start;
+      }
+      .dashboard-split--stats-context {
+        grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr);
+        align-items: start;
+      }
+      .dashboard-split > section > .section-title:first-child,
+      .dashboard-stack > .section-title:first-of-type {
+        margin-top: 0;
+      }
+      .dashboard-split--stats-context .flow-container {
+        padding: 1rem;
+        gap: 0.5rem;
+      }
+      .dashboard-split--stats-context .flow-node {
+        min-width: 105px;
+        padding: 0.65rem 0.75rem;
+      }
+      .matrix-quadrant-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        align-items: start;
+      }
+      .matrix-quadrant-grid .matrix-phase-grid {
+        grid-template-columns: minmax(0, 1fr);
+      }
+      .matrix-quadrant-grid .sample-table th,
+      .matrix-quadrant-grid .sample-table td,
+      .matrix-quadrant-grid .matrix-bottom-table th,
+      .matrix-quadrant-grid .matrix-bottom-table td {
+        padding: 0.6rem 0.7rem;
+      }
+      .matrix-pr-cell {
+        min-width: 220px;
+      }
+      .section-note {
+        max-width: 95ch;
+      }
     }
     @media (max-width: 960px) {
       .matrix-phase-grid {
