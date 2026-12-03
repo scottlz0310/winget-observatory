@@ -36,7 +36,7 @@ export const DASHBOARD_CSS = `    :root {
       line-height: 1.6;
       padding: 1.5rem;
     }
-    .container { max-width: 2400px; margin: 0 auto; }
+    .container { max-width: 1100px; margin: 0 auto; }
     header {
       margin-bottom: 2rem;
       border-bottom: 1px solid var(--border-color);
@@ -279,10 +279,14 @@ export const DASHBOARD_CSS = `    :root {
       margin: 0.75rem 0;
     }
     .hero-timeline svg {
-      max-height: 150px;
+      max-width: 820px;
+      max-height: 155px;
+      margin: 0 auto;
     }
     .chart-card svg {
+      max-width: 960px;
       max-height: 420px;
+      margin: 0 auto;
     }
     .forecast-panel { margin-bottom: 0.5rem; }
     .hero-band-card {
@@ -372,6 +376,9 @@ export const DASHBOARD_CSS = `    :root {
       margin-bottom: 0;
     }
     @media (min-width: 1600px) {
+      .container {
+        max-width: 2400px;
+      }
       .dashboard-hero-split {
         grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr);
         align-items: start;
@@ -399,8 +406,14 @@ export const DASHBOARD_CSS = `    :root {
         gap: 0.5rem;
       }
       .dashboard-split--stats-context .flow-node {
-        min-width: 105px;
-        padding: 0.65rem 0.75rem;
+        min-width: 96px;
+        flex-shrink: 1;
+        padding: 0.6rem 0.7rem;
+      }
+      .dashboard-split--stats-context .flow-arrow {
+        white-space: normal;
+        min-width: 0;
+        font-size: 0.875rem;
       }
       .matrix-quadrant-grid {
         grid-template-columns: repeat(2, minmax(0, 1fr));

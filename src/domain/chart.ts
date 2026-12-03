@@ -75,8 +75,8 @@ function formatXTick(timeMs: number): string {
   return `${iso.slice(5, 10)} ${iso.slice(11, 16)}`;
 }
 
-export const DUAL_CHART_WIDTH = 920;
-export const DUAL_CHART_HEIGHT = 300;
+export const DUAL_CHART_WIDTH = 640;
+export const DUAL_CHART_HEIGHT = 280;
 const DUAL_MARGIN = { left: 56, right: 56, top: 58, bottom: 34 };
 
 function computeAxisBounds(points: ChartPoint[], requestedDecimals?: number) {
@@ -237,12 +237,12 @@ export interface TimelineOptions {
   overallBand?: { startMs: number; endMs: number };
 }
 
-export const TIMELINE_WIDTH = 800;
-export const TIMELINE_HEIGHT = 116;
+export const TIMELINE_WIDTH = 640;
+export const TIMELINE_HEIGHT = 120;
 export const TIMELINE_MARGIN = { left: 28, right: 28 } as const;
-const TL_AXIS_Y = 66;
+const TL_AXIS_Y = 68;
 /** 隣り合う印のラベルが重ならないよう、段をずらして並べる */
-const TL_LABEL_ROWS = [48, 28];
+const TL_LABEL_ROWS = [50, 30];
 
 /**
  * 今日から予想日までの時間軸に、印と範囲の帯を描く SVG を返す。

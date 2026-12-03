@@ -839,8 +839,9 @@ describe("buildDashboard: 過去実績との比較", () => {
       expect(html).toContain("⏳ 未判定");
 
       // 6. ウルトラワイド向け 2 カラム・4 象限レイアウト構造と SVG 上限
-      expect(html).toContain(".container { max-width: 2400px;");
+      expect(html).toContain(".container { max-width: 1100px;");
       expect(html).toContain("@media (min-width: 1600px)");
+      expect(html).toContain("max-width: 2400px;");
       expect(html).toContain('class="dashboard-hero-split"');
       expect(html).toContain('class="grid kpi-grid"');
       expect(html).toContain('class="dashboard-split dashboard-split--chart-exit"');
@@ -849,8 +850,10 @@ describe("buildDashboard: 過去実績との比較", () => {
       expect(html).toContain('class="matrix-quadrant-grid"');
       expect(html.match(/class="matrix-phase-column"/g)?.length).toBe(2);
       expect(html).toContain('class="hero-timeline"');
+      expect(html).toContain("max-width: 960px;");
       expect(html).toContain("max-height: 420px;");
-      expect(html).toContain("max-height: 150px;");
+      expect(html).toContain("max-width: 820px;");
+      expect(html).toContain("max-height: 155px;");
       // 例外・特殊境界と予想の答え合わせは全幅配置（2×2 マトリクスより後）
       expect(html.indexOf("matrix-quadrant-grid")).toBeLessThan(
         html.indexOf("例外・特殊境界（真の大底・特急レーン）"),
