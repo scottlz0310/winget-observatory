@@ -167,7 +167,7 @@ jobs:
         if: steps.target.outputs.should_verify == 'true'
         uses: actions/setup-node@v7
         with:
-          node-version: "26.13.1"
+          node-version: "26.14.0"
 
       - name: Install target dependencies
         if: steps.target.outputs.should_verify == 'true'
