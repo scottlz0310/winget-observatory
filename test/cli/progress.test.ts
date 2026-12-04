@@ -8,6 +8,9 @@ import { parseArgs, resolveDefaultDataDir, runProgressCli } from "../../src/cli/
 import { QUEUE_BASIS } from "../../src/domain/progress-csv";
 import { reportSkippedObservation } from "../../src/domain/progress-format";
 
+const daysAgoIso = (days: number, offsetHours = 0): string =>
+  new Date(Date.now() - days * 86_400_000 + offsetHours * 3_600_000).toISOString();
+
 describe("CLI: progress parseArgs", () => {
   test("デフォルト値が正しく設定される", () => {
     const envKeys = [
@@ -135,6 +138,8 @@ describe("CLI: resolveDefaultDataDir", () => {
 
 describe("CLI: runProgressCli with mock client", () => {
   test("PR が CLOSED の場合はログ出力して snapshot: null を返す", async () => {
+    const createdIso = daysAgoIso(3);
+    const closedIso = daysAgoIso(2);
     const mockClient = {
       getPullRequestDetails: async () => ({
         number: 100,
@@ -142,10 +147,10 @@ describe("CLI: runProgressCli with mock client", () => {
         url: "https://github.com/test/repo/pull/100",
         state: "CLOSED" as const,
         isDraft: false,
-        createdAt: "2026-11-01T00:00:00Z",
-        updatedAt: "2026-11-01T00:00:00Z",
+        createdAt: createdIso,
+        updatedAt: createdIso,
         mergedAt: null,
-        closedAt: "2026-11-02T00:00:00Z",
+        closedAt: closedIso,
         labels: [],
         commits: [],
       }),
@@ -172,6 +177,7 @@ describe("CLI: runProgressCli with mock client", () => {
   });
 
   test("必須ラベルが不足している場合は snapshot: null を返す", async () => {
+    const createdIso = daysAgoIso(3);
     const mockClient = {
       getPullRequestDetails: async () => ({
         number: 101,
@@ -179,8 +185,8 @@ describe("CLI: runProgressCli with mock client", () => {
         url: "https://github.com/test/repo/pull/101",
         state: "OPEN" as const,
         isDraft: false,
-        createdAt: "2026-11-01T00:00:00Z",
-        updatedAt: "2026-11-01T00:00:00Z",
+        createdAt: createdIso,
+        updatedAt: createdIso,
         mergedAt: null,
         closedAt: null,
         labels: ["New-Package"], // 2つ不足
@@ -211,6 +217,8 @@ describe("CLI: runProgressCli with mock client", () => {
     const tmpDir = mkdtempSync(join(tmpdir(), "winget-progress-test-"));
     const logPath = join(tmpDir, "progress-history.csv");
     const snapshotPath = join(tmpDir, "latest-progress.json");
+    const createdIso = daysAgoIso(3);
+    const labeledIso = daysAgoIso(3, 1);
 
     try {
       const mockClient = {
@@ -220,8 +228,8 @@ describe("CLI: runProgressCli with mock client", () => {
           url: "https://github.com/test/repo/pull/200",
           state: "OPEN" as const,
           isDraft: false,
-          createdAt: "2026-11-01T00:00:00Z",
-          updatedAt: "2026-11-01T00:00:00Z",
+          createdAt: createdIso,
+          updatedAt: createdIso,
           mergedAt: null,
           closedAt: null,
           labels: ["New-Package", "Azure-Pipeline-Passed", "Validation-Completed"],
@@ -229,24 +237,24 @@ describe("CLI: runProgressCli with mock client", () => {
             {
               oid: "1234567890",
               messageHeadline: "feat: add package",
-              committedDate: "2026-11-01T00:00:00Z",
+              committedDate: createdIso,
             },
           ],
         }),
         getIssueTimeline: async () => [
           {
             event: "labeled",
-            created_at: "2026-11-01T01:00:00Z",
+            created_at: labeledIso,
             label: { name: "New-Package" },
           },
           {
             event: "labeled",
-            created_at: "2026-11-01T01:00:00Z",
+            created_at: labeledIso,
             label: { name: "Azure-Pipeline-Passed" },
           },
           {
             event: "labeled",
-            created_at: "2026-11-01T01:00:00Z",
+            created_at: labeledIso,
             label: { name: "Validation-Completed" },
           },
         ],
@@ -257,8 +265,8 @@ describe("CLI: runProgressCli with mock client", () => {
               number: 100,
               title: "Oldest healthy PR",
               html_url: "https://github.com/test/repo/pull/100",
-              created_at: "2026-10-01T00:00:00Z",
-              updated_at: "2026-10-02T00:00:00Z",
+              created_at: daysAgoIso(33),
+              updated_at: daysAgoIso(32),
             },
           ],
         }),
@@ -311,6 +319,13 @@ describe("CLI: runProgressCli with mock client", () => {
 
   test("マージ済み候補が複数ページ（101件以上）に渡る場合もページネーションして取得する", async () => {
     const searchPageCalls: number[] = [];
+    const createdIso = daysAgoIso(3);
+    const labeledIso = daysAgoIso(3, 1);
+    const page1UpdatedIso = daysAgoIso(2);
+    const page1MergedIso = daysAgoIso(2, 10);
+    const page2UpdatedIso = daysAgoIso(1);
+    const page2MergedIso = daysAgoIso(1, 12);
+
     const mockClient = {
       getPullRequestDetails: async (_repo: string, num: number) => ({
         number: num,
@@ -318,8 +333,8 @@ describe("CLI: runProgressCli with mock client", () => {
         url: `https://github.com/test/repo/pull/${num}`,
         state: "OPEN" as const,
         isDraft: false,
-        createdAt: "2026-11-01T00:00:00Z",
-        updatedAt: "2026-11-01T00:00:00Z",
+        createdAt: createdIso,
+        updatedAt: createdIso,
         mergedAt: null,
         closedAt: null,
         labels: ["New-Package", "Azure-Pipeline-Passed", "Validation-Completed"],
@@ -327,45 +342,45 @@ describe("CLI: runProgressCli with mock client", () => {
           {
             oid: "abc",
             messageHeadline: "fix",
-            committedDate: "2026-11-01T00:00:00Z",
+            committedDate: createdIso,
           },
         ],
       }),
       getIssueTimeline: async () => [
         {
           event: "labeled",
-          created_at: "2026-11-01T01:00:00Z",
+          created_at: labeledIso,
           label: { name: "New-Package" },
         },
         {
           event: "labeled",
-          created_at: "2026-11-01T01:00:00Z",
+          created_at: labeledIso,
           label: { name: "Azure-Pipeline-Passed" },
         },
         {
           event: "labeled",
-          created_at: "2026-11-01T01:00:00Z",
+          created_at: labeledIso,
           label: { name: "Validation-Completed" },
         },
       ],
       getPullRequestSampleData: async () => ({
-        createdAt: "2026-11-01T00:00:00Z",
+        createdAt: createdIso,
         commitCount: 1,
-        latestCommittedDate: "2026-11-01T00:00:00Z",
+        latestCommittedDate: createdIso,
         timeline: [
           {
             event: "labeled",
-            created_at: "2026-11-01T01:00:00Z",
+            created_at: labeledIso,
             label: { name: "New-Package" },
           },
           {
             event: "labeled",
-            created_at: "2026-11-01T01:00:00Z",
+            created_at: labeledIso,
             label: { name: "Azure-Pipeline-Passed" },
           },
           {
             event: "labeled",
-            created_at: "2026-11-01T01:00:00Z",
+            created_at: labeledIso,
             label: { name: "Validation-Completed" },
           },
         ],
@@ -384,9 +399,9 @@ describe("CLI: runProgressCli with mock client", () => {
               number: 1000 + i,
               title: `Candidate ${i}`,
               html_url: `https://github.com/test/repo/pull/${1000 + i}`,
-              created_at: "2026-11-01T00:00:00Z",
-              updated_at: "2026-11-02T00:00:00Z",
-              pull_request: { merged_at: "2026-11-02T10:00:00Z" },
+              created_at: createdIso,
+              updated_at: page1UpdatedIso,
+              pull_request: { merged_at: page1MergedIso },
             }));
             return { totalCount: 150, items };
           }
@@ -399,9 +414,9 @@ describe("CLI: runProgressCli with mock client", () => {
                   number: 2000,
                   title: "Valid Merged Candidate",
                   html_url: "https://github.com/test/repo/pull/2000",
-                  created_at: "2026-11-01T00:00:00Z",
-                  updated_at: "2026-11-03T00:00:00Z",
-                  pull_request: { merged_at: "2026-11-03T12:00:00Z" },
+                  created_at: createdIso,
+                  updated_at: page2UpdatedIso,
+                  pull_request: { merged_at: page2MergedIso },
                 },
               ],
             };
@@ -415,8 +430,8 @@ describe("CLI: runProgressCli with mock client", () => {
               number: 100,
               title: "Oldest healthy PR",
               html_url: "https://github.com/test/repo/pull/100",
-              created_at: "2026-10-01T00:00:00Z",
-              updated_at: "2026-10-02T00:00:00Z",
+              created_at: daysAgoIso(33),
+              updated_at: daysAgoIso(32),
             },
           ],
         };
@@ -449,12 +464,14 @@ describe("CLI: runProgressCli with mock client", () => {
 
 describe("CLI: 前線・実質待ち（更新順）の算出", () => {
   const labels = ["New-Package", "Azure-Pipeline-Passed", "Validation-Completed"];
+  const targetUpdatedAt = daysAgoIso(3);
+  const targetLabeledAt = daysAgoIso(3, 1);
   const frontItem = {
     number: 100,
     title: "Oldest healthy PR",
     html_url: "https://github.com/test/repo/pull/100",
-    created_at: "2026-09-01T00:00:00Z",
-    updated_at: "2026-09-02T00:00:00Z",
+    created_at: daysAgoIso(60),
+    updated_at: daysAgoIso(59),
   };
 
   const createMockClient = (queries: string[]) =>
@@ -465,17 +482,17 @@ describe("CLI: 前線・実質待ち（更新順）の算出", () => {
         url: "https://github.com/test/repo/pull/200",
         state: "OPEN" as const,
         isDraft: false,
-        createdAt: "2026-11-01T00:00:00Z",
-        updatedAt: "2026-11-01T00:00:00Z",
+        createdAt: targetUpdatedAt,
+        updatedAt: targetUpdatedAt,
         mergedAt: null,
         closedAt: null,
         labels,
-        commits: [{ oid: "abc", messageHeadline: "fix", committedDate: "2026-11-01T00:00:00Z" }],
+        commits: [{ oid: "abc", messageHeadline: "fix", committedDate: targetUpdatedAt }],
       }),
       getIssueTimeline: async () =>
         labels.map((name) => ({
           event: "labeled",
-          created_at: "2026-11-01T01:00:00Z",
+          created_at: targetLabeledAt,
           label: { name },
         })),
       searchIssuesDetailed: async (query: string): Promise<GitHubDetailedSearchResult> => {
@@ -512,7 +529,7 @@ describe("CLI: 前線・実質待ち（更新順）の算出", () => {
     });
     // 指摘なく順番待ちしている PR は更新が止まっているため、基準 PR の更新時刻より前に更新された健康な PR を数える
     const updatedQuery = queries.find((q) => q.includes("updated:<")) ?? "";
-    expect(updatedQuery).toContain("updated:<2026-11-01T00:00:00.000Z");
+    expect(updatedQuery).toContain(`updated:<${targetUpdatedAt}`);
     expect(updatedQuery).not.toContain("created:<");
   });
 
@@ -590,6 +607,9 @@ describe("CLI: 前線・実質待ち（更新順）の算出", () => {
 describe("CLI: progress のコミット表示", () => {
   test("複数コミットの最新コミット表示は区切り文字を重複させない", async () => {
     const labels = ["New-Package", "Azure-Pipeline-Passed", "Validation-Completed"];
+    const createdIso = daysAgoIso(3);
+    const labeledIso = daysAgoIso(3, 1);
+    const secondCommitIso = daysAgoIso(2);
     const mockClient = {
       getPullRequestDetails: async () => ({
         number: 200,
@@ -597,8 +617,8 @@ describe("CLI: progress のコミット表示", () => {
         url: "https://github.com/test/repo/pull/200",
         state: "OPEN" as const,
         isDraft: false,
-        createdAt: "2026-11-01T00:00:00Z",
-        updatedAt: "2026-11-01T00:00:00Z",
+        createdAt: createdIso,
+        updatedAt: createdIso,
         mergedAt: null,
         closedAt: null,
         labels,
@@ -606,19 +626,19 @@ describe("CLI: progress のコミット表示", () => {
           {
             oid: "1111111aaaa",
             messageHeadline: "feat: add",
-            committedDate: "2026-11-01T00:00:00Z",
+            committedDate: createdIso,
           },
           {
             oid: "abcdef1234",
             messageHeadline: "fix: typo",
-            committedDate: "2026-11-02T00:00:00Z",
+            committedDate: secondCommitIso,
           },
         ],
       }),
       getIssueTimeline: async () =>
         labels.map((name) => ({
           event: "labeled",
-          created_at: "2026-11-01T01:00:00Z",
+          created_at: labeledIso,
           label: { name },
         })),
       searchIssuesDetailed: async () => ({
@@ -628,8 +648,8 @@ describe("CLI: progress のコミット表示", () => {
             number: 100,
             title: "Oldest healthy PR",
             html_url: "https://github.com/test/repo/pull/100",
-            created_at: "2026-09-01T00:00:00Z",
-            updated_at: "2026-09-02T00:00:00Z",
+            created_at: daysAgoIso(60),
+            updated_at: daysAgoIso(59),
           },
         ],
       }),
@@ -659,6 +679,9 @@ describe("CLI: progress のコミット表示", () => {
 describe("CLI: runProgressCli のエラー伝播", () => {
   test("マージ済みサンプルの計測に失敗した場合は握りつぶさず PR 番号付きで中断する", async () => {
     const readyLabels = ["New-Package", "Azure-Pipeline-Passed", "Validation-Completed"];
+    const createdIso = daysAgoIso(3);
+    const labeledIso = daysAgoIso(3, 1);
+    const mergedIso = daysAgoIso(2);
     const mockClient = {
       getPullRequestDetails: async () => ({
         number: 200,
@@ -666,17 +689,17 @@ describe("CLI: runProgressCli のエラー伝播", () => {
         url: "https://github.com/test/repo/pull/200",
         state: "OPEN" as const,
         isDraft: false,
-        createdAt: "2026-11-01T00:00:00Z",
-        updatedAt: "2026-11-01T00:00:00Z",
+        createdAt: createdIso,
+        updatedAt: createdIso,
         mergedAt: null,
         closedAt: null,
         labels: readyLabels,
-        commits: [{ oid: "abc", messageHeadline: "fix", committedDate: "2026-11-01T00:00:00Z" }],
+        commits: [{ oid: "abc", messageHeadline: "fix", committedDate: createdIso }],
       }),
       getIssueTimeline: async () =>
         readyLabels.map((name) => ({
           event: "labeled",
-          created_at: "2026-11-01T01:00:00Z",
+          created_at: labeledIso,
           label: { name },
         })),
       getPullRequestSampleData: async () => {
@@ -689,9 +712,9 @@ describe("CLI: runProgressCli のエラー伝播", () => {
             number: 100,
             title: "Merged PR",
             html_url: "https://github.com/test/repo/pull/100",
-            created_at: "2026-10-01T00:00:00Z",
-            updated_at: "2026-11-02T00:00:00Z",
-            pull_request: { merged_at: "2026-11-02T00:00:00Z" },
+            created_at: daysAgoIso(33),
+            updated_at: mergedIso,
+            pull_request: { merged_at: mergedIso },
           },
         ],
       }),
@@ -723,6 +746,8 @@ describe("CLI: progress の保全とスキップ通知", () => {
       const logPath = join(tmpDir, "progress-history.csv");
       mkdirSync(logPath);
       const labels = ["New-Package", "Azure-Pipeline-Passed", "Validation-Completed"];
+      const createdIso = daysAgoIso(3);
+      const labeledIso = daysAgoIso(3, 1);
       let searched = false;
       const mockClient = {
         getPullRequestDetails: async () => ({
@@ -731,8 +756,8 @@ describe("CLI: progress の保全とスキップ通知", () => {
           url: "https://github.com/test/repo/pull/200",
           state: "OPEN" as const,
           isDraft: false,
-          createdAt: "2026-11-01T00:00:00Z",
-          updatedAt: "2026-11-01T00:00:00Z",
+          createdAt: createdIso,
+          updatedAt: createdIso,
           mergedAt: null,
           closedAt: null,
           labels,
@@ -741,7 +766,7 @@ describe("CLI: progress の保全とスキップ通知", () => {
         getIssueTimeline: async () =>
           labels.map((name) => ({
             event: "labeled",
-            created_at: "2026-11-01T01:00:00Z",
+            created_at: labeledIso,
             label: { name },
           })),
         searchIssuesDetailed: async () => {
