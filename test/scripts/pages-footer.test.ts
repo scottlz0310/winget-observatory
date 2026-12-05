@@ -20,6 +20,24 @@ describe("Pages: project-info", () => {
     });
   });
 
+  test.each(["0.0.0", "1.2.3-alpha.1", "1.2.3-0.3.7", "1.2.3-x-y.7z", "1.2.3-rc.1+build.5"])(
+    "parseProjectInfo は SemVer の %s を受理する",
+    (version) => {
+      expect(parseProjectInfo({ version, repository: "https://github.com/o/r" }).version).toBe(
+        version,
+      );
+    },
+  );
+
+  test.each(["01.2.3", "1.02.3", "1.2.03", "1.2.3-alpha..1", "1.2.3-01", "1.2.3+", "1.2"])(
+    "parseProjectInfo は SemVer でない %s を拒否する",
+    (version) => {
+      expect(() => parseProjectInfo({ version, repository: "https://github.com/o/r" })).toThrow(
+        `version が SemVer ではありません: ${version}`,
+      );
+    },
+  );
+
   test.each([
     { name: "オブジェクト以外", manifest: null, message: "オブジェクトではありません" },
     {
