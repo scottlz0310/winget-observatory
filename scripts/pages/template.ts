@@ -17,12 +17,14 @@ import { buildForecastBandSource, calculateForecastBand } from "../../src/domain
 import { scoreForecasts } from "../../src/domain/forecast-history";
 import { DAY_MS, formatHumanDays } from "../../src/domain/formatters";
 import { escapeHtml } from "./formatters";
+import { PROJECT_INFO } from "./project-info";
 import {
   renderBoundaryTableSection,
   renderExitBreakdownSection,
   renderForecastScoreSection,
   renderRecentHistorySection,
 } from "./sections/depths-and-history";
+import { renderFooterSection } from "./sections/footer";
 import {
   buildBandTimelineMarkers,
   renderIntegratedForecastHero,
@@ -352,12 +354,7 @@ ${DASHBOARD_CSS}
 
     ${renderSamplesSection(progress, repo, targetCreatedMsForSamples)}
 
-    <footer>
-      <p>Winget Observatory - Automated with GitHub Actions &amp; GitHub Pages</p>
-      <p style="margin-top: 0.5rem; font-size: 0.75rem;">
-        RAW Data: <a href="data/progress-history.csv">progress-history.csv</a> | <a href="data/latest-progress.json">latest-progress.json</a> | <a href="data/latest-depths.json">latest-depths.json</a> | <a href="data/depths-history.jsonl">depths-history.jsonl</a> | <a href="data/forecast-history.jsonl">forecast-history.jsonl</a>
-      </p>
-    </footer>
+    ${renderFooterSection(PROJECT_INFO)}
   </div>
 </body>
 </html>

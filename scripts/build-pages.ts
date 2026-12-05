@@ -24,6 +24,7 @@ import type {
 import type { ForecastHistoryLine } from "../src/models/forecast-history";
 import type { ProgressHistoryRow } from "../src/models/progress";
 import type { SampleCacheEntry } from "../src/models/sample-cache";
+import { RAW_DATA_FILES } from "./pages/raw-data-files";
 import { generateDashboardHtml } from "./pages/template";
 import type { BuildOptions, LatestDepths, LatestProgress } from "./pages/types";
 
@@ -195,15 +196,7 @@ export function buildDashboard(options: BuildOptions): { htmlPath: string } {
     mkdirSync(siteDataDir, { recursive: true });
   }
 
-  const copyTargets = [
-    "progress-history.csv",
-    "latest-progress.json",
-    "latest-depths.json",
-    "depths-history.jsonl",
-    "forecast-history.jsonl",
-  ];
-
-  for (const file of copyTargets) {
+  for (const file of RAW_DATA_FILES) {
     const src = join(dataDir, file);
     const dest = join(siteDataDir, file);
     if (existsSync(src)) {
