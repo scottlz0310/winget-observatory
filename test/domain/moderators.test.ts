@@ -120,7 +120,7 @@ describe("Domain: moderators", () => {
   });
 
   test("resolveModeratorRoster は正常な Moderation.md から動的名簿を返す", () => {
-    const roster = resolveModeratorRoster(MODERATION_DOC);
+    const roster = resolveModeratorRoster(MODERATION_DOC, "microsoft/winget-pkgs");
     expect(roster.source).toBe("moderation-doc");
     expect([...roster.logins]).toEqual(EXPECTED_ACTIVE_MODERATORS);
     expect(roster.fallbackReason).toBeUndefined();
@@ -143,10 +143,35 @@ describe("Domain: moderators", () => {
       reason: "抽出人数 0 名",
     },
   ])("resolveModeratorRoster は $name の場合に内蔵フォールバックを返す", ({ input, reason }) => {
-    const roster = resolveModeratorRoster(input);
-    expect(roster.source).toBe("fallback");
+    const roster = resolveModeratorRoster(input, "microsoft/winget-pkgs");
+    expect(roster.source).toBe("builtin-fallback");
     expect([...roster.logins]).toEqual([...FALLBACK_MODERATOR_LOGINS]);
     expect(roster.fallbackReason).toContain(reason);
+  });
+
+  test.each([
+    {
+      name: "出典リポジトリ（大小文字無視）",
+      repository: "Microsoft/WinGet-Pkgs",
+      source: "builtin-fallback",
+    },
+    { name: "別リポジトリ", repository: "example/other-pkgs", source: "association-only" },
+  ])(
+    "resolveModeratorRoster の内蔵名簿は出典リポジトリにだけ適用する: $name",
+    ({ repository, source }) => {
+      const roster = resolveModeratorRoster(new Error("not found"), repository);
+      expect(roster.source).toBe(source);
+      expect(roster.logins.size).toBe(
+        source === "builtin-fallback" ? FALLBACK_MODERATOR_LOGINS.length : 0,
+      );
+      expect(roster.fallbackReason).toContain("not found");
+    },
+  );
+
+  test("別リポジトリでは名簿掲載者でも対象リポジトリの authorAssociation だけで判定される", () => {
+    const roster = resolveModeratorRoster(new Error("not found"), "example/other-pkgs");
+    expect(isMaintainerActor("stephengillie", "NONE", roster.logins)).toBe(false);
+    expect(isMaintainerActor("stephengillie", "COLLABORATOR", roster.logins)).toBe(true);
   });
 
   const moderators = new Set(["denelon", "trenly"]);

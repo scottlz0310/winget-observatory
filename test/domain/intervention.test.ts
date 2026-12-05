@@ -943,41 +943,62 @@ describe("Domain: classifyPrIntervention（公式メンテナ／モデレータ�
     expect(summary.PrimaryBadge?.Actor).toBe("stephengillie");
   });
 
-  test.each([
-    { name: "名簿掲載の編集者", editor: "trenly", expected: true },
+  test.each<{ name: string; comment: PrInterventionCommentInput; actor: string | null }>([
     {
-      name: "名簿外の編集者（投稿者の authorAssociation は流用しない）",
-      editor: "someone-else",
-      expected: false,
+      name: "ボット投稿を名簿掲載の編集者が編集",
+      comment: {
+        author: { __typename: "Bot", login: "github-actions" },
+        authorAssociation: "NONE",
+        body: "Bot message",
+        createdAt: "2026-12-01T00:00:00Z",
+        lastEditedAt: "2026-12-02T00:00:00Z",
+        editor: { __typename: "User", login: "trenly" },
+      },
+      actor: "trenly",
     },
-  ])(
-    "ボット投稿を第三者が編集した場合は編集者を実効アクターとして判定する: $name",
-    ({ editor, expected }) => {
-      const summary = classifyPrIntervention(
-        {
-          author: prAuthor,
-          comments: {
-            nodes: [
-              {
-                author: { __typename: "Bot", login: "github-actions" },
-                authorAssociation: "MEMBER",
-                body: "Bot message",
-                createdAt: "2026-12-01T00:00:00Z",
-                lastEditedAt: "2026-12-02T00:00:00Z",
-                editor: { __typename: "User", login: editor },
-              },
-            ],
-          },
-        },
-        moderators,
-      );
+    {
+      name: "ボット投稿を名簿掲載前の権限者が編集（他人のコメント編集には書き込み権限が必要）",
+      comment: {
+        author: { __typename: "Bot", login: "github-actions" },
+        authorAssociation: "NONE",
+        body: "Bot message",
+        createdAt: "2026-12-01T00:00:00Z",
+        lastEditedAt: "2026-12-02T00:00:00Z",
+        editor: { __typename: "User", login: "new-collaborator" },
+      },
+      actor: "new-collaborator",
+    },
+    {
+      name: "名簿掲載者の自動コメントを別の権限者が編集",
+      comment: {
+        author: { __typename: "User", login: "stephengillie" },
+        authorAssociation: "COLLABORATOR",
+        body: "(Automated message - this PR has a broken URL)",
+        createdAt: "2026-12-01T00:00:00Z",
+        lastEditedAt: "2026-12-02T00:00:00Z",
+        editor: { __typename: "User", login: "new-collaborator" },
+      },
+      actor: "new-collaborator",
+    },
+    {
+      name: "一般ユーザーが自動ログ風コメントに手動追記（投稿者本人が実効アクター）",
+      comment: {
+        author: { __typename: "User", login: "random-user" },
+        authorAssociation: "NONE",
+        body: "(Deterministic automation) Validation failed. Edit: please look at this",
+        createdAt: "2026-12-01T00:00:00Z",
+      },
+      actor: null,
+    },
+  ])("編集・追記されたコメントは実効アクターで判定する: $name", ({ comment, actor }) => {
+    const summary = classifyPrIntervention(
+      { author: prAuthor, comments: { nodes: [comment] } },
+      moderators,
+    );
 
-      expect(summary.Intervened).toBe(expected);
-      if (expected) {
-        expect(summary.FirstInterventionActor).toBe(editor);
-      }
-    },
-  );
+    expect(summary.Intervened).toBe(actor !== null);
+    expect(summary.FirstInterventionActor).toBe(actor ?? undefined);
+  });
 });
 
 describe("Domain: summarizeInterventionFrontier", () => {

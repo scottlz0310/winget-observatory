@@ -9,8 +9,12 @@ export const MODERATION_DOC_PATH = "doc/Moderation.md";
  */
 export const MIN_MODERATOR_COUNT = 5;
 
+/** 内蔵フォールバック名簿を適用してよい唯一のリポジトリ（名簿の出典） */
+export const FALLBACK_MODERATOR_REPOSITORY = "microsoft/winget-pkgs";
+
 /**
- * 取得・パース異常時に使用する内蔵フォールバック（2026-12-05 時点の doc/Moderation.md `## Moderators` 節、小文字正規化済み）。
+ * {@link FALLBACK_MODERATOR_REPOSITORY} で取得・パース異常時に使用する内蔵フォールバック
+ * （2026-12-05 時点の doc/Moderation.md `## Moderators` 節、小文字正規化済み）。
  * 正常時は常に動的取得結果を使用するため、ここは観測継続のための安全弁に限る。
  */
 export const FALLBACK_MODERATOR_LOGINS: readonly string[] = [
@@ -70,38 +74,51 @@ export function parseModeratorLogins(markdown: string): string[] {
   return logins;
 }
 
-export type ModeratorRosterSource = "moderation-doc" | "fallback";
+/**
+ * - moderation-doc: 対象リポジトリの doc/Moderation.md から動的取得した名簿
+ * - builtin-fallback: 動的取得に失敗し、{@link FALLBACK_MODERATOR_REPOSITORY} 用の内蔵名簿を使用
+ * - association-only: 動的取得に失敗し、内蔵名簿の無いリポジトリのため名簿なし（authorAssociation のみで判定）
+ */
+export type ModeratorRosterSource = "moderation-doc" | "builtin-fallback" | "association-only";
 
 export interface ModeratorRoster {
   logins: ReadonlySet<string>;
   source: ModeratorRosterSource;
-  /** フォールバックした理由（source が fallback の場合のみ） */
+  /** 動的取得を採用しなかった理由（source が moderation-doc 以外の場合のみ） */
   fallbackReason?: string;
 }
 
 /**
- * 取得した `doc/Moderation.md` 本文（取得失敗時は Error）からモデレーター名簿を確定する。
- * 取得失敗または抽出人数が {@link MIN_MODERATOR_COUNT} 未満の場合は内蔵フォールバックを返す。
+ * 取得した `doc/Moderation.md` 本文（取得失敗時は Error）から、対象リポジトリのモデレーター名簿を確定する。
+ * 取得失敗または抽出人数が {@link MIN_MODERATOR_COUNT} 未満の場合、内蔵名簿は出典リポジトリにだけ適用し、
+ * 他のリポジトリでは名簿を空にして対象リポジトリの authorAssociation だけで判定させる。
  */
-export function resolveModeratorRoster(markdownOrError: string | Error): ModeratorRoster {
+export function resolveModeratorRoster(
+  markdownOrError: string | Error,
+  repository: string,
+): ModeratorRoster {
   if (markdownOrError instanceof Error) {
-    return createFallbackRoster(`取得に失敗しました: ${markdownOrError.message}`);
+    return createFallbackRoster(repository, `取得に失敗しました: ${markdownOrError.message}`);
   }
   const logins = parseModeratorLogins(markdownOrError);
   if (logins.length < MIN_MODERATOR_COUNT) {
     return createFallbackRoster(
+      repository,
       `抽出人数 ${logins.length} 名が下限 ${MIN_MODERATOR_COUNT} 名未満です（フォーマット変更の可能性）`,
     );
   }
   return { logins: new Set(logins), source: "moderation-doc" };
 }
 
-function createFallbackRoster(reason: string): ModeratorRoster {
-  return {
-    logins: new Set(FALLBACK_MODERATOR_LOGINS),
-    source: "fallback",
-    fallbackReason: reason,
-  };
+function createFallbackRoster(repository: string, reason: string): ModeratorRoster {
+  if (repository.trim().toLowerCase() === FALLBACK_MODERATOR_REPOSITORY) {
+    return {
+      logins: new Set(FALLBACK_MODERATOR_LOGINS),
+      source: "builtin-fallback",
+      fallbackReason: reason,
+    };
+  }
+  return { logins: new Set(), source: "association-only", fallbackReason: reason };
 }
 
 /**

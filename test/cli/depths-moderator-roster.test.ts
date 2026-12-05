@@ -100,11 +100,28 @@ describe("CLI: depths-moderator-roster", () => {
         (m) => warnings.push(m),
       );
 
-      expect(roster.source).toBe("fallback");
+      expect(roster.source).toBe("builtin-fallback");
       expect([...roster.logins]).toEqual([...FALLBACK_MODERATOR_LOGINS]);
       expect(warnings).toHaveLength(1);
       expect(warnings[0]).toContain("内蔵フォールバック名簿");
       expect(warnings[0]).toContain(reason);
     },
   );
+
+  test("内蔵名簿の無い別リポジトリでは名簿なし（authorAssociation のみ）へ切り替え、理由付きで警告する", async () => {
+    const warnings: string[] = [];
+
+    const roster = await loadModeratorRoster(
+      createClient(async () => ({ repository: { object: null } })),
+      "example/other-pkgs",
+      (m) => warnings.push(m),
+    );
+
+    expect(roster.source).toBe("association-only");
+    expect(roster.logins.size).toBe(0);
+    expect(warnings).toHaveLength(1);
+    expect(warnings[0]).toContain("example/other-pkgs 用の内蔵名簿も無いため");
+    expect(warnings[0]).toContain("authorAssociation のみ");
+    expect(warnings[0]).toContain("doc/Moderation.md をテキストとして取得できません");
+  });
 });

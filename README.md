@@ -75,7 +75,7 @@ bun run explore:depths --output-path "data/latest-depths.json"
 
 - **① メンテナ初動（初回人間アクション）**
   - **初動前線（主戦場ライン / First-Review Frontier）**: 直近 7 日間に初めて人間介入が入った PR コホート（Open + Merged）の起票日時中央値（全体・初回提出者のみ一括切替）
-  - **人間介入の判定対象**: [`doc/Moderation.md`](https://github.com/microsoft/winget-pkgs/blob/master/doc/Moderation.md) の現役モデレーター（Administrators + Community Moderators、観測ごとに動的取得）または `MEMBER` / `OWNER` / `COLLABORATOR` によるレビュー・手動コメントのみ。一般ユーザーのコメント・レビューは介入とみなさない（取得失敗・抽出異常時は内蔵名簿へフォールバックし警告ログを出力）
+  - **人間介入の判定対象**: [`doc/Moderation.md`](https://github.com/microsoft/winget-pkgs/blob/master/doc/Moderation.md) の現役モデレーター（Administrators + Community Moderators、観測ごとに動的取得）または `MEMBER` / `OWNER` / `COLLABORATOR` によるレビュー・手動コメントのみ。一般ユーザーのコメント・レビューは介入とみなさない（取得失敗・抽出異常時は、`microsoft/winget-pkgs` なら内蔵名簿へ、それ以外のリポジトリでは名簿なし＝`authorAssociation` のみの判定へ切り替え、警告ログを出力。他人のコメントを編集した第三者は編集に書き込み権限が必要なため権限者として扱う）
   - **初動正常底（未レビュー最古 / Unreviewed Frontier）**: メンテナ／モデレーターによるレビュー・手動コメントがいずれも無い完全未着手キューの先頭（複数コミット込み・起票日時順 TOP 10。未編集の自動コメント・CI 再実行コマンド単体・アサインのみは未着手扱い）
 - **② 最終マージ（FIFO 完了）**
   - **マージ前線（直近マージ実績 / Recent Merged）**: `progress.Samples` に基づく直近マージ採用サンプルの通算所要日数中央値・起票日時中央値および最新マージ一覧（全体・初回提出者のみ一括切替）

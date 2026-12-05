@@ -235,7 +235,7 @@ describe("CLI: explore-depths", () => {
     }
   });
 
-  test("noTargetPr 指定時は全体観測モードとして動作し特急レーン探索を行わない", async () => {
+  test("noTargetPr 指定時は全体観測モードとして動作し特急レーン探索を行わず、既定ローダーで対象リポジトリの名簿を 1 回取得する", async () => {
     const tempDir = mkdtempSync(join(tmpdir(), "winget-depths-no-target-"));
     const outputPath = join(tempDir, "latest-depths.json");
 
@@ -248,8 +248,21 @@ describe("CLI: explore-depths", () => {
         searchQueries.push(query);
         return [];
       },
-      graphql: async () => ({ search: { nodes: [] } }),
+      graphql: async (query: string, variables?: Record<string, unknown>) => {
+        if (query.includes("GetRepositoryTextFile")) {
+          moderationDocRequests.push(variables);
+          return {
+            repository: {
+              object: {
+                text: "## Moderators\n| **[@a1](x)** |\n| **[@a2](x)** |\n| **[@a3](x)** |\n| **[@a4](x)** |\n| **[@a5](x)** |\n",
+              },
+            },
+          };
+        }
+        return { search: { nodes: [] } };
+      },
     } as unknown as GitHubApiClient;
+    const moderationDocRequests: Array<Record<string, unknown> | undefined> = [];
 
     try {
       const snapshot = await runExploreDepths(
@@ -263,9 +276,11 @@ describe("CLI: explore-depths", () => {
         },
         mockClient,
         () => {},
-        loadTestModerators,
       );
 
+      expect(moderationDocRequests).toEqual([
+        { owner: "microsoft", name: "winget-pkgs", expression: "HEAD:doc/Moderation.md" },
+      ]);
       expect(snapshot.TargetPr).toBeNull();
       // Search API は Absolute の 1 クエリのみ（Express は実行されず、Healthy / SingleCommit / Stale / FirstTimer は GraphQL）
       expect(searchQueries.length).toBe(1);

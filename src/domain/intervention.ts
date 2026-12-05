@@ -268,6 +268,11 @@ interface CommentActorIdentity {
   login: string;
   /** 実効アクターがコメント投稿者本人の場合のみ設定（authorAssociation は投稿者の属性のため） */
   authorAssociation?: string | null;
+  /**
+   * 投稿者以外の編集者が実効アクターであること。GitHub では他人のコメントの編集に書き込み権限が必要なため、
+   * 名簿更新前の権限者による編集も介入として数える根拠になる。
+   */
+  editedByOtherUser?: boolean;
 }
 
 function resolveCommentActorIdentity(
@@ -283,7 +288,7 @@ function resolveCommentActorIdentity(
     if (editorLogin) {
       return isSameActorLogin(editorLogin, comment.author?.login)
         ? { login: editorLogin, authorAssociation: comment.authorAssociation }
-        : { login: editorLogin };
+        : { login: editorLogin, editedByOtherUser: true };
     }
   }
   return {
@@ -357,8 +362,11 @@ function isMaintainerComment(
   prAuthorLogin: string | null,
   moderators: ReadonlySet<string>,
 ): boolean {
-  const { login, authorAssociation } = resolveCommentActorIdentity(comment, prAuthorLogin);
-  return isMaintainerActor(login, authorAssociation, moderators);
+  const { login, authorAssociation, editedByOtherUser } = resolveCommentActorIdentity(
+    comment,
+    prAuthorLogin,
+  );
+  return editedByOtherUser === true || isMaintainerActor(login, authorAssociation, moderators);
 }
 
 /**

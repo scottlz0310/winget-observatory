@@ -36,7 +36,7 @@ async function fetchModerationDoc(
 
 /**
  * 対象リポジトリ既定ブランチの `doc/Moderation.md` から現役モデレーター名簿を取得する。
- * 取得失敗・抽出異常時は観測を止めず内蔵フォールバック名簿を返し、理由を警告出力する。
+ * 取得失敗・抽出異常時は観測を止めず、内蔵名簿（出典リポジトリのみ）または名簿なしへ切り替えて理由を警告出力する。
  */
 export async function loadModeratorRoster(
   client: Pick<GitHubApiClient, "graphql">,
@@ -50,10 +50,14 @@ export async function loadModeratorRoster(
     docOrError = err instanceof Error ? err : new Error(String(err));
   }
 
-  const roster = resolveModeratorRoster(docOrError);
-  if (roster.source === "fallback") {
+  const roster = resolveModeratorRoster(docOrError, repository);
+  if (roster.source === "builtin-fallback") {
     warn(
       `[警告] モデレーター名簿 (${MODERATION_DOC_PATH}) の動的取得に失敗したため内蔵フォールバック名簿 (${roster.logins.size} 名) を使用します: ${roster.fallbackReason}`,
+    );
+  } else if (roster.source === "association-only") {
+    warn(
+      `[警告] モデレーター名簿 (${MODERATION_DOC_PATH}) の動的取得に失敗し、${repository} 用の内蔵名簿も無いため、MEMBER / OWNER / COLLABORATOR の authorAssociation のみで介入判定します: ${roster.fallbackReason}`,
     );
   }
   return roster;

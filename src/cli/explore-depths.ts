@@ -10,7 +10,7 @@ import {
   formatTargetPrInfo,
 } from "../domain/depths";
 import { summarizeInterventionFrontier } from "../domain/intervention";
-import type { ModeratorRoster } from "../domain/moderators";
+import type { ModeratorRoster, ModeratorRosterSource } from "../domain/moderators";
 import type {
   DepthsRow,
   DepthsSnapshot,
@@ -111,6 +111,12 @@ export function parseArgs(argv: string[]): ExploreDepthsOptions {
   };
 }
 
+const MODERATOR_ROSTER_SOURCE_LABELS: Record<ModeratorRosterSource, string> = {
+  "moderation-doc": "doc/Moderation.md から動的取得",
+  "builtin-fallback": "内蔵フォールバック",
+  "association-only": "名簿なし",
+};
+
 function printRowTable(
   rows: DepthsRow[],
   log = console.log,
@@ -141,10 +147,10 @@ export async function runExploreDepths(
   options: ExploreDepthsOptions,
   client = new GitHubApiClient(),
   log = console.log,
-  loadModerators: (client: GitHubApiClient, repository: string) => Promise<ModeratorRoster> = (
-    c,
-    repository,
-  ) => loadModeratorRoster(c, repository),
+  loadModerators: (
+    client: GitHubApiClient,
+    repository: string,
+  ) => Promise<ModeratorRoster> = loadModeratorRoster,
 ): Promise<DepthsSnapshot> {
   const hasTarget = options.targetPr > 0 && !options.noTargetPr;
   let targetInfo: TargetPrInfo | null = null;
@@ -239,7 +245,7 @@ export async function runExploreDepths(
 
   if (!options.asJson) {
     log(
-      `介入判定のモデレーター名簿: ${moderators.size} 名（${moderatorRoster.source === "moderation-doc" ? "doc/Moderation.md から動的取得" : "内蔵フォールバック"}）＋ MEMBER / OWNER / COLLABORATOR`,
+      `介入判定のモデレーター名簿: ${moderators.size} 名（${MODERATOR_ROSTER_SOURCE_LABELS[moderatorRoster.source]}）＋ MEMBER / OWNER / COLLABORATOR`,
     );
     log("");
 
