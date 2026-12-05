@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - `src/domain/moderators.ts`, `src/cli/depths-moderator-roster.ts`, `src/domain/intervention.ts`, `src/api/graphql-queries.ts`, `src/cli/explore-depths.ts`: 初動前線・未レビュー前線・基準 PR の人間介入判定を、`microsoft/winget-pkgs` の `doc/Moderation.md` から観測ごとに動的取得する現役モデレーター名簿（Administrators + Community Moderators、Emeritus 除外）または `MEMBER` / `OWNER` / `COLLABORATOR` の `authorAssociation` による OR 条件に限定し、一般ユーザーのコメント・レビュー（例: `NONE` / `CONTRIBUTOR`）による誤検知を除外。名簿の取得失敗・抽出人数 5 名未満時は、`microsoft/winget-pkgs` なら内蔵フォールバック名簿へ、それ以外のリポジトリでは `authorAssociation` のみの判定へ切り替えて警告ログを出力し観測を継続する。自動コメント等を投稿者以外が編集した場合は、他人のコメント編集に書き込み権限が必要なため編集者を権限者として扱う。判定定義の変更に伴い `DepthsVersion` を `9` へ更新（#179）
+- `src/models/dashboard.ts`, `src/domain/dashboard.ts`, `scripts/pages/template.ts`, `scripts/pages/sections/hero-and-kpi.ts`: ダッシュボードの待ち件数 KPI カードと上部サマリーカードの主表示を、更新順の順位（`ActiveAhead`）から、winget-pkgs の実際のトリアージ順序に合わせた作成順の累積（`TotalAhead`）へ変更。`DeltaMetrics` に作成順の前回比 `totalAheadDelta` を追加して KPI カードの前回比バッジに使い、更新順の順位はサブ表示として残す（#180）
 
 ## [0.8.0] - 2026-12-03
 

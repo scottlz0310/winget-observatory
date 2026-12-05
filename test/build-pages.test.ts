@@ -3,6 +3,8 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { buildDashboard } from "../scripts/build-pages";
+import { formatNumber, renderBadgeHtml } from "../scripts/pages/formatters";
+import { formatDeltaBadge } from "../src/domain/dashboard";
 import { CURRENT_DEPTHS_VERSION } from "../src/domain/depths";
 import { calculateProgressStats, createProgressSnapshot } from "../src/domain/progress";
 import { QUEUE_BASIS } from "../src/domain/progress-csv";
@@ -210,6 +212,55 @@ describe("buildDashboard", () => {
   });
 });
 
+describe("buildDashboard: 待ち件数 KPI カードの主表示", () => {
+  test("作成順の累積（TotalAhead）と作成順の前回比を主表示にし、更新順の順位（ActiveAhead）をサブ表示に残す", () => {
+    const tempDir = mkdtempSync(join(tmpdir(), "winget-obs-kpi-"));
+    const dataDir = join(tempDir, "data");
+    const outputDir = join(tempDir, "site");
+    mkdirSync(dataDir, { recursive: true });
+
+    writeFileSync(
+      join(dataDir, "latest-progress.json"),
+      JSON.stringify({
+        TimestampJst: "2026-11-07 12:00:00",
+        Repository: "microsoft/winget-pkgs",
+        TargetPr: 123456,
+        FrontNumber: 120000,
+        ActiveAhead: 4321,
+        TotalAhead: 2188,
+        Behind: 40,
+        WaitDays: 6.0,
+      }),
+      "utf-8",
+    );
+    // 更新順は自 PR 側の更新で +3,000 件後退、作成順は 12 件前進
+    writeFileSync(
+      join(dataDir, "progress-history.csv"),
+      `"Timestamp","TargetPr","FrontNumber","FrontCreatedAt","ActiveAhead","TotalAhead","Behind","TotalLifetimeDays","TurnLatencyDays","WaitDays","CommitCount","QueueBasis"
+"2026-11-06 12:00:00","123456","120000","2026-10-01 10:00","1321","2200","50","5.0","5.0","5.0","1","${QUEUE_BASIS}"
+"2026-11-07 12:00:00","123456","120000","2026-10-01 10:00","4321","2188","40","6.0","6.0","6.0","1","${QUEUE_BASIS}"
+`,
+      "utf-8",
+    );
+
+    try {
+      const { htmlPath } = buildDashboard({ dataDir, outputDir });
+      const html = readFileSync(htmlPath, "utf-8");
+      const cardStart = html.indexOf('<div class="card-title">作成順の待ち件数 (累積)</div>');
+      expect(cardStart).toBeGreaterThan(-1);
+      const card = html.slice(cardStart, html.indexOf('<div class="card">', cardStart));
+
+      expect(card).toContain(`${formatNumber(2188)} <span`);
+      expect(card).toContain(`前回比: ${renderBadgeHtml(formatDeltaBadge(-12))}`);
+      expect(card).toContain(`更新順の順位: ${formatNumber(4321)} 件`);
+      expect(card).not.toContain(renderBadgeHtml(formatDeltaBadge(3000)));
+      expect(html).not.toContain("実質待ち件数 (更新順の順位)");
+    } finally {
+      rmSync(tempDir, { recursive: true, force: true });
+    }
+  });
+});
+
 describe("buildDashboard: 読み込み失敗時の中断", () => {
   test.each([
     ["latest-progress.json", "進捗スナップショット", "file"],
@@ -389,7 +440,7 @@ describe("buildDashboard: マージ時期の予想", () => {
       expect(html).toContain("実際の消化より速く出ることがあります");
       // 予想パネルは、上部の統計カードより前に出す
       expect(html.indexOf("着地予測（統合処理バンド）")).toBeLessThan(
-        html.indexOf("実質待ち件数 (更新順の順位)"),
+        html.indexOf("作成順の待ち件数 (累積)"),
       );
     } finally {
       rmSync(tempDir, { recursive: true, force: true });

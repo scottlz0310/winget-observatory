@@ -193,6 +193,7 @@ describe("generateDashboardHtml", () => {
       repo: "microsoft/winget-pkgs",
       progress: {
         ActiveAhead: 1609,
+        TotalAhead: 2234,
         TotalMedianDays: 38.55,
         SampleCount: 488,
         LookbackDays: 30,
@@ -224,7 +225,12 @@ describe("generateDashboardHtml", () => {
     expect(html).toContain("👀 初動前線（主戦場ライン・初回提出者 7日介入中央値）");
     expect(html).toContain("🚀 マージ前線（直近マージ実績・全体 30 日）");
     expect(html).toContain("#441393");
-    expect(html).toContain("⚓ 実質待ち順位 / マージ正常底（健康的大底・全体）差");
+    expect(html).toContain("⚓ 作成順の待ち件数 / マージ正常底（健康的大底・全体）差");
+    const queueItem = html.slice(html.indexOf("⚓ 作成順の待ち件数"));
+    expect(queueItem).toContain(`${formatNumber(2234)} <span`);
+    expect(queueItem.slice(0, queueItem.indexOf("マージ正常底（#"))).not.toContain(
+      formatNumber(1609),
+    );
     expect(html).toContain("マージ正常底（#436234）と差");
     expect(html).toContain("🔍 統合処理バンドの内訳と 2 仮説比較（検証用詳細）");
   });
