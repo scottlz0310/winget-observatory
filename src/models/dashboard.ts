@@ -18,6 +18,7 @@ export interface HistoryRecord {
 
 export interface DeltaMetrics {
   activeAheadDelta: number | null;
+  totalAheadDelta: number | null;
   frontNumberDelta: number | null;
   behindDelta: number | null;
   waitDaysDelta: number | null;

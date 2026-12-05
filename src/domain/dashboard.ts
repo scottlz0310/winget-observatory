@@ -94,6 +94,7 @@ export function calculateDeltaMetrics(records: HistoryRecord[]): DeltaMetrics {
   if (records.length < 2) {
     return {
       activeAheadDelta: null,
+      totalAheadDelta: null,
       frontNumberDelta: null,
       behindDelta: null,
       waitDaysDelta: null,
@@ -105,6 +106,7 @@ export function calculateDeltaMetrics(records: HistoryRecord[]): DeltaMetrics {
 
   return {
     activeAheadDelta: latest.activeAhead - previous.activeAhead,
+    totalAheadDelta: latest.totalAhead - previous.totalAhead,
     frontNumberDelta: latest.frontNumber - previous.frontNumber,
     behindDelta: latest.behind - previous.behind,
     waitDaysDelta:

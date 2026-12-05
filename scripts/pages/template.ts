@@ -107,7 +107,7 @@ export function generateDashboardHtml(input: DashboardRenderInput): string {
     targetCreatedAt,
   );
 
-  const activeDeltaBadge = formatDeltaBadge(metrics.latestDelta.activeAheadDelta);
+  const totalAheadDeltaBadge = formatDeltaBadge(metrics.latestDelta.totalAheadDelta);
   const frontDeltaBadge = formatDeltaBadge(metrics.latestDelta.frontNumberDelta, {
     higherIsBetter: true,
     unit: "",
@@ -290,7 +290,7 @@ ${DASHBOARD_CSS}
         progress,
         repo,
         metrics,
-        activeDeltaBadge,
+        totalAheadDeltaBadge,
         frontDeltaBadge,
         behindDeltaBadge,
       })}

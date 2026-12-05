@@ -85,6 +85,7 @@ describe("Domain: dashboard calculations", () => {
     test("レコードが 2 件未満の場合は全項目 null を返す", () => {
       expect(calculateDeltaMetrics([])).toEqual({
         activeAheadDelta: null,
+        totalAheadDelta: null,
         frontNumberDelta: null,
         behindDelta: null,
         waitDaysDelta: null,
@@ -102,6 +103,7 @@ describe("Domain: dashboard calculations", () => {
       };
       expect(calculateDeltaMetrics([single])).toEqual({
         activeAheadDelta: null,
+        totalAheadDelta: null,
         frontNumberDelta: null,
         behindDelta: null,
         waitDaysDelta: null,
@@ -134,6 +136,7 @@ describe("Domain: dashboard calculations", () => {
 
       const delta = calculateDeltaMetrics(records);
       expect(delta.activeAheadDelta).toBe(-8); // 8件消化
+      expect(delta.totalAheadDelta).toBe(-5); // 作成順の累積は 5 件減
       expect(delta.frontNumberDelta).toBe(20);
       expect(delta.behindDelta).toBe(5);
       expect(delta.waitDaysDelta).toBe(0.17);

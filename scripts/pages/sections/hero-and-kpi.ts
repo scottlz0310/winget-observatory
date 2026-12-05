@@ -152,7 +152,7 @@ function renderHeroStatusGrid(params: {
     mergeFrontSubHtml = `最新マージ（所要 ${latestMerged.TotalDays.toFixed(1)} 日 / 採用 ${escapeHtml(totalSampleCount)} 件）`;
   }
 
-  // 3. 実質待ち順位 / マージ正常底（健康的大底・全体）差
+  // 3. 作成順の待ち件数 / マージ正常底（健康的大底・全体）差
   const healthyPr = band.snapshot.healthyBottomPr;
   const healthyGap = band.snapshot.healthyBottomGapDays;
   const queueSubHtml =
@@ -186,8 +186,8 @@ function renderHeroStatusGrid(params: {
         <div class="card-subtext">${mergeFrontSubHtml}</div>
       </div>
       <div class="hero-status-item">
-        <div style="font-size: 0.75rem; color: var(--text-muted);">⚓ 実質待ち順位 / マージ正常底（健康的大底・全体）差</div>
-        <div style="font-size: 1.05rem; font-weight: 700; margin-top: 0.15rem;">${formatNumber(progress?.ActiveAhead)} <span style="font-size: 0.85rem; font-weight: normal;">件</span></div>
+        <div style="font-size: 0.75rem; color: var(--text-muted);">⚓ 作成順の待ち件数 / マージ正常底（健康的大底・全体）差</div>
+        <div style="font-size: 1.05rem; font-weight: 700; margin-top: 0.15rem;">${formatNumber(progress?.TotalAhead)} <span style="font-size: 0.85rem; font-weight: normal;">件</span></div>
         <div class="card-subtext">${escapeHtml(queueSubHtml)}</div>
       </div>
       <div class="hero-status-item">
@@ -312,18 +312,19 @@ export function renderKpiGridSection(params: {
   progress: LatestProgress | null;
   repo: string;
   metrics: DashboardCalculatedMetrics;
-  activeDeltaBadge: DeltaBadge;
+  totalAheadDeltaBadge: DeltaBadge;
   frontDeltaBadge: DeltaBadge;
   behindDeltaBadge: DeltaBadge;
 }): string {
-  const { progress, repo, metrics, activeDeltaBadge, frontDeltaBadge, behindDeltaBadge } = params;
+  const { progress, repo, metrics, totalAheadDeltaBadge, frontDeltaBadge, behindDeltaBadge } =
+    params;
   return `<div class="grid kpi-grid">
       <div class="card">
-        <div class="card-title">実質待ち件数 (更新順の順位)</div>
-        <div class="card-value">${formatNumber(progress?.ActiveAhead)} <span style="font-size: 1rem; font-weight: normal;">件</span></div>
+        <div class="card-title">作成順の待ち件数 (累積)</div>
+        <div class="card-value">${formatNumber(progress?.TotalAhead)} <span style="font-size: 1rem; font-weight: normal;">件</span></div>
         <div class="card-subtext">
-          <span>前回比: ${renderBadgeHtml(activeDeltaBadge)}</span>
-          <span>/ 作成順の累積: ${formatNumber(progress?.TotalAhead)} 件</span>
+          <span>前回比: ${renderBadgeHtml(totalAheadDeltaBadge)}</span>
+          <span>/ 更新順の順位: ${formatNumber(progress?.ActiveAhead)} 件</span>
         </div>
       </div>
 
