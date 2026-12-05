@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- `scripts/pages/sections/footer.ts`, `scripts/pages/project-info.ts`, `scripts/pages/raw-data-files.ts`, `package.json`: ダッシュボード最下部のフッター 1 行目を、本リポジトリ・生成時のバージョン（リリースページ）・`CHANGELOG.md`（変更履歴）へのリンクを並べたクレジット行へ置き換え。バージョンとリポジトリ URL は root `package.json` の `version` / 新設した `repository` を単一情報源として読み込み、公開する RAW データファイルの一覧はコピー処理とフッターで共有する
+
 ### Changed
 
 - `src/domain/moderators.ts`, `src/cli/depths-moderator-roster.ts`, `src/domain/intervention.ts`, `src/api/graphql-queries.ts`, `src/cli/explore-depths.ts`: 初動前線・未レビュー前線・基準 PR の人間介入判定を、`microsoft/winget-pkgs` の `doc/Moderation.md` から観測ごとに動的取得する現役モデレーター名簿（Administrators + Community Moderators、Emeritus 除外）または `MEMBER` / `OWNER` / `COLLABORATOR` の `authorAssociation` による OR 条件に限定し、一般ユーザーのコメント・レビュー（例: `NONE` / `CONTRIBUTOR`）による誤検知を除外。名簿の取得失敗・抽出人数 5 名未満時は、`microsoft/winget-pkgs` なら内蔵フォールバック名簿へ、それ以外のリポジトリでは `authorAssociation` のみの判定へ切り替えて警告ログを出力し観測を継続する。自動コメント等を投稿者以外が編集した場合は、他人のコメント編集に書き込み権限が必要なため編集者を権限者として扱う。判定定義の変更に伴い `DepthsVersion` を `9` へ更新（#179）
