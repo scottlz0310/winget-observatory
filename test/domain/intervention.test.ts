@@ -27,6 +27,22 @@ import type {
   PrInterventionCommentInput,
 } from "../../src/models/depths";
 
+// 既存フィクスチャの人間アクターはすべて公式モデレーター扱いとし、従来の介入判定シナリオを維持する
+const TEST_MODERATORS: ReadonlySet<string> = new Set([
+  "fylorn",
+  "kachakaran6",
+  "maintainer",
+  "matteozanettii",
+  "reviewera",
+  "reviewerb",
+  "rodolphobrock",
+  "scottlz0310-user",
+  "stephengillie",
+  "submitter",
+  "trenly",
+  "winget-automation",
+]);
+
 describe("Domain: intervention helpers", () => {
   test.each<{
     name: string;
@@ -381,36 +397,39 @@ describe("Domain: intervention helpers", () => {
 
 describe("Domain: classifyPrIntervention", () => {
   test("ボットレビュー・本人コメント・自動検証ログ・セルフアサインのみの場合は完全未着手（Intervened=false）", () => {
-    const summary = classifyPrIntervention({
-      author: { __typename: "User", login: "submitter" },
-      assignees: { nodes: [{ __typename: "User", login: "SubMitter" }] },
-      reviews: {
-        nodes: [
-          {
-            author: { __typename: "Bot", login: "copilot-pull-request-reviewer" },
-            state: "COMMENTED",
-          },
-          { author: { __typename: "User", login: "submitter" }, state: "COMMENTED" },
-        ],
+    const summary = classifyPrIntervention(
+      {
+        author: { __typename: "User", login: "submitter" },
+        assignees: { nodes: [{ __typename: "User", login: "SubMitter" }] },
+        reviews: {
+          nodes: [
+            {
+              author: { __typename: "Bot", login: "copilot-pull-request-reviewer" },
+              state: "COMMENTED",
+            },
+            { author: { __typename: "User", login: "submitter" }, state: "COMMENTED" },
+          ],
+        },
+        comments: {
+          nodes: [
+            {
+              author: { __typename: "Bot", login: "microsoft-github-policy-service" },
+              body: "CLA check",
+            },
+            { author: { __typename: "User", login: "wingetbot" }, body: "@wingetbot run" },
+            {
+              author: { __typename: "User", login: "submitter" },
+              body: "@microsoft-github-policy-service agree",
+            },
+            {
+              author: { __typename: "User", login: "stephengillie" },
+              body: "Automatic Validation ended with: (Deterministic automation - build 1830.)",
+            },
+          ],
+        },
       },
-      comments: {
-        nodes: [
-          {
-            author: { __typename: "Bot", login: "microsoft-github-policy-service" },
-            body: "CLA check",
-          },
-          { author: { __typename: "User", login: "wingetbot" }, body: "@wingetbot run" },
-          {
-            author: { __typename: "User", login: "submitter" },
-            body: "@microsoft-github-policy-service agree",
-          },
-          {
-            author: { __typename: "User", login: "stephengillie" },
-            body: "Automatic Validation ended with: (Deterministic automation - build 1830.)",
-          },
-        ],
-      },
-    });
+      TEST_MODERATORS,
+    );
 
     expect(summary).toEqual({
       Intervened: false,
@@ -421,23 +440,26 @@ describe("Domain: classifyPrIntervention", () => {
   });
 
   test("stephengillie の自動ログと人間コメントが混在する場合は、人間コメントのみをカウントして介入済みとする", () => {
-    const summary = classifyPrIntervention({
-      author: { __typename: "User", login: "fylorn" },
-      assignees: { nodes: [] },
-      reviews: { nodes: [] },
-      comments: {
-        nodes: [
-          {
-            author: { __typename: "User", login: "stephengillie" },
-            body: "This manifest version has been depreciated. (Deterministic automation - build 1830.)",
-          },
-          {
-            author: { __typename: "User", login: "stephengillie" },
-            body: "Hi @fylorn, Does it have a privacy policy?",
-          },
-        ],
+    const summary = classifyPrIntervention(
+      {
+        author: { __typename: "User", login: "fylorn" },
+        assignees: { nodes: [] },
+        reviews: { nodes: [] },
+        comments: {
+          nodes: [
+            {
+              author: { __typename: "User", login: "stephengillie" },
+              body: "This manifest version has been depreciated. (Deterministic automation - build 1830.)",
+            },
+            {
+              author: { __typename: "User", login: "stephengillie" },
+              body: "Hi @fylorn, Does it have a privacy policy?",
+            },
+          ],
+        },
       },
-    });
+      TEST_MODERATORS,
+    );
 
     expect(summary).toEqual({
       Intervened: true,
@@ -453,29 +475,32 @@ describe("Domain: classifyPrIntervention", () => {
   });
 
   test("自動検証ログにメンテナの手動追記（Edit:＋lastEditedAt）がある場合は人間介入と判定し、編集日時を FirstHumanInterventionAt とする", () => {
-    const summary = classifyPrIntervention({
-      author: { __typename: "User", login: "kachakaran6" },
-      assignees: { nodes: [] },
-      reviews: { nodes: [] },
-      comments: {
-        nodes: [
-          {
-            author: { __typename: "User", login: "stephengillie" },
-            createdAt: "2026-10-30T05:01:16Z",
-            lastEditedAt: null,
-            editor: null,
-            body: "This manifest version has been depreciated. (Deterministic automation - build 1830.)",
-          },
-          {
-            author: { __typename: "User", login: "stephengillie" },
-            createdAt: "2026-10-30T20:23:43Z",
-            lastEditedAt: "2026-10-31T01:00:00Z",
-            editor: { __typename: "User", login: "stephengillie" },
-            body: "Manual Validation ended with:\n> error\n\n(Deterministic automation - build 1831.)\n\n*Edit: My approval VMs have been having difficulty connecting to this host recently.*",
-          },
-        ],
+    const summary = classifyPrIntervention(
+      {
+        author: { __typename: "User", login: "kachakaran6" },
+        assignees: { nodes: [] },
+        reviews: { nodes: [] },
+        comments: {
+          nodes: [
+            {
+              author: { __typename: "User", login: "stephengillie" },
+              createdAt: "2026-10-30T05:01:16Z",
+              lastEditedAt: null,
+              editor: null,
+              body: "This manifest version has been depreciated. (Deterministic automation - build 1830.)",
+            },
+            {
+              author: { __typename: "User", login: "stephengillie" },
+              createdAt: "2026-10-30T20:23:43Z",
+              lastEditedAt: "2026-10-31T01:00:00Z",
+              editor: { __typename: "User", login: "stephengillie" },
+              body: "Manual Validation ended with:\n> error\n\n(Deterministic automation - build 1831.)\n\n*Edit: My approval VMs have been having difficulty connecting to this host recently.*",
+            },
+          ],
+        },
       },
-    });
+      TEST_MODERATORS,
+    );
 
     expect(summary).toEqual({
       Intervened: true,
@@ -494,20 +519,23 @@ describe("Domain: classifyPrIntervention", () => {
   });
 
   test("自動検証ログがボットアカウントにより自動編集された場合は人間介入として誤検知しない", () => {
-    const summary = classifyPrIntervention({
-      author: { __typename: "User", login: "kachakaran6" },
-      comments: {
-        nodes: [
-          {
-            author: { __typename: "User", login: "stephengillie" },
-            createdAt: "2026-10-30T20:23:43Z",
-            lastEditedAt: "2026-10-30T20:24:10Z",
-            editor: { __typename: "Bot", login: "github-actions[bot]" },
-            body: "Manual Validation ended with:\n(Deterministic automation - build 1831.)\nEdit: Automated sync",
-          },
-        ],
+    const summary = classifyPrIntervention(
+      {
+        author: { __typename: "User", login: "kachakaran6" },
+        comments: {
+          nodes: [
+            {
+              author: { __typename: "User", login: "stephengillie" },
+              createdAt: "2026-10-30T20:23:43Z",
+              lastEditedAt: "2026-10-30T20:24:10Z",
+              editor: { __typename: "Bot", login: "github-actions[bot]" },
+              body: "Manual Validation ended with:\n(Deterministic automation - build 1831.)\nEdit: Automated sync",
+            },
+          ],
+        },
       },
-    });
+      TEST_MODERATORS,
+    );
 
     expect(summary).toEqual({
       Intervened: false,
@@ -518,20 +546,23 @@ describe("Domain: classifyPrIntervention", () => {
   });
 
   test("元投稿者がボット（wingetbot）または PR 作成者本人の自動検証ログでも、第三者人間 editor による投稿後編集は人間介入として検知する", () => {
-    const summaryFromBot = classifyPrIntervention({
-      author: { __typename: "User", login: "kachakaran6" },
-      comments: {
-        nodes: [
-          {
-            author: { __typename: "User", login: "wingetbot" },
-            createdAt: "2026-10-30T20:23:43Z",
-            lastEditedAt: "2026-10-30T20:25:00Z",
-            editor: { __typename: "User", login: "maintainer" },
-            body: "Validation output:\n(Deterministic automation - build 1831.)\n\nEdit: Retrying after host maintenance.",
-          },
-        ],
+    const summaryFromBot = classifyPrIntervention(
+      {
+        author: { __typename: "User", login: "kachakaran6" },
+        comments: {
+          nodes: [
+            {
+              author: { __typename: "User", login: "wingetbot" },
+              createdAt: "2026-10-30T20:23:43Z",
+              lastEditedAt: "2026-10-30T20:25:00Z",
+              editor: { __typename: "User", login: "maintainer" },
+              body: "Validation output:\n(Deterministic automation - build 1831.)\n\nEdit: Retrying after host maintenance.",
+            },
+          ],
+        },
       },
-    });
+      TEST_MODERATORS,
+    );
 
     expect(summaryFromBot).toEqual({
       Intervened: true,
@@ -548,20 +579,23 @@ describe("Domain: classifyPrIntervention", () => {
       FirstInterventionActor: "maintainer",
     });
 
-    const summaryFromAuthor = classifyPrIntervention({
-      author: { __typename: "User", login: "kachakaran6" },
-      comments: {
-        nodes: [
-          {
-            author: { __typename: "User", login: "kachakaran6" },
-            createdAt: "2026-10-30T20:23:43Z",
-            lastEditedAt: "2026-10-30T21:00:00Z",
-            editor: { __typename: "User", login: "stephengillie" },
-            body: "> (Deterministic automation - build 1831.)\n\nEdit: Confirmed by maintainer.",
-          },
-        ],
+    const summaryFromAuthor = classifyPrIntervention(
+      {
+        author: { __typename: "User", login: "kachakaran6" },
+        comments: {
+          nodes: [
+            {
+              author: { __typename: "User", login: "kachakaran6" },
+              createdAt: "2026-10-30T20:23:43Z",
+              lastEditedAt: "2026-10-30T21:00:00Z",
+              editor: { __typename: "User", login: "stephengillie" },
+              body: "> (Deterministic automation - build 1831.)\n\nEdit: Confirmed by maintainer.",
+            },
+          ],
+        },
       },
-    });
+      TEST_MODERATORS,
+    );
 
     expect(summaryFromAuthor.Intervened).toBe(true);
     expect(summaryFromAuthor.ManualCommentCount).toBe(1);
@@ -578,12 +612,15 @@ describe("Domain: classifyPrIntervention", () => {
     { name: "COMMENTED", state: "COMMENTED" },
     { name: "DISMISSED", state: "DISMISSED" },
   ])("人間レビュー（state=$state）は介入済みと判定する", ({ state }) => {
-    const summary = classifyPrIntervention({
-      author: { __typename: "User", login: "submitter" },
-      reviews: {
-        nodes: [{ author: { __typename: "User", login: "stephengillie" }, state }],
+    const summary = classifyPrIntervention(
+      {
+        author: { __typename: "User", login: "submitter" },
+        reviews: {
+          nodes: [{ author: { __typename: "User", login: "stephengillie" }, state }],
+        },
       },
-    });
+      TEST_MODERATORS,
+    );
 
     expect(summary.Intervened).toBe(true);
     expect(summary.HumanReviewCount).toBe(1);
@@ -596,41 +633,44 @@ describe("Domain: classifyPrIntervention", () => {
   });
 
   test("CI 自動復旧コメント（Defender race condition）・Automated message・@wingetbot run 単体・第三者アサインのみの場合は未着手（Intervened=false, #464302/#487178/#483527 相当）", () => {
-    const summary = classifyPrIntervention({
-      author: { __typename: "User", login: "scottlz0310-user" },
-      assignees: {
-        nodes: [
-          { __typename: "User", login: "scottlz0310-user" },
-          { __typename: "User", login: "stephengillie" },
-        ],
+    const summary = classifyPrIntervention(
+      {
+        author: { __typename: "User", login: "scottlz0310-user" },
+        assignees: {
+          nodes: [
+            { __typename: "User", login: "scottlz0310-user" },
+            { __typename: "User", login: "stephengillie" },
+          ],
+        },
+        reviews: { nodes: [] },
+        comments: {
+          nodes: [
+            {
+              author: { __typename: "User", login: "stephengillie" },
+              createdAt: "2026-11-20T05:38:51Z",
+              lastEditedAt: null,
+              editor: null,
+              body: "Automatic Validation ended with: \n> Start: MpScan(MP_FEATURE_SUPPORTED)\n> ERROR: Another scan already in progress\n> \nDefender race condition detected.\n\n(Deterministic automation - build 1838.)",
+            },
+            {
+              author: { __typename: "User", login: "stephengillie" },
+              createdAt: "2026-11-23T14:17:10Z",
+              lastEditedAt: null,
+              editor: null,
+              body: "URL: [https:]//example.com/app.zip \nStatus Code: 200\n\n(Automated message - build 1838)",
+            },
+            {
+              author: { __typename: "User", login: "stephengillie" },
+              createdAt: "2026-11-23T17:20:36Z",
+              lastEditedAt: null,
+              editor: null,
+              body: "@wingetbot run",
+            },
+          ],
+        },
       },
-      reviews: { nodes: [] },
-      comments: {
-        nodes: [
-          {
-            author: { __typename: "User", login: "stephengillie" },
-            createdAt: "2026-11-20T05:38:51Z",
-            lastEditedAt: null,
-            editor: null,
-            body: "Automatic Validation ended with: \n> Start: MpScan(MP_FEATURE_SUPPORTED)\n> ERROR: Another scan already in progress\n> \nDefender race condition detected.\n\n(Deterministic automation - build 1838.)",
-          },
-          {
-            author: { __typename: "User", login: "stephengillie" },
-            createdAt: "2026-11-23T14:17:10Z",
-            lastEditedAt: null,
-            editor: null,
-            body: "URL: [https:]//example.com/app.zip \nStatus Code: 200\n\n(Automated message - build 1838)",
-          },
-          {
-            author: { __typename: "User", login: "stephengillie" },
-            createdAt: "2026-11-23T17:20:36Z",
-            lastEditedAt: null,
-            editor: null,
-            body: "@wingetbot run",
-          },
-        ],
-      },
-    });
+      TEST_MODERATORS,
+    );
 
     expect(summary).toEqual({
       Intervened: false,
@@ -655,22 +695,25 @@ describe("Domain: classifyPrIntervention", () => {
   ])(
     "メンテナが自動ログを Markdown 引用した手動コメントは介入済みとして扱う: $name",
     ({ body }) => {
-      const summary = classifyPrIntervention({
-        author: { __typename: "User", login: "submitter" },
-        assignees: { nodes: [] },
-        reviews: { nodes: [] },
-        comments: {
-          nodes: [
-            {
-              author: { __typename: "User", login: "stephengillie" },
-              createdAt: "2026-11-24T01:00:00Z",
-              lastEditedAt: null,
-              editor: null,
-              body,
-            },
-          ],
+      const summary = classifyPrIntervention(
+        {
+          author: { __typename: "User", login: "submitter" },
+          assignees: { nodes: [] },
+          reviews: { nodes: [] },
+          comments: {
+            nodes: [
+              {
+                author: { __typename: "User", login: "stephengillie" },
+                createdAt: "2026-11-24T01:00:00Z",
+                lastEditedAt: null,
+                editor: null,
+                body,
+              },
+            ],
+          },
         },
-      });
+        TEST_MODERATORS,
+      );
 
       expect(summary).toEqual({
         Intervened: true,
@@ -690,24 +733,27 @@ describe("Domain: classifyPrIntervention", () => {
   );
 
   test("代表バッジの優先順は レビュー > コメント で、レビュー複数時は最新を優先する", () => {
-    const summary = classifyPrIntervention({
-      author: { __typename: "User", login: "submitter" },
-      assignees: { nodes: [{ login: "trenly" }] },
-      reviews: {
-        nodes: [
-          { author: { __typename: "User", login: "reviewerA" }, state: "COMMENTED" },
-          { author: { __typename: "User", login: "reviewerB" }, state: "APPROVED" },
-        ],
+    const summary = classifyPrIntervention(
+      {
+        author: { __typename: "User", login: "submitter" },
+        assignees: { nodes: [{ login: "trenly" }] },
+        reviews: {
+          nodes: [
+            { author: { __typename: "User", login: "reviewerA" }, state: "COMMENTED" },
+            { author: { __typename: "User", login: "reviewerB" }, state: "APPROVED" },
+          ],
+        },
+        comments: {
+          nodes: [
+            {
+              author: { __typename: "User", login: "stephengillie" },
+              body: "@wingetbot waivers Add Policy-Test-1.2",
+            },
+          ],
+        },
       },
-      comments: {
-        nodes: [
-          {
-            author: { __typename: "User", login: "stephengillie" },
-            body: "@wingetbot waivers Add Policy-Test-1.2",
-          },
-        ],
-      },
-    });
+      TEST_MODERATORS,
+    );
 
     expect(summary.Intervened).toBe(true);
     expect(summary.HumanReviewCount).toBe(2);
@@ -721,13 +767,16 @@ describe("Domain: classifyPrIntervention", () => {
     });
   });
 
-  test("削除済みアカウント（author === null）によるコメント・レビューは保守的に介入済みとする", () => {
-    const summary = classifyPrIntervention({
-      author: { __typename: "User", login: "submitter" },
-      comments: {
-        nodes: [{ author: null, body: "Legacy review comment" }],
+  test("削除済みアカウント（author === null）でも特権 authorAssociation のコメントは介入済みとする", () => {
+    const summary = classifyPrIntervention(
+      {
+        author: { __typename: "User", login: "submitter" },
+        comments: {
+          nodes: [{ author: null, authorAssociation: "MEMBER", body: "Legacy review comment" }],
+        },
       },
-    });
+      TEST_MODERATORS,
+    );
 
     expect(summary.Intervened).toBe(true);
     expect(summary.ManualCommentCount).toBe(1);
@@ -736,6 +785,219 @@ describe("Domain: classifyPrIntervention", () => {
       Actor: DELETED_ACTOR_LABEL,
       Label: `コメント済: ${DELETED_ACTOR_LABEL}`,
     });
+  });
+
+  test.each([
+    { name: "authorAssociation 欠落", authorAssociation: undefined },
+    { name: "authorAssociation = NONE", authorAssociation: "NONE" },
+  ])(
+    "削除済みアカウント（author === null）の非特権コメント・レビューはメンテナ確認不能のため未介入とする: $name",
+    ({ authorAssociation }) => {
+      const summary = classifyPrIntervention(
+        {
+          author: { __typename: "User", login: "submitter" },
+          reviews: { nodes: [{ author: null, authorAssociation, state: "COMMENTED" }] },
+          comments: { nodes: [{ author: null, authorAssociation, body: "Legacy review comment" }] },
+        },
+        TEST_MODERATORS,
+      );
+
+      expect(summary.Intervened).toBe(false);
+      expect(summary.HumanReviewCount).toBe(0);
+      expect(summary.ManualCommentCount).toBe(0);
+    },
+  );
+});
+
+describe("Domain: classifyPrIntervention（公式メンテナ／モデレーター限定）", () => {
+  const moderators: ReadonlySet<string> = new Set(["stephengillie", "trenly"]);
+  const prAuthor = { __typename: "User", login: "submitter" };
+
+  test.each([
+    {
+      name: "#495135: 一般ユーザー（NONE）のコメント",
+      reviews: [],
+      comments: [
+        {
+          author: { __typename: "User", login: "xiaodilj-dev" },
+          authorAssociation: "NONE",
+          body: "Any update?",
+          createdAt: "2026-12-04T02:10:30Z",
+        },
+      ],
+    },
+    {
+      name: "#496275: 一般ユーザー（NONE）の APPROVED レビュー",
+      reviews: [
+        {
+          author: { __typename: "User", login: "limonmohammad964-netizen" },
+          authorAssociation: "NONE",
+          state: "APPROVED",
+          submittedAt: "2026-12-03T17:44:57Z",
+        },
+      ],
+      comments: [],
+    },
+    {
+      name: "#472454: 名簿外 CONTRIBUTOR のコメント",
+      reviews: [],
+      comments: [
+        {
+          author: { __typename: "User", login: "mamoreau-devolutions" },
+          authorAssociation: "CONTRIBUTOR",
+          body: "Friendly ping",
+          createdAt: "2026-12-02T20:46:33Z",
+        },
+      ],
+    },
+  ])("非メンテナの介入は除外して未介入とする: $name", ({ reviews, comments }) => {
+    const summary = classifyPrIntervention(
+      { author: prAuthor, reviews: { nodes: reviews }, comments: { nodes: comments } },
+      moderators,
+    );
+
+    expect(summary.Intervened).toBe(false);
+    expect(summary.HumanReviewCount).toBe(0);
+    expect(summary.ManualCommentCount).toBe(0);
+    expect(summary.PrimaryBadge).toBeUndefined();
+    expect(summary.FirstHumanInterventionAt).toBeUndefined();
+  });
+
+  test.each([
+    { name: "名簿掲載（大小文字無視）・NONE", login: "Trenly", authorAssociation: "NONE" },
+    {
+      name: "名簿外・MEMBER（名簿更新ラグ吸収）",
+      login: "new-member",
+      authorAssociation: "MEMBER",
+    },
+    { name: "名簿外・COLLABORATOR", login: "new-mod", authorAssociation: "COLLABORATOR" },
+    { name: "名簿外・OWNER", login: "repo-owner", authorAssociation: "OWNER" },
+  ])("メンテナのレビュー・コメントは介入として扱う: $name", ({ login, authorAssociation }) => {
+    const summary = classifyPrIntervention(
+      {
+        author: prAuthor,
+        reviews: {
+          nodes: [
+            {
+              author: { __typename: "User", login },
+              authorAssociation,
+              state: "CHANGES_REQUESTED",
+              submittedAt: "2026-12-02T00:00:00Z",
+            },
+          ],
+        },
+        comments: {
+          nodes: [
+            {
+              author: { __typename: "User", login },
+              authorAssociation,
+              body: "Please fix the manifest",
+              createdAt: "2026-12-01T00:00:00Z",
+            },
+          ],
+        },
+      },
+      moderators,
+    );
+
+    expect(summary.Intervened).toBe(true);
+    expect(summary.HumanReviewCount).toBe(1);
+    expect(summary.ManualCommentCount).toBe(1);
+    expect(summary.FirstHumanInterventionAt).toBe("2026-12-01T00:00:00.000Z");
+    expect(summary.FirstInterventionActor).toBe(login);
+  });
+
+  test("一般ユーザーの先行コメントより後のメンテナコメントを初回介入日時・代表バッジとする", () => {
+    const summary = classifyPrIntervention(
+      {
+        author: prAuthor,
+        comments: {
+          nodes: [
+            {
+              author: { __typename: "User", login: "random-user" },
+              authorAssociation: "NONE",
+              body: "+1",
+              createdAt: "2026-12-01T00:00:00Z",
+            },
+            {
+              author: { __typename: "User", login: "stephengillie" },
+              authorAssociation: "COLLABORATOR",
+              body: "Validation failed, please check the installer.",
+              createdAt: "2026-12-03T00:00:00Z",
+            },
+            {
+              author: { __typename: "User", login: "another-user" },
+              authorAssociation: "CONTRIBUTOR",
+              body: "Same here",
+              createdAt: "2026-12-04T00:00:00Z",
+            },
+          ],
+        },
+      },
+      moderators,
+    );
+
+    expect(summary.ManualCommentCount).toBe(1);
+    expect(summary.FirstHumanInterventionAt).toBe("2026-12-03T00:00:00.000Z");
+    expect(summary.FirstInterventionActor).toBe("stephengillie");
+    expect(summary.PrimaryBadge?.Actor).toBe("stephengillie");
+  });
+
+  test.each<{ name: string; comment: PrInterventionCommentInput; actor: string | null }>([
+    {
+      name: "ボット投稿を名簿掲載の編集者が編集",
+      comment: {
+        author: { __typename: "Bot", login: "github-actions" },
+        authorAssociation: "NONE",
+        body: "Bot message",
+        createdAt: "2026-12-01T00:00:00Z",
+        lastEditedAt: "2026-12-02T00:00:00Z",
+        editor: { __typename: "User", login: "trenly" },
+      },
+      actor: "trenly",
+    },
+    {
+      name: "ボット投稿を名簿掲載前の権限者が編集（他人のコメント編集には書き込み権限が必要）",
+      comment: {
+        author: { __typename: "Bot", login: "github-actions" },
+        authorAssociation: "NONE",
+        body: "Bot message",
+        createdAt: "2026-12-01T00:00:00Z",
+        lastEditedAt: "2026-12-02T00:00:00Z",
+        editor: { __typename: "User", login: "new-collaborator" },
+      },
+      actor: "new-collaborator",
+    },
+    {
+      name: "名簿掲載者の自動コメントを別の権限者が編集",
+      comment: {
+        author: { __typename: "User", login: "stephengillie" },
+        authorAssociation: "COLLABORATOR",
+        body: "(Automated message - this PR has a broken URL)",
+        createdAt: "2026-12-01T00:00:00Z",
+        lastEditedAt: "2026-12-02T00:00:00Z",
+        editor: { __typename: "User", login: "new-collaborator" },
+      },
+      actor: "new-collaborator",
+    },
+    {
+      name: "一般ユーザーが自動ログ風コメントに手動追記（投稿者本人が実効アクター）",
+      comment: {
+        author: { __typename: "User", login: "random-user" },
+        authorAssociation: "NONE",
+        body: "(Deterministic automation) Validation failed. Edit: please look at this",
+        createdAt: "2026-12-01T00:00:00Z",
+      },
+      actor: null,
+    },
+  ])("編集・追記されたコメントは実効アクターで判定する: $name", ({ comment, actor }) => {
+    const summary = classifyPrIntervention(
+      { author: prAuthor, comments: { nodes: [comment] } },
+      moderators,
+    );
+
+    expect(summary.Intervened).toBe(actor !== null);
+    expect(summary.FirstInterventionActor).toBe(actor ?? undefined);
   });
 });
 
@@ -811,58 +1073,61 @@ describe("Domain: FirstHumanInterventionAt & calculateFirstReviewMainstreamFront
   const NOW = "2026-11-17T00:00:00Z";
 
   test("ボット・本人コメント・自動コメント・CI再実行コマンド・第三者アサインを除外し、レビューと手動コメントの中から最古の介入日時を特定する", () => {
-    const summary = classifyPrIntervention({
-      author: { __typename: "User", login: "submitter" },
-      assignees: {
-        nodes: [
-          { __typename: "User", login: "submitter" },
-          { __typename: "User", login: "reviewerA" },
-        ],
+    const summary = classifyPrIntervention(
+      {
+        author: { __typename: "User", login: "submitter" },
+        assignees: {
+          nodes: [
+            { __typename: "User", login: "submitter" },
+            { __typename: "User", login: "reviewerA" },
+          ],
+        },
+        reviews: {
+          nodes: [
+            {
+              author: { __typename: "Bot", login: "microsoft-github-policy-service" },
+              state: "APPROVED",
+              submittedAt: "2026-11-01T00:00:00Z",
+            },
+            {
+              author: { __typename: "User", login: "reviewerB" },
+              state: "APPROVED",
+              submittedAt: "2026-11-14T12:00:00Z",
+            },
+          ],
+        },
+        comments: {
+          nodes: [
+            {
+              author: { __typename: "User", login: "submitter" },
+              body: "@microsoft-github-policy-service agree",
+              createdAt: "2026-11-02T00:00:00Z",
+            },
+            {
+              author: { __typename: "User", login: "stephengillie" },
+              body: "Bad manifest (Deterministic automation - build 123.)",
+              createdAt: "2026-11-05T00:00:00Z",
+            },
+            {
+              author: { __typename: "User", login: "stephengillie" },
+              body: "URL: https://example.com/a.zip\nStatus Code: 200\n\n(Automated message - build 1838)",
+              createdAt: "2026-11-08T00:00:00Z",
+            },
+            {
+              author: { __typename: "User", login: "stephengillie" },
+              body: "@wingetbot run",
+              createdAt: "2026-11-10T00:00:00Z",
+            },
+            {
+              author: { __typename: "User", login: "stephengillie" },
+              body: "Hi, please fix installer URL.",
+              createdAt: "2026-11-12T06:00:00Z",
+            },
+          ],
+        },
       },
-      reviews: {
-        nodes: [
-          {
-            author: { __typename: "Bot", login: "microsoft-github-policy-service" },
-            state: "APPROVED",
-            submittedAt: "2026-11-01T00:00:00Z",
-          },
-          {
-            author: { __typename: "User", login: "reviewerB" },
-            state: "APPROVED",
-            submittedAt: "2026-11-14T12:00:00Z",
-          },
-        ],
-      },
-      comments: {
-        nodes: [
-          {
-            author: { __typename: "User", login: "submitter" },
-            body: "@microsoft-github-policy-service agree",
-            createdAt: "2026-11-02T00:00:00Z",
-          },
-          {
-            author: { __typename: "User", login: "stephengillie" },
-            body: "Bad manifest (Deterministic automation - build 123.)",
-            createdAt: "2026-11-05T00:00:00Z",
-          },
-          {
-            author: { __typename: "User", login: "stephengillie" },
-            body: "URL: https://example.com/a.zip\nStatus Code: 200\n\n(Automated message - build 1838)",
-            createdAt: "2026-11-08T00:00:00Z",
-          },
-          {
-            author: { __typename: "User", login: "stephengillie" },
-            body: "@wingetbot run",
-            createdAt: "2026-11-10T00:00:00Z",
-          },
-          {
-            author: { __typename: "User", login: "stephengillie" },
-            body: "Hi, please fix installer URL.",
-            createdAt: "2026-11-12T06:00:00Z",
-          },
-        ],
-      },
-    });
+      TEST_MODERATORS,
+    );
 
     expect(summary.Intervened).toBe(true);
     expect(summary.ThirdPartyAssignees).toEqual(["reviewerA"]);
@@ -964,12 +1229,15 @@ describe("Domain: FirstHumanInterventionAt & calculateFirstReviewMainstreamFront
   });
 
   test("第三者 Assignees が付与されているだけでレビューも手動コメントも無い PR は未介入かつ主戦場コホート対象外となる", () => {
-    const intervention = classifyPrIntervention({
-      author: { __typename: "User", login: "submitter" },
-      assignees: { nodes: [{ __typename: "User", login: "stephengillie" }] },
-      reviews: { nodes: [] },
-      comments: { nodes: [] },
-    });
+    const intervention = classifyPrIntervention(
+      {
+        author: { __typename: "User", login: "submitter" },
+        assignees: { nodes: [{ __typename: "User", login: "stephengillie" }] },
+        reviews: { nodes: [] },
+        comments: { nodes: [] },
+      },
+      TEST_MODERATORS,
+    );
     expect(intervention.Intervened).toBe(false);
     expect(intervention.ThirdPartyAssignees).toEqual(["stephengillie"]);
     expect(intervention.PrimaryBadge).toBeUndefined();
@@ -1025,20 +1293,23 @@ describe("Domain: FirstHumanInterventionAt & calculateFirstReviewMainstreamFront
       body: "This manifest version has been depreciated. (Deterministic automation - build 1830.)",
     },
   ])("自動コメント・CI再実行ノイズの統一除外: $name", ({ author, body }) => {
-    const summary = classifyPrIntervention({
-      author: { __typename: "User", login: "submitter" },
-      assignees: { nodes: [] },
-      reviews: { nodes: [] },
-      comments: {
-        nodes: [
-          {
-            author,
-            createdAt: "2026-10-30T06:18:49Z",
-            body,
-          },
-        ],
+    const summary = classifyPrIntervention(
+      {
+        author: { __typename: "User", login: "submitter" },
+        assignees: { nodes: [] },
+        reviews: { nodes: [] },
+        comments: {
+          nodes: [
+            {
+              author,
+              createdAt: "2026-10-30T06:18:49Z",
+              body,
+            },
+          ],
+        },
       },
-    });
+      TEST_MODERATORS,
+    );
 
     expect(summary.Intervened).toBe(false);
     expect(summary.ManualCommentCount).toBe(0);
@@ -1048,28 +1319,31 @@ describe("Domain: FirstHumanInterventionAt & calculateFirstReviewMainstreamFront
   });
 
   test("10/30 に自動指摘があっても、11/18 にレビュー承認された PR の主戦場ライン初回人間介入日時は 11/18 のまま維持される（#440856 相当）", () => {
-    const intervention = classifyPrIntervention({
-      author: { __typename: "User", login: "rodolphobrock" },
-      assignees: { nodes: [] },
-      reviews: {
-        nodes: [
-          {
-            author: { __typename: "User", login: "stephengillie" },
-            state: "APPROVED",
-            submittedAt: "2026-11-18T17:50:15Z",
-          },
-        ],
+    const intervention = classifyPrIntervention(
+      {
+        author: { __typename: "User", login: "rodolphobrock" },
+        assignees: { nodes: [] },
+        reviews: {
+          nodes: [
+            {
+              author: { __typename: "User", login: "stephengillie" },
+              state: "APPROVED",
+              submittedAt: "2026-11-18T17:50:15Z",
+            },
+          ],
+        },
+        comments: {
+          nodes: [
+            {
+              author: { __typename: "User", login: "stephengillie" },
+              createdAt: "2026-10-30T06:42:36Z",
+              body: "This manifest version has been depreciated. (Deterministic automation - build 1830.)",
+            },
+          ],
+        },
       },
-      comments: {
-        nodes: [
-          {
-            author: { __typename: "User", login: "stephengillie" },
-            createdAt: "2026-10-30T06:42:36Z",
-            body: "This manifest version has been depreciated. (Deterministic automation - build 1830.)",
-          },
-        ],
-      },
-    });
+      TEST_MODERATORS,
+    );
 
     expect(intervention.Intervened).toBe(true);
     expect(intervention.HumanReviewCount).toBe(1);

@@ -11,7 +11,27 @@ import {
   runExploreDepths,
 } from "../../src/cli/explore-depths";
 import { buildHealthyBaseQuery } from "../../src/domain/depths";
+import type { ModeratorRoster } from "../../src/domain/moderators";
 import type { GitHubPrView, GitHubSearchItem, GraphQLPrNode } from "../../src/models/depths";
+
+// 既存フィクスチャの人間アクターはすべて公式モデレーター扱いとし、従来の介入判定シナリオを維持する
+const TEST_MODERATORS: ReadonlySet<string> = new Set([
+  "ft-alice",
+  "ft-bob",
+  "ft-merged",
+  "ft-open",
+  "ft-unrev",
+  "hidden-rep",
+  "regular-contrib",
+  "regular-dev",
+  "regular-merged",
+  "reviewer-a",
+  "reviewer-b",
+]);
+const loadTestModerators = async (): Promise<ModeratorRoster> => ({
+  logins: TEST_MODERATORS,
+  source: "moderation-doc",
+});
 
 describe("CLI: explore-depths の初回提出者の底（First-Timer Bottom）走査", () => {
   const createMockNode = (
@@ -345,6 +365,7 @@ describe("CLI: explore-depths の初回提出者の底（First-Timer Bottom）�
           },
           mockClient,
           () => {},
+          loadTestModerators,
         ),
       ).rejects.toThrow("健康的大底・初回提出者の底の GraphQL 取得に失敗しました");
 
@@ -521,6 +542,7 @@ describe("CLI: explore-depths Phase 1（2×2 GraphQL 統一・作者メタデー
     const result = await fetchInterventionFrontiers(
       mockClient,
       buildHealthyBaseQuery("microsoft/winget-pkgs"),
+      TEST_MODERATORS,
       2,
       100,
       15,
@@ -732,6 +754,7 @@ describe("CLI: explore-depths Phase 1（2×2 GraphQL 統一・作者メタデー
     } as unknown as GitHubApiClient;
 
     const { firstReviewFrontier, allAuthorsFirstReviewFrontier } = await fetchFirstReviewFrontiers({
+      moderators: TEST_MODERATORS,
       client: mockClient,
       repository: "microsoft/winget-pkgs",
       now,

@@ -20,6 +20,15 @@ import type {
 } from "../../src/api/graphql-types";
 import { simulateReadySince } from "../../src/domain/progress";
 
+// 既存フィクスチャの人間アクターはすべて公式モデレーター扱いとし、従来の介入判定シナリオを維持する
+const TEST_MODERATORS: ReadonlySet<string> = new Set([
+  "first-timer-user",
+  "pr-author",
+  "sample-author",
+  "scottlz0310-user",
+  "stephengillie",
+]);
+
 describe("GraphQL Adapters", () => {
   describe("adaptGraphQLToSearchItem", () => {
     test("通常の PullRequest ノードを GitHubSearchItem に変換できる", () => {
@@ -131,7 +140,7 @@ describe("GraphQL Adapters", () => {
         updatedAt: "2026-10-02T00:00:00Z",
       };
 
-      const result = adaptGraphQLToPrView(node);
+      const result = adaptGraphQLToPrView(node, TEST_MODERATORS);
       expect(result).toEqual({
         number: 200,
         title: "View PR",
@@ -152,7 +161,7 @@ describe("GraphQL Adapters", () => {
         assignees: { nodes: [{ login: "pr-author" }, { login: "stephengillie" }] },
       };
 
-      const result = adaptGraphQLToPrView(node);
+      const result = adaptGraphQLToPrView(node, TEST_MODERATORS);
       expect(result).toEqual({
         number: 201,
         title: "View PR with Assignees",
@@ -191,7 +200,7 @@ describe("GraphQL Adapters", () => {
         },
       };
 
-      const result = adaptGraphQLToPrView(node);
+      const result = adaptGraphQLToPrView(node, TEST_MODERATORS);
       expect(result.thirdPartyAssignees).toEqual([]);
       expect(result.intervention).toEqual({
         Intervened: true,
@@ -227,7 +236,7 @@ describe("GraphQL Adapters", () => {
         },
       };
 
-      const result = adaptGraphQLToPrView(node);
+      const result = adaptGraphQLToPrView(node, TEST_MODERATORS);
       expect(result.thirdPartyAssignees).toEqual(["stephengillie"]);
       expect(result.intervention).toEqual({
         Intervened: false,

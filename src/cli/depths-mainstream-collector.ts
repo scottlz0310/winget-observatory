@@ -181,10 +181,11 @@ async function resolveMainstreamInterventionsByNumbers(params: {
   name: string;
   numbers: readonly number[];
   batchSize: number;
+  moderators: ReadonlySet<string>;
 }): Promise<
   Array<{ node: GraphQLPullRequestNode & GraphQLPrNode; summary: PrInterventionSummary }>
 > {
-  const { client, owner, name, numbers, batchSize } = params;
+  const { client, owner, name, numbers, batchSize, moderators } = params;
   const graphqlInvoker = <T = unknown>(q: string, vars?: Record<string, unknown>) =>
     client.graphql<T>(q, vars);
   const resolved: Array<{
@@ -196,7 +197,9 @@ async function resolveMainstreamInterventionsByNumbers(params: {
     const chunk = numbers.slice(i, i + batchSize);
     const batchNodes = await fetchInterventionBatchNodes({ client, owner, name, chunk });
     for (const prNode of batchNodes) {
-      resolved.push(await resolvePrInterventionWithPaging(graphqlInvoker, owner, name, prNode));
+      resolved.push(
+        await resolvePrInterventionWithPaging(graphqlInvoker, owner, name, prNode, moderators),
+      );
     }
   }
 
@@ -218,6 +221,7 @@ export async function fetchFirstReviewFrontiers(params: {
   client: GitHubApiClient;
   repository: string;
   now: Date;
+  moderators: ReadonlySet<string>;
   mergedCountCache?: Map<string, number>;
   samplesPath?: string;
   windowDays?: number;
@@ -228,6 +232,7 @@ export async function fetchFirstReviewFrontiers(params: {
     client,
     repository,
     now,
+    moderators,
     mergedCountCache = new Map<string, number>(),
     samplesPath,
     windowDays = FIRST_REVIEW_COHORT_WINDOW_DAYS,
@@ -267,6 +272,7 @@ export async function fetchFirstReviewFrontiers(params: {
       name,
       numbers: openCandidateNumbers,
       batchSize,
+      moderators,
     });
 
     const openIntervenedCandidates = resolvedOpenNodes
@@ -371,6 +377,7 @@ export async function fetchFirstReviewFrontiers(params: {
       name,
       numbers: mergedFetchNumbers,
       batchSize,
+      moderators,
     });
 
     const uncachedMergedForFirstTimer: FirstReviewCohortCandidate[] = [];
@@ -456,6 +463,7 @@ export async function fetchFirstReviewMainstreamFrontier(params: {
   client: GitHubApiClient;
   repository: string;
   now: Date;
+  moderators: ReadonlySet<string>;
   mergedCountCache?: Map<string, number>;
   samplesPath?: string;
   windowDays?: number;

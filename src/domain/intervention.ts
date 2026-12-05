@@ -10,6 +10,7 @@ import type {
 } from "../models/depths";
 import { DAY_MS, round1 } from "./formatters";
 import { stripHtmlComments } from "./html-comments";
+import { isMaintainerActor } from "./moderators";
 
 export type { FirstReviewCohortCandidate } from "./mainstream-cohort";
 export {
@@ -263,18 +264,44 @@ export function hasDeterministicAutomationManualEdit(
   return hasEditedTimestampAfterCreation(comment);
 }
 
-function resolveCommentActor(
+interface CommentActorIdentity {
+  login: string;
+  /** 実効アクターがコメント投稿者本人の場合のみ設定（authorAssociation は投稿者の属性のため） */
+  authorAssociation?: string | null;
+  /**
+   * 投稿者以外の編集者が実効アクターであること。GitHub では他人のコメントの編集に書き込み権限が必要なため、
+   * 名簿更新前の権限者による編集も介入として数える根拠になる。
+   */
+  editedByOtherUser?: boolean;
+}
+
+function resolveCommentActorIdentity(
   comment: PrInterventionCommentInput,
   prAuthorLogin?: string | null,
-): string {
+): CommentActorIdentity {
   if (
     isAutomationComment(comment.body) ||
     isBotActor(comment.author) ||
     isSameActorLogin(comment.author?.login, prAuthorLogin)
   ) {
-    return comment.editor?.login?.trim() || comment.author?.login?.trim() || DELETED_ACTOR_LABEL;
+    const editorLogin = comment.editor?.login?.trim();
+    if (editorLogin) {
+      return isSameActorLogin(editorLogin, comment.author?.login)
+        ? { login: editorLogin, authorAssociation: comment.authorAssociation }
+        : { login: editorLogin, editedByOtherUser: true };
+    }
   }
-  return comment.author?.login?.trim() || DELETED_ACTOR_LABEL;
+  return {
+    login: comment.author?.login?.trim() || DELETED_ACTOR_LABEL,
+    authorAssociation: comment.authorAssociation,
+  };
+}
+
+function resolveCommentActor(
+  comment: PrInterventionCommentInput,
+  prAuthorLogin?: string | null,
+): string {
+  return resolveCommentActorIdentity(comment, prAuthorLogin).login;
 }
 
 function resolveCommentInterventionAt(
@@ -330,30 +357,49 @@ export function extractThirdPartyAssignees(
   return result;
 }
 
+function isMaintainerComment(
+  comment: PrInterventionCommentInput,
+  prAuthorLogin: string | null,
+  moderators: ReadonlySet<string>,
+): boolean {
+  const { login, authorAssociation, editedByOtherUser } = resolveCommentActorIdentity(
+    comment,
+    prAuthorLogin,
+  );
+  return editedByOtherUser === true || isMaintainerActor(login, authorAssociation, moderators);
+}
+
 /**
  * PR の reviews / comments を統合評価し、
  * 「未レビュー（完全未着手）」と「レビュー・介入済み」の判定結果・代表バッジ・最初の人間介入日時を生成する。
  *
- * - 実質的な人間アクション（ボット・作成者本人を除いた人間レビュー、または手動コメント）のみを介入とみなす。
+ * - 公式メンテナ／モデレーター（`moderators` 名簿掲載または特権 `authorAssociation`）による
+ *   人間レビュー・手動コメントのみを介入とみなす（ボット・作成者本人・一般ユーザーは除外）。
  * - `(Deterministic automation` / `(Automated message` を含む未編集コメント、CI 再実行コマンド単体（`@wingetbot run`）、
  *   および第三者 Assignees の付与単体はいずれも介入判定・`FirstHumanInterventionAt` から除外する。
  * - 自動コメントでも、第三者の人間による手動追記（`Edit:` 等）または投稿後編集がある場合は人間コメントとして検知する。
  */
-export function classifyPrIntervention(input: PrInterventionInput): PrInterventionSummary {
+export function classifyPrIntervention(
+  input: PrInterventionInput,
+  moderators: ReadonlySet<string>,
+): PrInterventionSummary {
   const prAuthorLogin = input.author?.login ?? null;
   const thirdPartyAssignees = extractThirdPartyAssignees(input.assignees, prAuthorLogin);
 
   const reviews = unwrapNodes<PrInterventionReviewInput>(input.reviews);
   const humanReviews = reviews.filter(
-    (r) => !isBotActor(r.author) && !isSameActorLogin(r.author?.login, prAuthorLogin),
+    (r) =>
+      !isBotActor(r.author) &&
+      !isSameActorLogin(r.author?.login, prAuthorLogin) &&
+      isMaintainerActor(r.author?.login, r.authorAssociation, moderators),
   );
 
   const comments = unwrapNodes<PrInterventionCommentInput>(input.comments);
-  const manualComments: PrInterventionCommentInput[] = [];
+  const humanComments: PrInterventionCommentInput[] = [];
   for (const c of comments) {
     if (isAutomationComment(c.body)) {
       if (hasDeterministicAutomationManualEdit(c, prAuthorLogin)) {
-        manualComments.push(c);
+        humanComments.push(c);
       }
       continue;
     }
@@ -361,11 +407,14 @@ export function classifyPrIntervention(input: PrInterventionInput): PrInterventi
       continue;
     }
     if (!isBotActor(c.author) && !isSameActorLogin(c.author?.login, prAuthorLogin)) {
-      manualComments.push(c);
+      humanComments.push(c);
     } else if (isThirdPartyHumanEditedComment(c, prAuthorLogin)) {
-      manualComments.push(c);
+      humanComments.push(c);
     }
   }
+  const manualComments = humanComments.filter((c) =>
+    isMaintainerComment(c, prAuthorLogin, moderators),
+  );
 
   let earliestIntervention: {
     ms: number;
