@@ -92,6 +92,7 @@ query GetPullRequestView($owner: String!, $name: String!, $number: Int!) {
             __typename
             login
           }
+          authorAssociation
           state
           submittedAt
           createdAt
@@ -108,6 +109,7 @@ query GetPullRequestView($owner: String!, $name: String!, $number: Int!) {
             __typename
             login
           }
+          authorAssociation
           body
           createdAt
           lastEditedAt
@@ -331,6 +333,7 @@ query GetPullRequestReviewsPage($owner: String!, $name: String!, $number: Int!, 
             __typename
             login
           }
+          authorAssociation
           state
           submittedAt
           createdAt
@@ -356,6 +359,7 @@ query GetPullRequestCommentsPage($owner: String!, $name: String!, $number: Int!,
             __typename
             login
           }
+          authorAssociation
           body
           createdAt
           lastEditedAt
@@ -364,6 +368,19 @@ query GetPullRequestCommentsPage($owner: String!, $name: String!, $number: Int!,
             login
           }
         }
+      }
+    }
+  }
+}
+`;
+
+export const GET_REPOSITORY_TEXT_FILE_QUERY = `
+query GetRepositoryTextFile($owner: String!, $name: String!, $expression: String!) {
+  repository(owner: $owner, name: $name) {
+    object(expression: $expression) {
+      ... on Blob {
+        text
+        isTruncated
       }
     }
   }
@@ -434,6 +451,7 @@ export function buildPullRequestBatchInterventionQuery(numbers: readonly number[
             __typename
             login
           }
+          authorAssociation
           state
           submittedAt
           createdAt
@@ -450,6 +468,7 @@ export function buildPullRequestBatchInterventionQuery(numbers: readonly number[
             __typename
             login
           }
+          authorAssociation
           body
           createdAt
           lastEditedAt

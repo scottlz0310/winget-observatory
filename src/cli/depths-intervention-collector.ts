@@ -76,6 +76,7 @@ export async function fetchInterventionBatchNodes(params: {
 export async function fetchInterventionFrontiers(
   client: GitHubApiClient,
   baseQuery: string,
+  moderators: ReadonlySet<string>,
   limit = BOTTOM_LIST_LIMIT,
   maxTraverseNodes = FIRST_TIMER_MAX_NODES,
   batchSize = INTERVENTION_BATCH_SIZE,
@@ -128,6 +129,7 @@ export async function fetchInterventionFrontiers(
             owner,
             name,
             prNode,
+            moderators,
           );
           const row = formatGraphQLDepthsRow(resolvedNode, summary);
 

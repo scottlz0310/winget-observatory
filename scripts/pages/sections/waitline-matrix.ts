@@ -41,7 +41,7 @@ function renderInterventionBadge(item: DepthsRow): string {
   const badge = item.Intervention?.PrimaryBadge;
   if (badge) {
     const colorStyle = INTERVENTION_BADGE_COLORS[badge.Kind];
-    return `<span class="badge" style="${colorStyle} font-size: 0.7rem; margin-left: 0.35rem;" title="人間の介入（レビュー・手動コメント）を検知">${escapeHtml(badge.Label)}</span>`;
+    return `<span class="badge" style="${colorStyle} font-size: 0.7rem; margin-left: 0.35rem;" title="メンテナ／モデレーターの介入（レビュー・手動コメント）を検知">${escapeHtml(badge.Label)}</span>`;
   }
   return "";
 }
@@ -524,7 +524,7 @@ export function renderWaitlineMatrixSection(
       <div class="card" style="padding: 1.25rem; border-top: 4px solid #64748b;">
         <h4 style="font-size: 1.05rem; font-weight: 600; color: #475569; margin-bottom: 0.4rem;">🟦 初動正常底（未レビュー最古・遅くとも）</h4>
         <p class="section-note" style="margin-bottom: 0.6rem;">
-          人間レビュー・手動コメントがいずれも無い完全未着手キュー（複数コミット込み・起票日時古い順 TOP 10。未編集の自動コメント・CI 再実行コマンド単体・アサインのみは未着手扱い）。これより古い健康 PR には原則メンテナの手が入っています。
+          メンテナ／モデレーターによるレビュー・手動コメントがいずれも無い完全未着手キュー（複数コミット込み・起票日時古い順 TOP 10。未編集の自動コメント・CI 再実行コマンド単体・アサインのみは未着手扱い）。これより古い健康 PR には原則メンテナの手が入っています。
         </p>
         ${renderMatrixRowListView({
           viewKey: "all",

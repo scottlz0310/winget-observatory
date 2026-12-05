@@ -7,6 +7,12 @@ import type { GitHubApiClient } from "../src/api/github";
 import { runExploreDepths } from "../src/cli/explore-depths";
 import { CURRENT_DEPTHS_VERSION } from "../src/domain/depths";
 import { CURRENT_FIRST_TIMER_VERSION } from "../src/domain/first-timer";
+import type { ModeratorRoster } from "../src/domain/moderators";
+
+const loadTestModerators = async (): Promise<ModeratorRoster> => ({
+  logins: new Set<string>(),
+  source: "moderation-doc",
+});
 
 describe("buildDashboard: 2×2 マトリクス・主戦場ライン・最速ランキング", () => {
   test("runExploreDepths で探索された実際の StaleBottom データから、CONTRIBUTOR 行に常連除外バッジが描画される", async () => {
@@ -80,6 +86,7 @@ describe("buildDashboard: 2×2 マトリクス・主戦場ライン・最速ラ�
       },
       mockClient,
       () => {},
+      loadTestModerators,
     );
 
     try {

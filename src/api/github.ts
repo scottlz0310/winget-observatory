@@ -335,7 +335,11 @@ export class GitHubApiClient {
   /**
    * Pull Request の基本情報を取得する（GraphQL repository.pullRequest 経由）。
    */
-  async getPullRequest(repository: string, prNumber: number): Promise<GitHubPrView> {
+  async getPullRequest(
+    repository: string,
+    prNumber: number,
+    moderators: ReadonlySet<string>,
+  ): Promise<GitHubPrView> {
     const { owner, name } = parseRepository(repository);
     try {
       const data = await this.graphql<{
@@ -354,9 +358,10 @@ export class GitHubApiClient {
         owner,
         name,
         prNode,
+        moderators,
       );
 
-      return adaptGraphQLToPrView(resolvedNode);
+      return adaptGraphQLToPrView(resolvedNode, moderators);
     } catch (err: unknown) {
       if (isPrNotFoundGraphQLError(err)) {
         throw this.createNotFoundError("Pull Request", prNumber);

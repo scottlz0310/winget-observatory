@@ -71,10 +71,13 @@ export function adaptGraphQLToDetailedSearchResult(
 /**
  * GraphQL の PullRequest ノードを GitHubPrView に変換する。
  */
-export function adaptGraphQLToPrView(node: GraphQLPullRequestNode): GitHubPrView {
+export function adaptGraphQLToPrView(
+  node: GraphQLPullRequestNode,
+  moderators: ReadonlySet<string>,
+): GitHubPrView {
   const hasInterventionEdges = node.reviews !== undefined || node.comments !== undefined;
   const intervention = hasInterventionEdges
-    ? classifyPrIntervention(node as PrInterventionInput)
+    ? classifyPrIntervention(node as PrInterventionInput, moderators)
     : undefined;
 
   return {

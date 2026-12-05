@@ -35,8 +35,9 @@ export function getThirdPartyAssignees(
  * - 6: 1コミット限定廃止版（SingleCommitBottom / StaleBottom の新規収集を廃止し、マージ前線は progress.Samples の直近マージ実績へ統一）
  * - 7: Validation-Completed 基準移行版（Azure-Pipeline-Passed 非依存で New-Package + Validation-Completed を観測対象化）
  * - 8: 人間介入純化版（全指標で介入判定を人間レビュー・手動コメントのみに統一し、特権自動指摘・アサインのみ・(Automated message・@wingetbot run 単体を除外）
+ * - 9: モデレーター介入版（介入判定の人間アクターを doc/Moderation.md 現役モデレーター名簿または MEMBER / OWNER / COLLABORATOR に限定し、一般ユーザーのコメント・レビューを除外）
  */
-export const CURRENT_DEPTHS_VERSION = 8;
+export const CURRENT_DEPTHS_VERSION = 9;
 
 /**
  * タイトル文字列をコンソール/表示用に切り詰める（45文字超は先頭42文字 + "..."）。

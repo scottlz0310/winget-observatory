@@ -36,7 +36,32 @@ import {
 } from "../../src/cli/explore-depths";
 import { CURRENT_FIRST_TIMER_VERSION } from "../../src/domain/first-timer";
 import { FIRST_REVIEW_MAINSTREAM_MODE } from "../../src/domain/intervention";
+import type { ModeratorRoster } from "../../src/domain/moderators";
 import type { GitHubPrView, GitHubSearchItem } from "../../src/models/depths";
+
+// 既存フィクスチャの人間アクターはすべて公式モデレーター扱いとし、従来の介入判定シナリオを維持する
+const TEST_MODERATORS: ReadonlySet<string> = new Set([
+  "cached-ft",
+  "first-timer-user",
+  "ft-971",
+  "ft-972",
+  "ft-973",
+  "inc-ft",
+  "known-repeater",
+  "open-first-timer-990",
+  "open-ft",
+  "repeater-open",
+  "stephengillie",
+  "trenly",
+  "unassigned-open-ft",
+  "uncached-merged-ft",
+  "valid-ft",
+  "winget-reviewer",
+]);
+const loadTestModerators = async (): Promise<ModeratorRoster> => ({
+  logins: TEST_MODERATORS,
+  source: "moderation-doc",
+});
 
 describe("CLI: explore-depths", () => {
   test("parseArgs はコマンドライン引数と環境変数を正確に解釈する", () => {
@@ -121,6 +146,7 @@ describe("CLI: explore-depths", () => {
         },
         mockClient,
         () => {},
+        loadTestModerators,
       );
 
       // スナップショットの検証
@@ -237,6 +263,7 @@ describe("CLI: explore-depths", () => {
         },
         mockClient,
         () => {},
+        loadTestModerators,
       );
 
       expect(snapshot.TargetPr).toBeNull();
@@ -273,6 +300,7 @@ describe("CLI: explore-depths", () => {
           },
           mockClient,
           () => {},
+          loadTestModerators,
         ),
       ).rejects.toThrow("status 502");
       expect(existsSync(historyPath)).toBeFalse();
@@ -519,6 +547,7 @@ describe("CLI: explore-depths の主戦場ライン（fetchFirstReviewMainstream
 
     try {
       const frontier = await fetchFirstReviewMainstreamFrontier({
+        moderators: TEST_MODERATORS,
         client: mockClient,
         repository: "microsoft/winget-pkgs",
         now,
@@ -698,6 +727,7 @@ describe("CLI: explore-depths の主戦場ライン（fetchFirstReviewMainstream
 
     try {
       const frontier = await fetchFirstReviewMainstreamFrontier({
+        moderators: TEST_MODERATORS,
         client: mockClient,
         repository: "microsoft/winget-pkgs",
         now,
@@ -806,6 +836,7 @@ describe("CLI: explore-depths の主戦場ライン（fetchFirstReviewMainstream
     } as unknown as GitHubApiClient;
 
     const frontier = await fetchFirstReviewMainstreamFrontier({
+      moderators: TEST_MODERATORS,
       client: mockClient,
       repository: "microsoft/winget-pkgs",
       now,
@@ -932,6 +963,7 @@ describe("CLI: explore-depths の主戦場ライン（fetchFirstReviewMainstream
       } as unknown as GitHubApiClient;
 
       const frontier = await fetchFirstReviewMainstreamFrontier({
+        moderators: TEST_MODERATORS,
         client: mockClient,
         repository: "microsoft/winget-pkgs",
         now,
@@ -1040,6 +1072,7 @@ describe("CLI: explore-depths の主戦場ライン（fetchFirstReviewMainstream
       } as unknown as GitHubApiClient;
 
       const frontier = await fetchFirstReviewMainstreamFrontier({
+        moderators: TEST_MODERATORS,
         client: mockClient,
         repository: "microsoft/winget-pkgs",
         now,

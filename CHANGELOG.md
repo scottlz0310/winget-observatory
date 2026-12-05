@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- `src/domain/moderators.ts`, `src/cli/depths-moderator-roster.ts`, `src/domain/intervention.ts`, `src/api/graphql-queries.ts`, `src/cli/explore-depths.ts`: 初動前線・未レビュー前線・基準 PR の人間介入判定を、`microsoft/winget-pkgs` の `doc/Moderation.md` から観測ごとに動的取得する現役モデレーター名簿（Administrators + Community Moderators、Emeritus 除外）または `MEMBER` / `OWNER` / `COLLABORATOR` の `authorAssociation` による OR 条件に限定し、一般ユーザーのコメント・レビュー（例: `NONE` / `CONTRIBUTOR`）による誤検知を除外。名簿の取得失敗・抽出人数 5 名未満時は内蔵フォールバック名簿へ切り替えて警告ログを出力し観測を継続する。判定定義の変更に伴い `DepthsVersion` を `9` へ更新（#179）
+
 ## [0.8.0] - 2026-12-03
 
 ### Changed

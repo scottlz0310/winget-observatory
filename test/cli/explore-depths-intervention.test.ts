@@ -8,6 +8,17 @@ import { buildHealthyBaseQuery, CURRENT_DEPTHS_VERSION } from "../../src/domain/
 import { FIRST_REVIEW_MAINSTREAM_MODE } from "../../src/domain/intervention";
 import type { GitHubPrView, GitHubSearchItem } from "../../src/models/depths";
 
+// 既存フィクスチャの人間アクターはすべて公式モデレーター扱いとし、従来の介入判定シナリオを維持する
+const TEST_MODERATORS: ReadonlySet<string> = new Set([
+  "alice",
+  "first-timer",
+  "stephengillie",
+  "stuck-user",
+  "taras-janea",
+  "trenly",
+  "wingetvalidator-prod",
+]);
+
 describe("CLI: explore-depths の未レビュー前線・介入済み前線（fetchInterventionFrontiers）", () => {
   interface MockPrSpec {
     number: number;
@@ -197,7 +208,14 @@ describe("CLI: explore-depths の未レビュー前線・介入済み前線（fe
 
     // batchSize=2 で 501,502 -> 503,504 -> 505,506 の 3 バッチ（505処理時点で limit=2 到達）
     const { unreviewedBottom, intervenedBottom, unreviewedTruncated, intervenedTruncated } =
-      await fetchInterventionFrontiers(mockClient, "repo:microsoft/winget-pkgs", 2, 1000, 2);
+      await fetchInterventionFrontiers(
+        mockClient,
+        "repo:microsoft/winget-pkgs",
+        TEST_MODERATORS,
+        2,
+        1000,
+        2,
+      );
 
     expect(searchCalls).toBe(2);
     expect(batchCalls).toBe(3);
@@ -326,6 +344,7 @@ describe("CLI: explore-depths の未レビュー前線・介入済み前線（fe
     const result = await fetchInterventionFrontiers(
       mockClient,
       "repo:microsoft/winget-pkgs",
+      TEST_MODERATORS,
       10,
       1000,
     );
@@ -391,7 +410,13 @@ describe("CLI: explore-depths の未レビュー前線・介入済み前線（fe
     } as unknown as GitHubApiClient;
 
     await expect(
-      fetchInterventionFrontiers(mockClient, "repo:microsoft/winget-pkgs", 10, 1000),
+      fetchInterventionFrontiers(
+        mockClient,
+        "repo:microsoft/winget-pkgs",
+        TEST_MODERATORS,
+        10,
+        1000,
+      ),
     ).rejects.toThrow("追加ページング上限 (50 ページ) に達したため、未介入と確定できません");
   });
 
@@ -403,7 +428,13 @@ describe("CLI: explore-depths の未レビュー前線・介入済み前線（fe
     } as unknown as GitHubApiClient;
 
     await expect(
-      fetchInterventionFrontiers(mockClient, "repo:microsoft/winget-pkgs", 10, 1000),
+      fetchInterventionFrontiers(
+        mockClient,
+        "repo:microsoft/winget-pkgs",
+        TEST_MODERATORS,
+        10,
+        1000,
+      ),
     ).rejects.toThrow(
       "未レビュー前線・介入済み前線の GraphQL 取得に失敗しました: HTTP 502 Bad Gateway",
     );
@@ -451,7 +482,13 @@ describe("CLI: explore-depths の未レビュー前線・介入済み前線（fe
     } as unknown as GitHubApiClient;
 
     const { unreviewedBottom, intervenedBottom, unreviewedTruncated, intervenedTruncated } =
-      await fetchInterventionFrontiers(mockClient, "repo:microsoft/winget-pkgs", 10, 1000);
+      await fetchInterventionFrontiers(
+        mockClient,
+        "repo:microsoft/winget-pkgs",
+        TEST_MODERATORS,
+        10,
+        1000,
+      );
 
     expect(unreviewedBottom.map((r) => r.Number)).toEqual([611, 612, 614]);
     expect(intervenedBottom.map((r) => r.Number)).toEqual([613]);
@@ -490,7 +527,13 @@ describe("CLI: explore-depths の未レビュー前線・介入済み前線（fe
     } as unknown as GitHubApiClient;
 
     const { unreviewedBottom, intervenedBottom, unreviewedTruncated, intervenedTruncated } =
-      await fetchInterventionFrontiers(mockClient, "repo:microsoft/winget-pkgs", 10, 3);
+      await fetchInterventionFrontiers(
+        mockClient,
+        "repo:microsoft/winget-pkgs",
+        TEST_MODERATORS,
+        10,
+        3,
+      );
 
     expect(unreviewedBottom.map((r) => r.Number)).toEqual([701, 702]);
     expect(intervenedBottom.map((r) => r.Number)).toEqual([703]);
@@ -537,7 +580,13 @@ describe("CLI: explore-depths の未レビュー前線・介入済み前線（fe
     } as unknown as GitHubApiClient;
 
     const healthyBase = buildHealthyBaseQuery("microsoft/winget-pkgs");
-    const result = await fetchInterventionFrontiers(mockClient, healthyBase, 10, 100);
+    const result = await fetchInterventionFrontiers(
+      mockClient,
+      healthyBase,
+      TEST_MODERATORS,
+      10,
+      100,
+    );
     expect(capturedQuery).toContain('-label:"Policy-Test-1.5"');
     expect(capturedQuery).toContain('-label:"Validation-Error"');
     expect(capturedQuery).toContain('-label:"Validation-Guide"');
@@ -610,6 +659,7 @@ describe("CLI: explore-depths の未レビュー前線・介入済み前線（fe
     const result = await fetchInterventionFrontiers(
       mockClient,
       buildHealthyBaseQuery("microsoft/winget-pkgs"),
+      TEST_MODERATORS,
       10,
       100,
     );
@@ -648,6 +698,7 @@ describe("CLI: explore-depths の未レビュー前線・介入済み前線（fe
     const r1 = await fetchInterventionFrontiers(
       intervenedOnlyClient,
       "repo:microsoft/winget-pkgs",
+      TEST_MODERATORS,
       1,
       1,
     );
@@ -678,6 +729,7 @@ describe("CLI: explore-depths の未レビュー前線・介入済み前線（fe
     const r2 = await fetchInterventionFrontiers(
       unreviewedOnlyClient,
       "repo:microsoft/winget-pkgs",
+      TEST_MODERATORS,
       1,
       1,
     );
@@ -749,6 +801,7 @@ describe("CLI: explore-depths の未レビュー前線・介入済み前線（fe
     const result = await fetchInterventionFrontiers(
       mockClient,
       "repo:microsoft/winget-pkgs",
+      TEST_MODERATORS,
       10,
       100,
     );
@@ -762,7 +815,7 @@ describe("CLI: explore-depths の未レビュー前線・介入済み前線（fe
     );
   });
 
-  test("runExploreDepths は DepthsVersion=4 で FirstReviewFrontier / UnreviewedBottom / IntervenedBottom / TargetPr.Intervention を保存する", async () => {
+  test("runExploreDepths は動的モデレーター名簿で介入判定し FirstReviewFrontier / UnreviewedBottom / IntervenedBottom / TargetPr.Intervention を保存する", async () => {
     const tempDir = mkdtempSync(join(tmpdir(), "winget-depths-intervention-"));
     const outputPath = join(tempDir, "latest-depths.json");
     const historyPath = join(tempDir, "depths-history.jsonl");
@@ -792,37 +845,61 @@ describe("CLI: explore-depths の未レビュー前線・介入済み前線（fe
           ],
         },
       },
+      {
+        number: 803,
+        createdAt: "2026-10-07T00:00:00Z",
+        author: "noisy-target",
+        comments: {
+          nodes: [
+            {
+              author: { __typename: "User", login: "random-commenter" },
+              authorAssociation: "NONE",
+              body: "Any update on this?",
+            },
+          ],
+        },
+      },
     ];
     const nodeMap = new Map(specs.map((s) => [s.number, createInterventionNode(s)]));
 
+    const rosterLogins: ReadonlySet<string> = new Set(["stephengillie"]);
+    const loaderRepositories: string[] = [];
+    const getPullRequestModerators: Array<ReadonlySet<string>> = [];
     const mockClient = {
-      getPullRequest: async (_repo: string, prNumber: number): Promise<GitHubPrView> => ({
-        number: prNumber,
-        title: "Target PR title",
-        url: `https://github.com/microsoft/winget-pkgs/pull/${prNumber}`,
-        createdAt: "2026-10-15T00:00:00Z",
-        updatedAt: "2026-10-16T00:00:00Z",
-        author: "target-author",
-        thirdPartyAssignees: [],
-        intervention: {
-          Intervened: true,
-          ThirdPartyAssignees: [],
-          HumanReviewCount: 0,
-          ManualCommentCount: 1,
-          PrimaryBadge: {
-            Kind: "comment",
-            Actor: "stephengillie",
-            Label: "コメント済: stephengillie",
+      getPullRequest: async (
+        _repo: string,
+        prNumber: number,
+        moderators: ReadonlySet<string>,
+      ): Promise<GitHubPrView> => {
+        getPullRequestModerators.push(moderators);
+        return {
+          number: prNumber,
+          title: "Target PR title",
+          url: `https://github.com/microsoft/winget-pkgs/pull/${prNumber}`,
+          createdAt: "2026-10-15T00:00:00Z",
+          updatedAt: "2026-10-16T00:00:00Z",
+          author: "target-author",
+          thirdPartyAssignees: [],
+          intervention: {
+            Intervened: true,
+            ThirdPartyAssignees: [],
+            HumanReviewCount: 0,
+            ManualCommentCount: 1,
+            PrimaryBadge: {
+              Kind: "comment",
+              Actor: "stephengillie",
+              Label: "コメント済: stephengillie",
+            },
           },
-        },
-      }),
+        };
+      },
       searchIssues: async (): Promise<GitHubSearchItem[]> => [sampleItem],
       graphql: async <T>(query: string): Promise<T> => {
         if (query.includes("SearchPrNumbers")) {
           return {
             search: {
               pageInfo: { hasNextPage: false, endCursor: null },
-              nodes: [{ number: 801 }, { number: 802 }],
+              nodes: [{ number: 801 }, { number: 802 }, { number: 803 }],
             },
           } as unknown as T;
         }
@@ -874,6 +951,10 @@ describe("CLI: explore-depths の未レビュー前線・介入済み前線（fe
         },
         mockClient,
         () => {},
+        async (_client, repository) => {
+          loaderRepositories.push(repository);
+          return { logins: rosterLogins, source: "moderation-doc" };
+        },
       );
 
       expect(snapshot.DepthsVersion).toBe(CURRENT_DEPTHS_VERSION);
@@ -881,7 +962,9 @@ describe("CLI: explore-depths の未レビュー前線・介入済み前線（fe
       expect(snapshot.TargetPr?.Intervention?.PrimaryBadge?.Label).toBe(
         "コメント済: stephengillie",
       );
-      expect(snapshot.UnreviewedBottom?.map((r) => r.Number)).toEqual([801]);
+      expect(loaderRepositories).toEqual(["microsoft/winget-pkgs"]);
+      expect(getPullRequestModerators).toEqual([rosterLogins]);
+      expect(snapshot.UnreviewedBottom?.map((r) => r.Number)).toEqual([801, 803]);
       expect(snapshot.IntervenedBottom?.map((r) => r.Number)).toEqual([802]);
       expect(snapshot.IntervenedBottom?.[0].Intervention?.PrimaryBadge?.Label).toBe(
         "コメント済: stephengillie",

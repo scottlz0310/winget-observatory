@@ -10,6 +10,7 @@ import {
   formatTargetPrInfo,
 } from "../domain/depths";
 import { summarizeInterventionFrontier } from "../domain/intervention";
+import type { ModeratorRoster } from "../domain/moderators";
 import type {
   DepthsRow,
   DepthsSnapshot,
@@ -43,6 +44,7 @@ import {
   fetchFirstReviewMainstreamFrontier,
   MAINSTREAM_SEARCH_PAGE_SIZE,
 } from "./depths-mainstream-collector";
+import { loadModeratorRoster } from "./depths-moderator-roster";
 
 export type {
   BottomPairResult,
@@ -139,15 +141,21 @@ export async function runExploreDepths(
   options: ExploreDepthsOptions,
   client = new GitHubApiClient(),
   log = console.log,
+  loadModerators: (client: GitHubApiClient, repository: string) => Promise<ModeratorRoster> = (
+    c,
+    repository,
+  ) => loadModeratorRoster(c, repository),
 ): Promise<DepthsSnapshot> {
   const hasTarget = options.targetPr > 0 && !options.noTargetPr;
   let targetInfo: TargetPrInfo | null = null;
   let targetCreatedAtIso: string | null = null;
+  const moderatorRoster = await loadModerators(client, options.repository);
+  const moderators = moderatorRoster.logins;
 
   if (hasTarget) {
     // 基準 PR 無しのスナップショットを履歴へ追記すると時系列が汚れるため、取得失敗は中断する
     // （基準 PR 無しで実行したい場合は --no-target-pr を明示する）
-    const prView = await client.getPullRequest(options.repository, options.targetPr);
+    const prView = await client.getPullRequest(options.repository, options.targetPr, moderators);
     targetInfo = formatTargetPrInfo(prView);
     targetCreatedAtIso = prView.createdAt;
 
@@ -191,6 +199,7 @@ export async function runExploreDepths(
   } = await fetchInterventionFrontiers(
     client,
     healthyBase,
+    moderators,
     BOTTOM_LIST_LIMIT,
     FIRST_TIMER_MAX_NODES,
     INTERVENTION_BATCH_SIZE,
@@ -220,6 +229,7 @@ export async function runExploreDepths(
     client,
     repository: options.repository,
     now,
+    moderators,
     mergedCountCache,
     samplesPath: resolvedSamplesPath,
   });
@@ -228,6 +238,11 @@ export async function runExploreDepths(
   const intervenedSummary = summarizeInterventionFrontier(intervenedBottom, now);
 
   if (!options.asJson) {
+    log(
+      `介入判定のモデレーター名簿: ${moderators.size} 名（${moderatorRoster.source === "moderation-doc" ? "doc/Moderation.md から動的取得" : "内蔵フォールバック"}）＋ MEMBER / OWNER / COLLABORATOR`,
+    );
+    log("");
+
     log("【1. 健康的な大底 (Healthy Bottom)】");
     log("説明: CI通過・エラーなしの健康体で、現在最も古いオープンPR (FIFOの正当な先頭)");
     printRowTable(healthyBottom, log);
@@ -248,7 +263,7 @@ export async function runExploreDepths(
     log("【5A. 未レビュー（完全未着手）前線 (Unreviewed Frontier)】");
     const unreviewedTruncatedNote = unreviewedTruncated ? " [※走査上限到達のため一部未完了]" : "";
     log(
-      `説明: 人間レビュー・手動コメントがいずれも無い健康なPR（作成者本人・ボット・未編集自動コメント・CI再実行コマンド単体除く）の起票順先頭 (上位 ${unreviewedSummary.count} 件 / 先頭: ${unreviewedSummary.head ? `${unreviewedSummary.head.PR} 起票 ${unreviewedSummary.head.作成日時}・経過 ${unreviewedSummary.headElapsedDays ?? "-"} 日` : unreviewedTruncated ? "走査上限到達・未確定" : "該当なし"})${unreviewedTruncatedNote}`,
+      `説明: メンテナ／モデレーターによるレビュー・手動コメントがいずれも無い健康なPR（作成者本人・ボット・一般ユーザー・未編集自動コメント・CI再実行コマンド単体除く）の起票順先頭 (上位 ${unreviewedSummary.count} 件 / 先頭: ${unreviewedSummary.head ? `${unreviewedSummary.head.PR} 起票 ${unreviewedSummary.head.作成日時}・経過 ${unreviewedSummary.headElapsedDays ?? "-"} 日` : unreviewedTruncated ? "走査上限到達・未確定" : "該当なし"})${unreviewedTruncatedNote}`,
     );
     if (unreviewedBottom.length === 0 && unreviewedTruncated) {
       log("  走査上限に到達し、未走査の PR が残っているため有無は未確定です");
@@ -268,7 +283,7 @@ export async function runExploreDepths(
     }
     const intervenedBreakdown = kindParts.length > 0 ? ` / 内訳: ${kindParts.join(", ")}` : "";
     log(
-      `説明: 人間レビューまたは手動コメントが付いている健康なPRの起票順先頭 (上位 ${intervenedSummary.count} 件 / 先頭: ${intervenedSummary.head ? `${intervenedSummary.head.PR} 起票 ${intervenedSummary.head.作成日時}・経過 ${intervenedSummary.headElapsedDays ?? "-"} 日` : intervenedTruncated ? "走査上限到達・未確定" : "該当なし"}${intervenedBreakdown})${intervenedTruncatedNote}`,
+      `説明: メンテナ／モデレーターによるレビューまたは手動コメントが付いている健康なPRの起票順先頭 (上位 ${intervenedSummary.count} 件 / 先頭: ${intervenedSummary.head ? `${intervenedSummary.head.PR} 起票 ${intervenedSummary.head.作成日時}・経過 ${intervenedSummary.headElapsedDays ?? "-"} 日` : intervenedTruncated ? "走査上限到達・未確定" : "該当なし"}${intervenedBreakdown})${intervenedTruncatedNote}`,
     );
     if (intervenedBottom.length === 0 && intervenedTruncated) {
       log("  走査上限に到達し、未走査の PR が残っているため有無は未確定です");

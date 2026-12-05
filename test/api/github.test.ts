@@ -6,6 +6,20 @@ import {
   resolvePrInterventionWithPaging,
 } from "../../src/api/github";
 
+// 既存フィクスチャの人間アクターはすべて公式モデレーター扱いとし、従来の介入判定シナリオを維持する
+const TEST_MODERATORS: ReadonlySet<string> = new Set([
+  "contributor-a",
+  "matteozanettii",
+  "reviewer-b",
+  "sample-user",
+  "scottlz0310",
+  "stephengillie",
+  "submitter",
+  "test-author",
+  "tester",
+  "winget-maintainer",
+]);
+
 describe("API: GitHubApiClient", () => {
   test("searchIssues は GraphQL 経由で検索を実行しアイテム一覧を返す", async () => {
     let capturedUrl = "";
@@ -104,7 +118,7 @@ describe("API: GitHubApiClient", () => {
       fetch: mockFetch,
     });
 
-    const pr = await client.getPullRequest("microsoft/winget-pkgs", 464302);
+    const pr = await client.getPullRequest("microsoft/winget-pkgs", 464302, TEST_MODERATORS);
     expect(pr.number).toBe(464302);
     expect(pr.title).toBe("New package: sample");
     expect(pr.url).toBe("https://github.com/microsoft/winget-pkgs/pull/464302");
@@ -140,7 +154,7 @@ describe("API: GitHubApiClient", () => {
     };
 
     const client = new GitHubApiClient({ token: "sample-token", fetch: mockFetch });
-    const pr = await client.getPullRequest("microsoft/winget-pkgs", 464302);
+    const pr = await client.getPullRequest("microsoft/winget-pkgs", 464302, TEST_MODERATORS);
     expect(pr.author).toBe("scottlz0310");
     expect(pr.thirdPartyAssignees).toEqual(["stephengillie"]);
   });
@@ -220,7 +234,7 @@ describe("API: GitHubApiClient", () => {
     };
 
     const client = new GitHubApiClient({ token: "sample-token", fetch: mockFetch });
-    const pr = await client.getPullRequest("microsoft/winget-pkgs", 464302);
+    const pr = await client.getPullRequest("microsoft/winget-pkgs", 464302, TEST_MODERATORS);
     expect(calledOperations).toEqual(["view", "comments-page"]);
     expect(pr.intervention?.Intervened).toBe(true);
     expect(pr.intervention?.PrimaryBadge?.Label).toBe("コメント済: stephengillie");
@@ -274,6 +288,7 @@ describe("API: GitHubApiClient", () => {
       "microsoft",
       "winget-pkgs",
       initialNode,
+      TEST_MODERATORS,
     );
 
     expect(calledQueries.length).toBe(1);
@@ -395,6 +410,7 @@ describe("API: GitHubApiClient", () => {
           "microsoft",
           "winget-pkgs",
           initialNode,
+          TEST_MODERATORS,
           1,
         ),
       ).rejects.toThrow(expectedMessage);
@@ -501,6 +517,7 @@ describe("API: GitHubApiClient", () => {
         "microsoft",
         "winget-pkgs",
         initialNode,
+        TEST_MODERATORS,
       );
 
       expect(pageCalls).toBe(1);
@@ -540,11 +557,11 @@ describe("API: GitHubApiClient", () => {
       fetch: mockFetch,
     });
 
-    await expect(client.getPullRequest("microsoft/winget-pkgs", 9999999)).rejects.toThrow(
-      GitHubApiError,
-    );
+    await expect(
+      client.getPullRequest("microsoft/winget-pkgs", 9999999, TEST_MODERATORS),
+    ).rejects.toThrow(GitHubApiError);
     try {
-      await client.getPullRequest("microsoft/winget-pkgs", 9999999);
+      await client.getPullRequest("microsoft/winget-pkgs", 9999999, TEST_MODERATORS);
     } catch (err: unknown) {
       expect(err).toBeInstanceOf(GitHubApiError);
       expect((err as GitHubApiError).status).toBe(404);
@@ -587,11 +604,11 @@ describe("API: GitHubApiClient", () => {
         fetch: mockFetch,
       });
 
-      await expect(client.getPullRequest("microsoft/winget-pkgs", 100)).rejects.toThrow(
-        GitHubApiError,
-      );
+      await expect(
+        client.getPullRequest("microsoft/winget-pkgs", 100, TEST_MODERATORS),
+      ).rejects.toThrow(GitHubApiError);
       try {
-        await client.getPullRequest("microsoft/winget-pkgs", 100);
+        await client.getPullRequest("microsoft/winget-pkgs", 100, TEST_MODERATORS);
       } catch (err: unknown) {
         expect(err).toBeInstanceOf(GitHubApiError);
         expect((err as GitHubApiError).status).toBe(200);

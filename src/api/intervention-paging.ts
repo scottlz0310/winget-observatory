@@ -91,19 +91,23 @@ export async function resolvePrInterventionWithPaging<TNode extends GraphQLPullR
   owner: string,
   name: string,
   prNode: TNode,
+  moderators: ReadonlySet<string>,
   maxExtraPages = DEFAULT_MAX_INTERVENTION_EXTRA_PAGES,
 ): Promise<{ node: TNode; summary: PrInterventionSummary }> {
-  let currentSummary = classifyPrIntervention(prNode as PrInterventionInput);
+  let currentSummary = classifyPrIntervention(prNode as PrInterventionInput, moderators);
   let reviewNodes = [...(prNode.reviews?.nodes ?? [])];
   let commentNodes = [...(prNode.comments?.nodes ?? [])];
 
   const recomputeSummary = (): PrInterventionSummary => {
-    currentSummary = classifyPrIntervention({
-      author: prNode.author,
-      assignees: prNode.assignees,
-      reviews: reviewNodes,
-      comments: commentNodes,
-    });
+    currentSummary = classifyPrIntervention(
+      {
+        author: prNode.author,
+        assignees: prNode.assignees,
+        reviews: reviewNodes,
+        comments: commentNodes,
+      },
+      moderators,
+    );
     return currentSummary;
   };
 
