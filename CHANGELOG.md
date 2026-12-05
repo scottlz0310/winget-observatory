@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.9.0] - 2026-12-05
+
 ### Added
 
 - `scripts/pages/sections/footer.ts`, `scripts/pages/project-info.ts`, `scripts/pages/raw-data-files.ts`, `package.json`: ダッシュボード最下部のフッター 1 行目を、本リポジトリ・生成時のバージョン（リリースページ）・`CHANGELOG.md`（変更履歴）へのリンクを並べたクレジット行へ置き換え。バージョンとリポジトリ URL は root `package.json` の `version` / 新設した `repository` を単一情報源として読み込み、公開する RAW データファイルの一覧はコピー処理とフッターで共有する
@@ -429,7 +431,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - Renovate 設定（`renovate.json`）
   - リポジトリドキュメント（`README.md`）
 
-[Unreleased]: https://github.com/scottlz0310/winget-observatory/compare/v0.8.0...HEAD
+[Unreleased]: https://github.com/scottlz0310/winget-observatory/compare/v0.9.0...HEAD
+[0.9.0]: https://github.com/scottlz0310/winget-observatory/compare/v0.8.0...v0.9.0
 [0.8.0]: https://github.com/scottlz0310/winget-observatory/compare/v0.7.0...v0.8.0
 [0.7.0]: https://github.com/scottlz0310/winget-observatory/compare/v0.6.0...v0.7.0
 [0.6.0]: https://github.com/scottlz0310/winget-observatory/compare/v0.5.0...v0.6.0
