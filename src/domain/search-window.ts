@@ -3,6 +3,7 @@ import type { SampleCacheEntry } from "../models/sample-cache";
 import { hasValidatedReadyVersion } from "./first-timer";
 import { HOUR_MS } from "./formatters";
 import { buildMergedCandidateQueryParts } from "./labels";
+import { indexSampleCache } from "./sample-cache";
 
 /** 差分候補走査時のウォーターマーク重複バッファ（時間）。Search 遅延・ラベル後付けを吸収する */
 export const DEFAULT_INCREMENTAL_OVERLAP_HOURS = 24;
@@ -274,7 +275,9 @@ export function resolveCandidateScanPlan(params: {
 
   let windowCacheCount = 0;
   let maxMergedMs = Number.NEGATIVE_INFINITY;
-  for (const entry of cacheEntries) {
+  for (const entry of indexSampleCache(cacheEntries).values()) {
+    // 差分走査で実際に再利用できる検証済み sample のみを蓄積量・ウォーターマークの基準にする
+    if (entry.Type !== "sample" || !hasValidatedReadyVersion(entry.FirstTimerVersion)) continue;
     const mergedMs = Date.parse(entry.MergedAt);
     if (!Number.isFinite(mergedMs) || mergedMs < sinceMs || mergedMs > untilMs) continue;
     windowCacheCount++;
@@ -334,8 +337,8 @@ export function mergeIncrementalCandidatesWithCache(params: {
     byNumber.set(item.number, item);
   }
 
-  // キャッシュ内の期間内エントリを仮想候補として補完（重複時は後勝ちさせない）
-  for (const entry of cacheEntries) {
+  // キャッシュ内の期間内エントリを後勝ち（indexSampleCache）で最新化してから仮想候補として補完する
+  for (const entry of indexSampleCache(cacheEntries).values()) {
     if (entry.Number === targetPr || byNumber.has(entry.Number)) continue;
     const mergedMs = Date.parse(entry.MergedAt);
     if (!Number.isFinite(mergedMs) || mergedMs < sinceMs || mergedMs > untilMs) continue;
@@ -354,6 +357,10 @@ export function mergeIncrementalCandidatesWithCache(params: {
         ...(entry.Author ? { author: entry.Author } : {}),
       });
     } else if (entry.Reason !== "not-first-timer-candidate") {
+      // 旧世代の no-ready を空タイトル仮想候補として展開すると再評価で空タイトル sample が永続化されるため除外する
+      if (entry.Reason === "no-ready" && !hasValidatedReadyVersion(entry.FirstTimerVersion)) {
+        continue;
+      }
       // not-first-timer-candidate は author 情報を保持しないため、仮想候補へ展開すると
       // isCandidateEligible が誤って true になり不要な詳細再取得が発火する。
       // キャッシュ本体には残しつつ、仮想候補への補完は行わない。

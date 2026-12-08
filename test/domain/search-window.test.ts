@@ -463,6 +463,27 @@ describe("resolveCandidateScanPlan & mergeIncrementalCandidatesWithCache (Issue 
     ).toMatchObject({ mode: "full", scanSince: sinceDate, windowCacheCount: 15 });
   });
 
+  it("旧世代 sample のみや skipped エントリのみのキャッシュでは差分走査にせずフル走査を選ぶ", () => {
+    const legacySamples: SampleCacheEntry[] = Array.from({ length: 15 }, (_, idx) => ({
+      ...makeSample(3000 + idx, "2026-12-07T00:00:00Z"),
+      FirstTimerVersion: CURRENT_FIRST_TIMER_VERSION - 1,
+    }));
+    expect(
+      resolveCandidateScanPlan({ cacheEntries: legacySamples, sinceDate, untilDate }),
+    ).toMatchObject({ mode: "full", scanSince: sinceDate, watermarkMs: null, windowCacheCount: 0 });
+
+    const skippedOnly: SampleCacheEntry[] = Array.from({ length: 15 }, (_, idx) => ({
+      Type: "skipped",
+      Number: 4000 + idx,
+      MergedAt: "2026-12-07T00:00:00Z",
+      Reason: "not-first-timer-candidate",
+      FirstTimerVersion: CURRENT_FIRST_TIMER_VERSION,
+    }));
+    expect(
+      resolveCandidateScanPlan({ cacheEntries: skippedOnly, sinceDate, untilDate }),
+    ).toMatchObject({ mode: "full", scanSince: sinceDate, watermarkMs: null, windowCacheCount: 0 });
+  });
+
   it("十分なキャッシュがあるときは最新 MergedAt - 24h を起点とする差分走査を選ぶ", () => {
     const plan = resolveCandidateScanPlan({
       cacheEntries: makeCacheBatch(12),
@@ -509,13 +530,28 @@ describe("resolveCandidateScanPlan & mergeIncrementalCandidatesWithCache (Issue 
     ];
     const cacheEntries: SampleCacheEntry[] = [
       makeSample(1002, "2026-12-07T12:00:00Z", "stale-author"), // 重複 -> scannedCandidates 優先
-      makeSample(1001, "2026-11-15T00:00:00Z", "cached-author"), // 期間内 sample
+      // 同一 PR 番号の履歴行が複数ある場合は後続行を正とする（indexSampleCache の後勝ち契約）
+      {
+        Type: "skipped",
+        Number: 1001,
+        MergedAt: "2026-11-15T00:00:00Z",
+        Reason: "no-ready",
+        FirstTimerVersion: CURRENT_FIRST_TIMER_VERSION - 1,
+      },
+      makeSample(1001, "2026-11-15T00:00:00Z", "cached-author"), // 後続の検証済み sample が勝つ
       {
         Type: "skipped",
         Number: 1000,
         MergedAt: "2026-11-10T00:00:00Z",
         Reason: "no-ready",
         FirstTimerVersion: CURRENT_FIRST_TIMER_VERSION,
+      },
+      {
+        Type: "skipped",
+        Number: 998,
+        MergedAt: "2026-11-05T00:00:00Z",
+        Reason: "no-ready",
+        FirstTimerVersion: CURRENT_FIRST_TIMER_VERSION - 1, // 旧世代 no-ready -> 除外
       },
       {
         Type: "skipped",
@@ -535,10 +571,11 @@ describe("resolveCandidateScanPlan & mergeIncrementalCandidatesWithCache (Issue 
       targetPr: 9999,
     });
 
-    // not-first-timer-candidate (#999) は author 不在による誤再取得を防ぐため仮想候補に含めない
+    // not-first-timer-candidate (#999) と旧世代 no-ready (#998) は除外され、#1001 は後続 sample が採用される
     expect(merged.map((m) => m.number)).toEqual([1002, 1001, 1000]);
     expect(merged[0].title).toBe("Fresh title from search");
     expect(merged[0].author).toBe("fresh-author");
+    expect(merged[1].title).toBe("New package: App.1001");
     expect(merged[1].author).toBe("cached-author");
   });
 });
