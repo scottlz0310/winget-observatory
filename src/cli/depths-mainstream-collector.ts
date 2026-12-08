@@ -1,4 +1,5 @@
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { dirname } from "node:path";
 import {
   type GitHubApiClient,
   parseRepository,
@@ -6,7 +7,7 @@ import {
 } from "../api/github";
 import { SEARCH_INTERVENTION_LIGHT_CANDIDATES_QUERY } from "../api/graphql-queries";
 import type { GraphQLPullRequestNode } from "../api/graphql-types";
-import { isFirstTimerCandidate } from "../domain/depths";
+import { CURRENT_DEPTHS_VERSION, isFirstTimerCandidate } from "../domain/depths";
 import {
   DEFAULT_AUTHOR_MERGED_BATCH_SIZE,
   hasValidatedReadyVersion,
@@ -19,8 +20,20 @@ import {
   FIRST_REVIEW_COHORT_WINDOW_DAYS,
   type FirstReviewCohortCandidate,
 } from "../domain/intervention";
+import {
+  CURRENT_MAINSTREAM_CACHE_SCHEMA_VERSION,
+  canReuseMainstreamCacheEntry,
+  indexMainstreamCache,
+  parseMainstreamCache,
+  pruneMainstreamCache,
+  serializeMainstreamCache,
+} from "../domain/mainstream-cache";
 import { indexSampleCache, parseSampleCache } from "../domain/sample-cache";
 import type { FirstReviewFrontier, GraphQLPrNode, PrInterventionSummary } from "../models/depths";
+import type {
+  MainstreamCacheStats,
+  MainstreamInterventionCacheEntry,
+} from "../models/mainstream-cache";
 import {
   fetchInterventionBatchNodes,
   INTERVENTION_BATCH_SIZE,
@@ -40,6 +53,7 @@ const AUTHOR_MERGED_BATCH_SIZE = DEFAULT_AUTHOR_MERGED_BATCH_SIZE;
 
 interface LightInterventionCandidateNode {
   number: number;
+  updatedAt?: string | null;
   author?: { login?: string | null } | null;
   authorAssociation?: string | null;
 }
@@ -53,6 +67,7 @@ interface SearchInterventionLightNodesResponse {
     };
     nodes?: Array<{
       number?: number | null;
+      updatedAt?: string | null;
       author?: { login?: string | null } | null;
       authorAssociation?: string | null;
     } | null>;
@@ -114,6 +129,7 @@ async function collectInterventionLightNodes(
         seen.add(n.number);
         results.push({
           number: n.number,
+          updatedAt: n.updatedAt,
           author: n.author,
           authorAssociation: n.authorAssociation,
         });
@@ -206,11 +222,56 @@ async function resolveMainstreamInterventionsByNumbers(params: {
   return resolved;
 }
 
+function toFirstReviewCohortCandidateFromCache(
+  entry: MainstreamInterventionCacheEntry,
+  authorMergedCount?: number,
+): FirstReviewCohortCandidate {
+  return {
+    number: entry.Number,
+    title: entry.Title,
+    url: entry.Url,
+    state: entry.State,
+    author: entry.Author,
+    ...(entry.AuthorAssociation ? { authorAssociation: entry.AuthorAssociation } : {}),
+    ...(authorMergedCount !== undefined ? { authorMergedCount } : {}),
+    commitCount: entry.CommitCount,
+    createdAt: entry.CreatedAt,
+    ...(entry.State === "MERGED" ? { mergedAt: entry.MergedAt ?? null } : {}),
+    intervention: entry.Intervention,
+  };
+}
+
+function toMainstreamCacheEntry(
+  node: GraphQLPullRequestNode & GraphQLPrNode,
+  summary: PrInterventionSummary,
+  state: "OPEN" | "MERGED",
+  cachedAtIso: string,
+): MainstreamInterventionCacheEntry {
+  return {
+    SchemaVersion: CURRENT_MAINSTREAM_CACHE_SCHEMA_VERSION,
+    DepthsVersion: CURRENT_DEPTHS_VERSION,
+    Number: node.number,
+    State: state,
+    Title: node.title,
+    Url: node.url,
+    ...(node.author?.login ? { Author: node.author.login } : {}),
+    ...(node.authorAssociation ? { AuthorAssociation: node.authorAssociation } : {}),
+    ...(node.commits?.totalCount !== undefined ? { CommitCount: node.commits.totalCount } : {}),
+    CreatedAt: node.createdAt,
+    UpdatedAt: node.updatedAt,
+    ...(state === "MERGED" ? { MergedAt: node.mergedAt ?? null } : {}),
+    Intervention: summary,
+    CachedAt: cachedAtIso,
+  };
+}
+
 export interface FirstReviewFrontiersResult {
   /** 初回提出者限定コホートの主戦場ライン集計（既存 FirstReviewFrontier 互換） */
   firstReviewFrontier: FirstReviewFrontier;
   /** 常連含む全体コホートの主戦場ライン集計（2×2 全体トグル用） */
   allAuthorsFirstReviewFrontier: FirstReviewFrontier;
+  /** 主戦場ライン差分キャッシュの利用実績サマリ */
+  cacheStats: MainstreamCacheStats;
 }
 
 /**
@@ -224,6 +285,8 @@ export async function fetchFirstReviewFrontiers(params: {
   moderators: ReadonlySet<string>;
   mergedCountCache?: Map<string, number>;
   samplesPath?: string;
+  mainstreamCachePath?: string;
+  fullSync?: boolean;
   windowDays?: number;
   batchSize?: number;
   includeAllAuthors?: boolean;
@@ -235,20 +298,34 @@ export async function fetchFirstReviewFrontiers(params: {
     moderators,
     mergedCountCache = new Map<string, number>(),
     samplesPath,
+    mainstreamCachePath,
+    fullSync = false,
     windowDays = FIRST_REVIEW_COHORT_WINDOW_DAYS,
     batchSize = INTERVENTION_BATCH_SIZE,
     includeAllAuthors = true,
   } = params;
   const { owner, name } = parseRepository(repository);
   const nowMs = now.getTime();
+  const nowIso = now.toISOString();
   const windowStartMs = nowMs - windowDays * DAY_MS;
   const windowStart = new Date(windowStartMs);
+
+  const cacheIndex =
+    !fullSync && mainstreamCachePath && existsSync(mainstreamCachePath)
+      ? indexMainstreamCache(parseMainstreamCache(readFileSync(mainstreamCachePath, "utf-8")))
+      : new Map<number, MainstreamInterventionCacheEntry>();
+  const activeNumbers = new Set<number>();
+  let openReused = 0;
+  let openFetched = 0;
+  let mergedReused = 0;
+  let mergedFetched = 0;
+  let prunedCount = 0;
 
   const firstTimerCandidates: FirstReviewCohortCandidate[] = [];
   const allAuthorsCandidates: FirstReviewCohortCandidate[] = [];
 
   try {
-    // 1. オープン中 PR: 軽量 Search で候補を抽出し、バッチで介入詳細を取得
+    // 1. オープン中 PR: 軽量 Search で候補と updatedAt を抽出し、未更新キャッシュは GraphQL 詳細取得をスキップ
     const openLightNodes = await collectInterventionLightNodes(
       client,
       `repo:${repository} is:pr is:open label:New-Package`,
@@ -256,30 +333,61 @@ export async function fetchFirstReviewFrontiers(params: {
       windowStart,
       now,
     );
-    const openCandidateNumbers = openLightNodes
-      .filter((node) => {
-        if (!node.author?.login) return false;
-        if (includeAllAuthors) {
-          return !node.author.login.trim().toLowerCase().endsWith("[bot]");
-        }
-        return isFirstTimerCandidate(node as GraphQLPrNode);
-      })
-      .map((node) => node.number);
-
-    const resolvedOpenNodes = await resolveMainstreamInterventionsByNumbers({
-      client,
-      owner,
-      name,
-      numbers: openCandidateNumbers,
-      batchSize,
-      moderators,
+    const openCandidatesLight = openLightNodes.filter((node) => {
+      if (!node.author?.login) return false;
+      if (includeAllAuthors) {
+        return !node.author.login.trim().toLowerCase().endsWith("[bot]");
+      }
+      return isFirstTimerCandidate(node as GraphQLPrNode);
     });
 
-    const openIntervenedCandidates = resolvedOpenNodes
-      .filter(({ summary }) =>
-        isTimestampWithinWindow(summary.FirstHumanInterventionAt, windowStartMs, nowMs),
-      )
-      .map(({ node, summary }) => toFirstReviewCohortCandidate(node, summary, "OPEN"));
+    const openIntervenedCandidates: FirstReviewCohortCandidate[] = [];
+    const openFetchNumbers: number[] = [];
+    for (const lightNode of openCandidatesLight) {
+      activeNumbers.add(lightNode.number);
+      const cached = cacheIndex.get(lightNode.number);
+      if (
+        !fullSync &&
+        canReuseMainstreamCacheEntry(cached, {
+          expectedState: "OPEN",
+          currentUpdatedAt: lightNode.updatedAt,
+          depthsVersion: CURRENT_DEPTHS_VERSION,
+        })
+      ) {
+        openReused++;
+        if (
+          isTimestampWithinWindow(
+            cached.Intervention.FirstHumanInterventionAt,
+            windowStartMs,
+            nowMs,
+          )
+        ) {
+          openIntervenedCandidates.push(toFirstReviewCohortCandidateFromCache(cached));
+        }
+      } else {
+        openFetchNumbers.push(lightNode.number);
+      }
+    }
+
+    const resolvedOpenNodes =
+      openFetchNumbers.length > 0
+        ? await resolveMainstreamInterventionsByNumbers({
+            client,
+            owner,
+            name,
+            numbers: openFetchNumbers,
+            batchSize,
+            moderators,
+          })
+        : [];
+    openFetched = resolvedOpenNodes.length;
+
+    for (const { node, summary } of resolvedOpenNodes) {
+      cacheIndex.set(node.number, toMainstreamCacheEntry(node, summary, "OPEN", nowIso));
+      if (isTimestampWithinWindow(summary.FirstHumanInterventionAt, windowStartMs, nowMs)) {
+        openIntervenedCandidates.push(toFirstReviewCohortCandidate(node, summary, "OPEN"));
+      }
+    }
 
     if (openIntervenedCandidates.length > 0) {
       const openNoneAuthors = openIntervenedCandidates
@@ -318,7 +426,7 @@ export async function fetchFirstReviewFrontiers(params: {
       }
     }
 
-    // 2. マージ済み PR: キャッシュ済み初回 PR ＋ 軽量 Search で発見した候補を統合バッチで取得
+    // 2. マージ済み PR: キャッシュ済み初回 PR ＋ 軽量 Search で発見した候補のうち、未キャッシュ・更新済みのものだけ取得
     const cachedFirstTimerNumbers: number[] = [];
     const cachedFirstTimerSet = new Set<number>();
     const knownNonFirstTimerNumbers = new Set<number>();
@@ -359,6 +467,11 @@ export async function fetchFirstReviewFrontiers(params: {
       windowStart,
       now,
     );
+    const mergedUpdatedAtMap = new Map<number, string | null | undefined>();
+    for (const node of mergedLightNodes) {
+      mergedUpdatedAtMap.set(node.number, node.updatedAt);
+    }
+
     const uncachedMergedNumbers = mergedLightNodes
       .filter((node) => {
         if (!node.author?.login) return false;
@@ -370,40 +483,70 @@ export async function fetchFirstReviewFrontiers(params: {
       })
       .map((node) => node.number);
 
-    const mergedFetchNumbers = [...cachedFirstTimerNumbers, ...uncachedMergedNumbers];
-    const resolvedMergedNodes = await resolveMainstreamInterventionsByNumbers({
-      client,
-      owner,
-      name,
-      numbers: mergedFetchNumbers,
-      batchSize,
-      moderators,
-    });
-
+    const allMergedCandidateNumbers = [...cachedFirstTimerNumbers, ...uncachedMergedNumbers];
+    const mergedFetchNumbers: number[] = [];
     const uncachedMergedForFirstTimer: FirstReviewCohortCandidate[] = [];
-    for (const { node, summary } of resolvedMergedNodes) {
-      if (!summary.FirstHumanInterventionAt) continue;
-      if (cachedFirstTimerSet.has(node.number)) {
-        const cachedCount = node.author?.login
-          ? mergedCountCache.get(node.author.login)
-          : undefined;
-        const cand: FirstReviewCohortCandidate = {
-          ...toFirstReviewCohortCandidate(node, summary, "MERGED", cachedCount),
+
+    const processMergedCandidate = (cand: FirstReviewCohortCandidate) => {
+      if (!cand.intervention.FirstHumanInterventionAt) return;
+      if (cachedFirstTimerSet.has(cand.number)) {
+        const cachedCount = cand.author ? mergedCountCache.get(cand.author) : undefined;
+        const enriched: FirstReviewCohortCandidate = {
+          ...cand,
+          ...(cachedCount !== undefined ? { authorMergedCount: cachedCount } : {}),
           isFirstTimer: true,
         };
-        firstTimerCandidates.push(cand);
-        allAuthorsCandidates.push(cand);
-        continue;
+        firstTimerCandidates.push(enriched);
+        allAuthorsCandidates.push(enriched);
+        return;
       }
-      if (!isTimestampWithinWindow(summary.FirstHumanInterventionAt, windowStartMs, nowMs)) {
-        continue;
+      if (
+        !isTimestampWithinWindow(cand.intervention.FirstHumanInterventionAt, windowStartMs, nowMs)
+      ) {
+        return;
       }
-      const cand = toFirstReviewCohortCandidate(node, summary, "MERGED");
-      if (knownNonFirstTimerNumbers.has(node.number)) {
+      if (knownNonFirstTimerNumbers.has(cand.number)) {
         allAuthorsCandidates.push({ ...cand, isFirstTimer: false });
-        continue;
+        return;
       }
       uncachedMergedForFirstTimer.push(cand);
+    };
+
+    for (const num of allMergedCandidateNumbers) {
+      activeNumbers.add(num);
+      const cached = cacheIndex.get(num);
+      const currentUpdatedAt = mergedUpdatedAtMap.get(num);
+      if (
+        !fullSync &&
+        canReuseMainstreamCacheEntry(cached, {
+          expectedState: "MERGED",
+          currentUpdatedAt,
+          depthsVersion: CURRENT_DEPTHS_VERSION,
+        })
+      ) {
+        mergedReused++;
+        processMergedCandidate(toFirstReviewCohortCandidateFromCache(cached));
+      } else {
+        mergedFetchNumbers.push(num);
+      }
+    }
+
+    const resolvedMergedNodes =
+      mergedFetchNumbers.length > 0
+        ? await resolveMainstreamInterventionsByNumbers({
+            client,
+            owner,
+            name,
+            numbers: mergedFetchNumbers,
+            batchSize,
+            moderators,
+          })
+        : [];
+    mergedFetched = resolvedMergedNodes.length;
+
+    for (const { node, summary } of resolvedMergedNodes) {
+      cacheIndex.set(node.number, toMainstreamCacheEntry(node, summary, "MERGED", nowIso));
+      processMergedCandidate(toFirstReviewCohortCandidate(node, summary, "MERGED"));
     }
 
     if (uncachedMergedForFirstTimer.length > 0) {
@@ -436,6 +579,16 @@ export async function fetchFirstReviewFrontiers(params: {
         }
       }
     }
+
+    if (mainstreamCachePath) {
+      const pruned = pruneMainstreamCache(Array.from(cacheIndex.values()), {
+        now,
+        activeNumbers,
+      });
+      prunedCount = pruned.removedCount;
+      mkdirSync(dirname(mainstreamCachePath), { recursive: true });
+      writeFileSync(mainstreamCachePath, serializeMainstreamCache(pruned.entries), "utf-8");
+    }
   } catch (err: unknown) {
     const msg = err instanceof Error ? err.message : String(err);
     throw new Error(`主戦場ライン（初回介入コホート）の GraphQL 取得に失敗しました: ${msg}`, {
@@ -452,6 +605,14 @@ export async function fetchFirstReviewFrontiers(params: {
       now,
       { windowDays },
     ),
+    cacheStats: {
+      fullSync,
+      openReused,
+      openFetched,
+      mergedReused,
+      mergedFetched,
+      prunedCount,
+    },
   };
 }
 

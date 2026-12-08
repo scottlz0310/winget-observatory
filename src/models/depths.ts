@@ -325,6 +325,10 @@ export interface ExploreDepthsOptions {
   outputPath?: string;
   historyPath?: string;
   samplesPath?: string;
+  /** 主戦場ライン（初回介入コホート）の差分取得キャッシュ JSONL パス */
+  mainstreamCachePath?: string;
+  /** true の場合は主戦場ラインキャッシュを無視して全件フル再同期する */
+  fullSync?: boolean;
   noTargetPr: boolean;
   noHistory: boolean;
   asJson: boolean;

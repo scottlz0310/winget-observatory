@@ -17,6 +17,11 @@ on:
         description: "対象リポジトリ"
         required: false
         default: "microsoft/winget-pkgs"
+      full_sync:
+        description: "キャッシュを無視してフル再同期を実行する（週1回の日曜定期実行または手動指定）"
+        required: false
+        type: boolean
+        default: false
 
 concurrency:
   group: observe-winget-queue
@@ -82,13 +87,20 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           WINGET_TARGET_PR: ${{ inputs.target_pr || '464302' }}
           WINGET_REPOSITORY: ${{ inputs.repository || 'microsoft/winget-pkgs' }}
+          WINGET_FULL_SYNC: ${{ inputs.full_sync == true && 'true' || 'false' }}
         run: |
-          echo "=== Running explore-depths CLI ==="
+          echo "=== Running explore-depths CLI (full_sync=$WINGET_FULL_SYNC) ==="
+          EXTRA_ARGS=()
+          if [ "$WINGET_FULL_SYNC" = "true" ]; then
+            EXTRA_ARGS+=(--full-sync)
+          fi
           bun run src/cli/explore-depths.ts \
             --target-pr "$WINGET_TARGET_PR" \
             --repository "$WINGET_REPOSITORY" \
             --history-path "data/depths-history.jsonl" \
-            --output-path "data/latest-depths.json"
+            --output-path "data/latest-depths.json" \
+            --mainstream-cache-path "data/mainstream-interventions.jsonl" \
+            "${EXTRA_ARGS[@]}"
 
       # explore-depths で更新された境界探索データも含め Dropbox へ保存。
       # explore-depths が失敗した場合でも、ダウンロード済み／更新済みのキャッシュ・メトリクスを失わないよう always() で保証する。

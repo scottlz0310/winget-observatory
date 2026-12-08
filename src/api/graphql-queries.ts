@@ -398,6 +398,7 @@ query SearchInterventionLightCandidates($query: String!, $first: Int!, $after: S
     nodes {
       ... on PullRequest {
         number
+        updatedAt
         author {
           login
         }
