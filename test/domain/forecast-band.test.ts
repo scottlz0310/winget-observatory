@@ -11,15 +11,15 @@ import type { ProgressSnapshot } from "../../src/models/progress";
 const T0 = Date.parse("2026-11-18T20:05:00Z"); // 2026-11-19 05:05 JST
 const TARGET_CREATED = Date.parse("2026-10-28T21:47:38Z"); // 2026-10-29 06:47 JST
 
-function makeHistory(activeAheadStart: number, activeAheadEnd: number): HistoryRecord[] {
+function makeHistory(totalAheadStart: number, totalAheadEnd: number): HistoryRecord[] {
   return [
     {
       timestamp: "2026-11-12 05:00:00",
       timestampMs: T0 - 7 * DAY_MS,
       targetPr: 464302,
       frontNumber: 436000,
-      activeAhead: activeAheadStart,
-      totalAhead: activeAheadStart,
+      activeAhead: 3500,
+      totalAhead: totalAheadStart,
       behind: 1000,
       waitDays: 14,
     },
@@ -28,8 +28,8 @@ function makeHistory(activeAheadStart: number, activeAheadEnd: number): HistoryR
       timestampMs: T0 - 4 * 60 * 1000,
       targetPr: 464302,
       frontNumber: 436234,
-      activeAhead: activeAheadEnd,
-      totalAhead: 1472,
+      activeAhead: 3000,
+      totalAhead: totalAheadEnd,
       behind: 1775,
       waitDays: 20.9,
     },
@@ -64,7 +64,8 @@ describe("Domain: buildForecastBandSource & calculateForecastBand", () => {
       TargetPr: 464302,
       FrontNumber: 436234,
       FrontCreatedAt: "2026-09-17(木) 06:01",
-      ActiveAhead: 1609,
+      ActiveAhead: 3000,
+      TotalAhead: 1609,
       TotalMedianDays: 38.55,
       TotalP75Days: 45.31,
       FirstTimerMedianDays: 31.14,
@@ -111,7 +112,8 @@ describe("Domain: buildForecastBandSource & calculateForecastBand", () => {
       ],
     };
 
-    // activeAhead: 2145 -> 1609 (7日あたり 536件減 = 76.6件/日 -> 1609 / 76.6 = 21.0日)
+    // totalAhead: 2145 -> 1609 (7日あたり 536件減 = 76.6件/日 -> 1609 / 76.6 = 21.0日)
+    // activeAhead は 3500 -> 3000（参考用のみ、本命バンドには混入しない）
     const history = makeHistory(2145, 1609);
     // T0 から 45.1日前（= 2026-10-04T17:41Z 頃）が主戦場ライン中央値 -> gap 約 24.2日
     const mainstreamSamples = makeMainstreamSamples(45.1);
@@ -130,12 +132,12 @@ describe("Domain: buildForecastBandSource & calculateForecastBand", () => {
     expect(band.front?.etaDays).toBeCloseTo(10.2, 1);
     expect(band.front?.range.maxDays).toBeCloseTo(10.2, 1);
 
-    // 本命中央値: creation-order:median (~17.6d), first-timer:p75 (~18.3d), rank-velocity (~21.0d), mainstream-steady (~24.2d)
+    // 本命中央値: creation-order:median (~17.6d), first-timer:p75 (~18.3d), created-velocity (~21.0d), mainstream-steady (~24.2d)
     expect(band.mainstream).not.toBeNull();
     expect(band.mainstream?.estimates.map((e) => e.key)).toEqual([
       "creation-order:median",
       "first-timer:p75",
-      "rank-velocity",
+      "created-velocity",
       "mainstream-steady",
     ]);
     expect(band.mainstream?.range.minDays).toBeCloseTo(17.6, 1);

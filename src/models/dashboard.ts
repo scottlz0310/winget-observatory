@@ -32,6 +32,7 @@ export interface HistoryRowWithDelta {
   activeAhead: number;
   activeAheadDelta: number | null;
   totalAhead: number;
+  totalAheadDelta: number | null;
   behind: number;
   waitDays: number;
 }

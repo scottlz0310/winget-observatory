@@ -43,8 +43,8 @@ describe("buildDashboard: 待ち行列からの離脱の内訳", () => {
     return readFileSync(buildDashboard({ dataDir, outputDir }).htmlPath, "utf-8");
   };
 
-  test("実質待ちの減少を、マージ・クローズ・健康条件の変化・順位の入れ替わりに分けて表に示す", () => {
-    // 24 時間で、実質待ち 100 件減、累積待ち 30 件減、マージ 24 件、クローズ 4 件
+  test("作成順の待ち件数の減少を、マージ・クローズ・健康条件の変化に分けて表に示す", () => {
+    // 24 時間で、作成順 30 件減（更新順は 100 件減だが計算に影響しない）、マージ 24 件、クローズ 4 件
     const html = build([
       row("2026-11-07 09:00:00", 2500, 2100, 100, 10),
       row("2026-11-08 09:00:00", 2400, 2070, 124, 14),
@@ -52,7 +52,9 @@ describe("buildDashboard: 待ち行列からの離脱の内訳", () => {
 
     expect(html).toContain("🧮 待ち行列からの離脱の内訳");
     expect(html).toContain("2026-11-07 09:00 〜 2026-11-08 09:00（24.0 時間 / 1.0 日）の変化");
-    expect(html).toContain("実質待ちの減少のうち、実際のマージは約 <strong>24%</strong> です");
+    expect(html).toContain(
+      "作成順の待ち件数の減少のうち、実際のマージは約 <strong>80%</strong> です",
+    );
 
     const section = html.slice(
       html.indexOf("🧮 待ち行列からの離脱の内訳"),
@@ -67,11 +69,11 @@ describe("buildDashboard: 待ち行列からの離脱の内訳", () => {
           ),
         ),
       ][0]?.slice(1);
-    expect(cells("実質待ち（更新順）の減少")).toEqual(["100 件", "100 件/日", "100%"]);
-    expect(cells("マージ")).toEqual(["24 件", "24 件/日", "24%"]);
-    expect(cells("未マージでクローズ")).toEqual(["4 件", "4 件/日", "4%"]);
-    expect(cells("健康条件の変化など（推定）")).toEqual(["2 件", "2 件/日", "2%"]);
-    expect(cells("更新による順位の入れ替わり（推定）")).toEqual(["70 件", "70 件/日", "70%"]);
+    expect(cells("作成順の待ち件数の減少")).toEqual(["30 件", "30 件/日", "100%"]);
+    expect(cells("マージ")).toEqual(["24 件", "24 件/日", "80%"]);
+    expect(cells("未マージでクローズ")).toEqual(["4 件", "4 件/日", "13%"]);
+    expect(cells("健康条件の変化など（推定）")).toEqual(["2 件", "2 件/日", "7%"]);
+    expect(section).not.toContain("更新による順位の入れ替わり");
   });
 
   test("待ち件数の推移の直後、所要日数統計の前に置く", () => {
@@ -130,15 +132,18 @@ describe("buildDashboard: 待ち行列からの離脱の内訳", () => {
       row("2026-11-08 09:00:00", 2000, 1800, 450, 38),
     ]);
     expect(html).toContain("2026-11-01 09:00 〜 2026-11-08 09:00（168.0 時間 / 7.0 日）の変化");
-    expect(html).toContain("実質待ちの減少のうち、実際のマージは約 <strong>50%</strong> です");
+    // 作成順 2300 -> 1800（500件減）のうちマージ 350件 = 70%
+    expect(html).toContain(
+      "作成順の待ち件数の減少のうち、実際のマージは約 <strong>70%</strong> です",
+    );
   });
 
-  test("実質待ちが減っていなければ、マージの割合は出さない", () => {
+  test("作成順の待ち件数が減っていなければ、マージの割合は出さない", () => {
     const html = build([
       row("2026-11-07 09:00:00", 2400, 2000, 100, 10),
-      row("2026-11-08 09:00:00", 2450, 2010, 120, 10),
+      row("2026-11-08 09:00:00", 2350, 2010, 120, 10),
     ]);
-    expect(html).toContain("実質待ちが減っていないため、マージの割合は出せません");
-    expect(html).toContain("<td>-50 件</td>");
+    expect(html).toContain("作成順の待ち件数が減っていないため、マージの割合は出せません");
+    expect(html).toContain("<td>-10 件</td>");
   });
 });

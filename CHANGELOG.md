@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- `src/models/dashboard.ts`, `src/models/exit-breakdown.ts`, `src/models/forecast-band.ts`, `src/domain/dashboard.ts`, `src/domain/exit-breakdown.ts`, `src/domain/forecast-comparison.ts`, `src/domain/forecast-band.ts`, `src/domain/forecast-history.ts`, `scripts/pages/template.ts`, `scripts/pages/sections/depths-and-history.ts`: 集計ダッシュボードの消化速度・ETA・仮説①（順位消化）・統合処理バンド本命・待ち行列からの離脱の内訳・統合時系列チャート主線・直近観測推移ログの主列および前回比 (Δ) を、更新順（`ActiveAhead`）から作成順（`TotalAhead`）ベースへ統一。CSV / JSON の `ActiveAhead` 記録および UI 上の参考表示は互換維持しつつ、予想の答え合わせでは作成順（`created-velocity`）と更新順（`rank-velocity`・補助 `Primary: false`）の双方を記録・採点対象に残し、外れ指標との比較検証を継続できるようにした
+
 ## [0.9.0] - 2026-12-05
 
 ### Added

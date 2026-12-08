@@ -99,12 +99,12 @@ export function generateDashboardHtml(input: DashboardRenderInput): string {
   const targetCreatedAt =
     depths?.TargetPr?.CreatedAtJst || depths?.TargetPr?.CreatedAt || undefined;
   const frontCreatedAt = progress?.FrontCreatedAt || undefined;
-  const currentActiveAhead = Number(progress?.ActiveAhead) || 0;
+  const currentTotalAhead = Number(progress?.TotalAhead) || 0;
 
   const historyRecords = selectComparableHistory(csvRows, Number(targetPrNum));
   const metrics = calculateDashboardMetrics(
     historyRecords,
-    currentActiveAhead,
+    currentTotalAhead,
     frontCreatedAt,
     targetCreatedAt,
   );
@@ -119,19 +119,19 @@ export function generateDashboardHtml(input: DashboardRenderInput): string {
   const chartRecords = historyRecords.slice(-CHART_MAX_POINTS);
   const baseLeftSeries: DualAxisSeries[] = [
     {
-      label: "実質待ち（更新順）",
+      label: "作成順の待ち件数",
       axis: "left",
       color: "var(--primary)",
       strokeWidth: 2.5,
-      points: chartRecords.map((r) => ({ x: r.timestampMs, y: r.activeAhead })),
+      points: chartRecords.map((r) => ({ x: r.timestampMs, y: r.totalAhead })),
     },
     {
-      label: "累積待ち（作成順）",
+      label: "更新順の順位（参考）",
       axis: "left",
       color: "var(--text-muted)",
       strokeWidth: 1.5,
       strokeDasharray: "4 2",
-      points: chartRecords.map((r) => ({ x: r.timestampMs, y: r.totalAhead })),
+      points: chartRecords.map((r) => ({ x: r.timestampMs, y: r.activeAhead })),
     },
   ];
 

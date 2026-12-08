@@ -47,8 +47,8 @@ describe("Domain: buildExitCountQueries", () => {
 });
 
 describe("Domain: calculateExitBreakdown", () => {
-  test("実質待ちの減少を、マージ・クローズ・健康条件の変化・更新による入れ替わりに分解する", () => {
-    // 24 時間で、実質待ち 100 件減、累積待ち 30 件減、マージ 24 件、クローズ 4 件
+  test("作成順の待ち件数の減少を、マージ・クローズ・健康条件の変化に分解する", () => {
+    // 24 時間で、作成順 30 件減（更新順は 100 件減だが計算に影響しない）、マージ 24 件、クローズ 4 件
     const result = calculateExitBreakdown([
       record(24, { activeAhead: 2500, totalAhead: 2100, mergedOlder: 100, closedOlder: 10 }),
       record(0, { activeAhead: 2400, totalAhead: 2070, mergedOlder: 124, closedOlder: 14 }),
@@ -59,33 +59,31 @@ describe("Domain: calculateExitBreakdown", () => {
       hours: 24,
       baseMs: NOW - 24 * HOUR,
       latestMs: NOW,
-      counts: { rank: 100, created: 30, merged: 24, closed: 4, healthChange: 2, reshuffle: 70 },
-      perDay: { rank: 100, created: 30, merged: 24, closed: 4, healthChange: 2, reshuffle: 70 },
-      mergeShare: 0.24,
+      counts: { created: 30, merged: 24, closed: 4, healthChange: 2 },
+      perDay: { created: 30, merged: 24, closed: 4, healthChange: 2 },
+      mergeShare: 0.8,
     });
   });
 
-  test("内訳は足し合わせると、実質待ちの減少に一致する", () => {
+  test("内訳は足し合わせると、作成順の待ち件数の減少に一致する", () => {
     const result = calculateExitBreakdown([
       record(30, { activeAhead: 2507, totalAhead: 2107, mergedOlder: 50, closedOlder: 7 }),
       record(0, { activeAhead: 2448, totalAhead: 2090, mergedOlder: 71, closedOlder: 9 }),
     ]);
     if (!result.available) throw new Error("算出できるはず");
     const { counts } = result;
-    expect(counts.merged + counts.closed + counts.healthChange + counts.reshuffle).toBe(
-      counts.rank,
-    );
+    expect(counts.merged + counts.closed + counts.healthChange).toBe(counts.created);
   });
 
   test("1 日あたりに換算する（間隔が 24 時間でなければ按分し、小数 1 桁に丸める）", () => {
-    // 12 時間で実質待ち 50 件減、マージ 11 件 → 1 日あたり 100 件、22 件
+    // 12 時間で作成順 20 件減、マージ 11 件 → 1 日あたり 40 件、22 件
     const result = calculateExitBreakdown([
       record(12, { activeAhead: 2500, totalAhead: 2100, mergedOlder: 0, closedOlder: 0 }),
       record(0, { activeAhead: 2450, totalAhead: 2080, mergedOlder: 11, closedOlder: 3 }),
     ]);
     if (!result.available) throw new Error("算出できるはず");
     expect(result.hours).toBe(12);
-    expect(result.perDay.rank).toBe(100);
+    expect(result.perDay.created).toBe(40);
     expect(result.perDay.merged).toBe(22);
     expect(result.perDay.closed).toBe(6);
   });
@@ -100,7 +98,7 @@ describe("Domain: calculateExitBreakdown", () => {
     const result = calculateExitBreakdown(records);
     if (!result.available) throw new Error("算出できるはず");
     expect(result.hours).toBe(172);
-    expect(result.counts.rank).toBe(344);
+    expect(result.counts.created).toBe(240);
     expect(result.counts.merged).toBe(172);
 
     // 168 時間に満たなければ、最古の観測を起点にする
@@ -112,16 +110,16 @@ describe("Domain: calculateExitBreakdown", () => {
     const explicit24 = calculateExitBreakdown(records, 24);
     if (!explicit24.available) throw new Error("算出できるはず");
     expect(explicit24.hours).toBe(24);
-    expect(explicit24.counts.rank).toBe(194);
+    expect(explicit24.counts.created).toBe(120);
   });
 
-  test("実質待ちが減っていなければ、マージの割合は null（0 割りを避ける）", () => {
+  test("作成順の待ち件数が減っていなければ、マージの割合は null（0 割りを避ける）", () => {
     const result = calculateExitBreakdown([
       record(24, { activeAhead: 2400, totalAhead: 2000, mergedOlder: 0, closedOlder: 0 }),
-      record(0, { activeAhead: 2450, totalAhead: 2010, mergedOlder: 20, closedOlder: 0 }),
+      record(0, { activeAhead: 2350, totalAhead: 2010, mergedOlder: 20, closedOlder: 0 }),
     ]);
     if (!result.available) throw new Error("算出できるはず");
-    expect(result.counts.rank).toBe(-50);
+    expect(result.counts.created).toBe(-10);
     expect(result.mergeShare).toBeNull();
   });
 

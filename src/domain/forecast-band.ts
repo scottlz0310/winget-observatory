@@ -34,7 +34,8 @@ function parseIsoOrJstMs(value: string | null | undefined): number | null {
 export interface ForecastBandSource {
   nowMs: number;
   targetCreatedMs: number;
-  activeAhead: number;
+  totalAhead: number;
+  activeAhead?: number;
   totalMedianDays?: number | null;
   totalP75Days?: number | null;
   firstTimerMedianDays?: number | null;
@@ -240,12 +241,17 @@ export function calculateForecastBand(source: ForecastBandSource): ForecastBandS
       ),
     );
   }
-  const rankVelocity = comparison.hypotheses
+  const createdVelocity = comparison.hypotheses
     .find((h) => h.id === "rank-velocity")
-    ?.estimates.find((e) => e.key === "rank-velocity");
-  if (rankVelocity) {
+    ?.estimates.find((e) => e.key === "created-velocity");
+  if (createdVelocity) {
     mainstreamEstimates.push(
-      clampEstimate(nowMs, "rank-velocity", "① 順位消化（168h 速度）", rankVelocity.dateMs),
+      clampEstimate(
+        nowMs,
+        "created-velocity",
+        "① 順位消化（作成順・168h 速度）",
+        createdVelocity.dateMs,
+      ),
     );
   }
   if (firstReview.status === "steady" && firstReview.steadyEtaDays !== null) {

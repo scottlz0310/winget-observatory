@@ -10,7 +10,7 @@ export type BandPointKey =
   | "first-timer:p50"
   | "creation-order:median"
   | "first-timer:p75"
-  | "rank-velocity"
+  | "created-velocity"
   | "mainstream-steady"
   | "healthy-bottom:steady";
 

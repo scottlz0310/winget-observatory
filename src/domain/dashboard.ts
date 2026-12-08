@@ -117,14 +117,16 @@ export function calculateDeltaMetrics(records: HistoryRecord[]): DeltaMetrics {
 }
 
 /**
- * 履歴レコード一覧に、直前の行との activeAhead 差分を付与した行リストを生成する
+ * 履歴レコード一覧に、直前の行との差分（totalAheadDelta / activeAheadDelta）を付与した行リストを生成する
  */
 export function calculateHistoryWithDeltas(records: HistoryRecord[]): HistoryRowWithDelta[] {
   return records.map((record, index) => {
     let activeAheadDelta: number | null = null;
+    let totalAheadDelta: number | null = null;
     if (index > 0) {
       const prev = records[index - 1];
       activeAheadDelta = record.activeAhead - prev.activeAhead;
+      totalAheadDelta = record.totalAhead - prev.totalAhead;
     }
 
     return {
@@ -135,6 +137,7 @@ export function calculateHistoryWithDeltas(records: HistoryRecord[]): HistoryRow
       activeAhead: record.activeAhead,
       activeAheadDelta,
       totalAhead: record.totalAhead,
+      totalAheadDelta,
       behind: record.behind,
       waitDays: record.waitDays,
     };
@@ -144,17 +147,22 @@ export function calculateHistoryWithDeltas(records: HistoryRecord[]): HistoryRow
 /** 消化速度の算出基準となる標準ルックバック期間（1 週間 = 168 時間） */
 export const DEFAULT_VELOCITY_WINDOW_HOURS = 168;
 
+/** 消化速度の算出対象（既定: 作成順 totalAhead。参考比較用に更新順 activeAhead も選択可） */
+export type VelocityBasis = "created" | "updated";
+
 /**
  * 直近の時系列推移から消化速度（Velocity: 件/日）と到着予測（ETA）を算出する
  *
  * @param records 時系列レコード一覧（昇順）
- * @param currentActiveAhead 現在の実質待ち件数
+ * @param currentAhead 現在の待ち件数（basis="created" なら作成順 totalAhead、"updated" なら更新順 activeAhead）
  * @param targetHours 算出基準期間（既定: 168 時間 / 1 週間）
+ * @param basis 算出基準（既定: "created"）
  */
 export function calculateVelocityMetrics(
   records: HistoryRecord[],
-  currentActiveAhead: number,
+  currentAhead: number,
   targetHours = DEFAULT_VELOCITY_WINDOW_HOURS,
+  basis: VelocityBasis = "created",
 ): VelocityMetrics {
   const fallback: VelocityMetrics = {
     velocityPerDay: null,
@@ -194,8 +202,10 @@ export function calculateVelocityMetrics(
     return fallback;
   }
 
-  // キューが消化されると activeAhead は減少するため、消化件数 = base - latest
-  const consumed = baseRecord.activeAhead - latest.activeAhead;
+  // キューが消化されると待ち件数は減少するため、消化件数 = base - latest
+  const baseAhead = basis === "created" ? baseRecord.totalAhead : baseRecord.activeAhead;
+  const latestAhead = basis === "created" ? latest.totalAhead : latest.activeAhead;
+  const consumed = baseAhead - latestAhead;
   const velocityPerHour = consumed / timeDiffHours;
   const velocityPerDay = velocityPerHour * 24;
 
@@ -203,12 +213,12 @@ export function calculateVelocityMetrics(
   const roundedVelocityPerHour = Math.round(velocityPerHour * 100) / 100;
   const roundedHours = round1(timeDiffHours);
 
-  // 消化が進んでいる（速度がプラス）かつ 実質待ちが残っている場合のみ ETA を算出
+  // 消化が進んでいる（速度がプラス）かつ 待ちが残っている場合のみ ETA を算出
   let etaDays: number | null = null;
   let etaDateJst: string | null = null;
 
-  if (roundedVelocityPerDay > 0 && currentActiveAhead > 0) {
-    etaDays = round1(currentActiveAhead / roundedVelocityPerDay);
+  if (roundedVelocityPerDay > 0 && currentAhead > 0) {
+    etaDays = round1(currentAhead / roundedVelocityPerDay);
     const etaMs = latestMs + etaDays * DAY_MS;
     etaDateJst = formatJstDate(etaMs);
   }
@@ -327,13 +337,13 @@ export function formatDeltaBadge(
  */
 export function calculateDashboardMetrics(
   records: HistoryRecord[],
-  currentActiveAhead: number,
+  currentTotalAhead: number,
   frontCreatedAt?: string | null,
   targetCreatedAt?: string | null,
   targetHours = DEFAULT_VELOCITY_WINDOW_HOURS,
 ): DashboardCalculatedMetrics {
   const latestDelta = calculateDeltaMetrics(records);
-  const velocity = calculateVelocityMetrics(records, currentActiveAhead, targetHours);
+  const velocity = calculateVelocityMetrics(records, currentTotalAhead, targetHours, "created");
   const calendarGap = calculateCalendarGap(frontCreatedAt, targetCreatedAt);
   const historyWithDeltas = calculateHistoryWithDeltas(records);
 

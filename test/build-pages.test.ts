@@ -255,6 +255,17 @@ describe("buildDashboard: 待ち件数 KPI カードの主表示", () => {
       expect(card).toContain(`更新順の順位: ${formatNumber(4321)} 件`);
       expect(card).not.toContain(renderBadgeHtml(formatDeltaBadge(3000)));
       expect(html).not.toContain("実質待ち件数 (更新順の順位)");
+
+      // 直近の観測推移ログも作成順を主列・前回比 (Δ) を作成順差分にする
+      const historyStart = html.indexOf("直近の観測推移ログ");
+      expect(historyStart).toBeGreaterThan(-1);
+      const historySection = html.slice(historyStart);
+      expect(historySection).toContain("<th>作成順の待ち件数</th>");
+      expect(historySection).toContain("<th>更新順の順位</th>");
+      expect(historySection).toContain(`<td><strong>${formatNumber(2188)}</strong></td>`);
+      expect(historySection).toContain(`<td>${renderBadgeHtml(formatDeltaBadge(-12))}</td>`);
+      expect(historySection).toContain(`<td>${formatNumber(4321)}</td>`);
+      expect(historySection).not.toContain(renderBadgeHtml(formatDeltaBadge(3000)));
     } finally {
       rmSync(tempDir, { recursive: true, force: true });
     }
@@ -436,8 +447,8 @@ describe("buildDashboard: マージ時期の予想", () => {
       expect(html).toContain("起票から 11 日 / 通算所要日数の中央値 44.5 日（25%）");
       expect(html).toContain('class="progress-bar"');
       expect(html).toContain('aria-label="統合処理バンドによる着地予想タイムライン"');
-      // 順位消化の注意（更新の入れ替わりを含む）
-      expect(html).toContain("実際の消化より速く出ることがあります");
+      // 順位消化の注意（作成順ベース＋更新順は答え合わせ用の参考併記）
+      expect(html).toContain("更新による順位入れ替わりの影響を受けない作成順ベースです");
       // 予想パネルは、上部の統計カードより前に出す
       expect(html.indexOf("着地予測（統合処理バンド）")).toBeLessThan(
         html.indexOf("作成順の待ち件数 (累積)"),
@@ -863,8 +874,8 @@ describe("buildDashboard: 過去実績との比較", () => {
       expect(html).toContain('aria-label="待ち件数と正常底の推移（統合時系列チャート）"');
       expect(html).toContain("待ち件数"); // 左軸見出し
       expect(html).toContain("正常底の起票経過（日）"); // 右軸見出し
-      expect(html).toContain("実質待ち（更新順）");
-      expect(html).toContain("累積待ち（作成順）");
+      expect(html).toContain("作成順の待ち件数");
+      expect(html).toContain("更新順の順位（参考）");
       expect(html).toContain("🌱 マージ正常底（初回提出者のみ）起票経過");
       expect(html).toContain("👀 初動前線（主戦場ライン・初回提出者 7日介入中央値）");
       expect(html.match(/<polyline /g)?.length).toBeGreaterThanOrEqual(4);
