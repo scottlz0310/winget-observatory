@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.10.0] - 2026-12-08
+
 ### Added
 
 - `src/domain/search-window.ts`, `src/cli/progress-io.ts`, `src/cli/progress.ts`, `.github/workflows/observe.yml`: `progress` CLI のマージ済み候補検索（90 日窓）に、蓄積量に応じたフル走査 / ウォーターマーク差分走査（最新 `MergedAt` − 24 時間バッファ）の自動切り替えと `--full-sync` オプションを追加。差分走査時はキャッシュ内の検証済みサンプルと統合して 90 日統計の精度を維持しつつ Search API 消費を削減し、検索対象外の旧版自動パージは週次 `--full-sync` によるフル走査時のみ実行するよう安全に分離（#191）
@@ -441,7 +443,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - Renovate 設定（`renovate.json`）
   - リポジトリドキュメント（`README.md`）
 
-[Unreleased]: https://github.com/scottlz0310/winget-observatory/compare/v0.9.0...HEAD
+[Unreleased]: https://github.com/scottlz0310/winget-observatory/compare/v0.10.0...HEAD
+[0.10.0]: https://github.com/scottlz0310/winget-observatory/compare/v0.9.0...v0.10.0
 [0.9.0]: https://github.com/scottlz0310/winget-observatory/compare/v0.8.0...v0.9.0
 [0.8.0]: https://github.com/scottlz0310/winget-observatory/compare/v0.7.0...v0.8.0
 [0.7.0]: https://github.com/scottlz0310/winget-observatory/compare/v0.6.0...v0.7.0
