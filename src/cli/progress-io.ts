@@ -37,6 +37,8 @@ export interface ProgressCliOptions {
   cacheRetentionDays?: number;
   /** マージ済み PR のサンプルキャッシュ（JSONL）。省略時はキャッシュを使わない */
   cachePath?: string;
+  /** true の場合はウォーターマーク差分走査を使わず、90 日窓全体をフル走査する */
+  fullSync?: boolean;
   logPath?: string;
   snapshotPath?: string;
   noLog: boolean;

@@ -1,5 +1,23 @@
 import type { GitHubDetailedSearchItem, GitHubDetailedSearchResult } from "../models/progress";
+import type { SampleCacheEntry } from "../models/sample-cache";
+import { hasValidatedReadyVersion } from "./first-timer";
+import { HOUR_MS } from "./formatters";
 import { buildMergedCandidateQueryParts } from "./labels";
+
+/** 差分候補走査時のウォーターマーク重複バッファ（時間）。Search 遅延・ラベル後付けを吸収する */
+export const DEFAULT_INCREMENTAL_OVERLAP_HOURS = 24;
+
+/** 差分候補走査を有効にするための最低キャッシュ件数（下回る場合は初期フェーズとしてフル走査する） */
+export const MIN_INCREMENTAL_CACHE_ENTRIES = 10;
+
+export type CandidateScanMode = "full" | "incremental";
+
+export interface CandidateScanPlan {
+  mode: CandidateScanMode;
+  scanSince: Date;
+  watermarkMs: number | null;
+  windowCacheCount: number;
+}
 
 export interface CandidateSearchClient {
   searchIssuesDetailed(
@@ -229,4 +247,130 @@ export async function collectMergedCandidates(
 ): Promise<GitHubDetailedSearchItem[]> {
   const result = await collectMergedCandidatesWithStatus(params);
   return result.items;
+}
+
+/**
+ * キャッシュ蓄積量と fullSync 指定から、マージ済み候補検索を「フル走査」にするか
+ * 「ウォーターマーク（最新 MergedAt − 重複バッファ）からの差分走査」にするかを判定する。
+ */
+export function resolveCandidateScanPlan(params: {
+  cacheEntries: readonly SampleCacheEntry[];
+  sinceDate: Date;
+  untilDate: Date;
+  fullSync?: boolean;
+  overlapHours?: number;
+  minEntries?: number;
+}): CandidateScanPlan {
+  const {
+    cacheEntries,
+    sinceDate,
+    untilDate,
+    fullSync = false,
+    overlapHours = DEFAULT_INCREMENTAL_OVERLAP_HOURS,
+    minEntries = MIN_INCREMENTAL_CACHE_ENTRIES,
+  } = params;
+  const sinceMs = sinceDate.getTime();
+  const untilMs = untilDate.getTime();
+
+  let windowCacheCount = 0;
+  let maxMergedMs = Number.NEGATIVE_INFINITY;
+  for (const entry of cacheEntries) {
+    const mergedMs = Date.parse(entry.MergedAt);
+    if (!Number.isFinite(mergedMs) || mergedMs < sinceMs || mergedMs > untilMs) continue;
+    windowCacheCount++;
+    if (mergedMs > maxMergedMs) {
+      maxMergedMs = mergedMs;
+    }
+  }
+
+  const watermarkMs = Number.isFinite(maxMergedMs) ? maxMergedMs : null;
+
+  if (fullSync || watermarkMs === null || windowCacheCount < minEntries) {
+    return {
+      mode: "full",
+      scanSince: sinceDate,
+      watermarkMs,
+      windowCacheCount,
+    };
+  }
+
+  const incrementalSinceMs = Math.min(watermarkMs, untilMs) - overlapHours * HOUR_MS;
+  if (incrementalSinceMs <= sinceMs) {
+    return {
+      mode: "full",
+      scanSince: sinceDate,
+      watermarkMs,
+      windowCacheCount,
+    };
+  }
+
+  return {
+    mode: "incremental",
+    scanSince: new Date(incrementalSinceMs),
+    watermarkMs,
+    windowCacheCount,
+  };
+}
+
+/**
+ * 差分走査で取得した新規候補と、キャッシュ内に保持済みの [sinceDate, untilDate] 候補を
+ * PR 番号で重複排除（新規走査結果を優先）しつつマージ日時降順で統合する。
+ */
+export function mergeIncrementalCandidatesWithCache(params: {
+  scannedCandidates: readonly GitHubDetailedSearchItem[];
+  cacheEntries: readonly SampleCacheEntry[];
+  sinceDate: Date;
+  untilDate: Date;
+  targetPr: number;
+}): GitHubDetailedSearchItem[] {
+  const { scannedCandidates, cacheEntries, sinceDate, untilDate, targetPr } = params;
+  const sinceMs = sinceDate.getTime();
+  const untilMs = untilDate.getTime();
+  const byNumber = new Map<number, GitHubDetailedSearchItem>();
+
+  // 差分 Search の最新結果を優先して登録
+  for (const item of scannedCandidates) {
+    if (item.number === targetPr) continue;
+    byNumber.set(item.number, item);
+  }
+
+  // キャッシュ内の期間内エントリを仮想候補として補完（重複時は後勝ちさせない）
+  for (const entry of cacheEntries) {
+    if (entry.Number === targetPr || byNumber.has(entry.Number)) continue;
+    const mergedMs = Date.parse(entry.MergedAt);
+    if (!Number.isFinite(mergedMs) || mergedMs < sinceMs || mergedMs > untilMs) continue;
+
+    if (entry.Type === "sample") {
+      // 未検証の旧世代キャッシュは検索候補外のゾンビである可能性があるため差分走査の仮想候補には混ぜず、
+      // キャッシュ本体に温存して週次フル走査時に再計測または自動パージへ委ねる。
+      if (!hasValidatedReadyVersion(entry.FirstTimerVersion)) continue;
+      byNumber.set(entry.Number, {
+        number: entry.Number,
+        title: entry.Title,
+        html_url: "",
+        created_at: entry.CreatedAt,
+        updated_at: entry.MergedAt,
+        pull_request: { merged_at: entry.MergedAt },
+        ...(entry.Author ? { author: entry.Author } : {}),
+      });
+    } else if (entry.Reason !== "not-first-timer-candidate") {
+      // not-first-timer-candidate は author 情報を保持しないため、仮想候補へ展開すると
+      // isCandidateEligible が誤って true になり不要な詳細再取得が発火する。
+      // キャッシュ本体には残しつつ、仮想候補への補完は行わない。
+      byNumber.set(entry.Number, {
+        number: entry.Number,
+        title: "",
+        html_url: "",
+        created_at: entry.MergedAt,
+        updated_at: entry.MergedAt,
+        pull_request: { merged_at: entry.MergedAt },
+      });
+    }
+  }
+
+  return Array.from(byNumber.values()).sort(
+    (a, b) =>
+      new Date(b.pull_request?.merged_at ?? b.updated_at).getTime() -
+      new Date(a.pull_request?.merged_at ?? a.updated_at).getTime(),
+  );
 }

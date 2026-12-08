@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- `src/domain/search-window.ts`, `src/cli/progress-io.ts`, `src/cli/progress.ts`, `.github/workflows/observe.yml`: `progress` CLI のマージ済み候補検索（90 日窓）に、蓄積量に応じたフル走査 / ウォーターマーク差分走査（最新 `MergedAt` − 24 時間バッファ）の自動切り替えと `--full-sync` オプションを追加。差分走査時はキャッシュ内の検証済みサンプルと統合して 90 日統計の精度を維持しつつ Search API 消費を削減し、検索対象外の旧版自動パージは週次 `--full-sync` によるフル走査時のみ実行するよう安全に分離（#191）
 - `src/models/mainstream-cache.ts`, `src/domain/mainstream-cache.ts`, `src/api/graphql-queries.ts`, `src/cli/depths-mainstream-collector.ts`, `src/cli/explore-depths.ts`, `scripts/sync-dropbox.ts`, `.github/workflows/observe.yml`, `workers/observe-trigger/src/index.ts`: 主戦場ライン（直近 7 日間の初回人間介入コホート）収集に差分キャッシュ（`data/mainstream-interventions.jsonl`）を導入し、`updatedAt` が変化していない Open / Merged PR の重い GraphQL 詳細取得をスキップして `explore-depths` の実行時間を短縮。`--mainstream-cache-path` / `--full-sync` オプション、`observe.yml` の `full_sync` input、Dropbox 同期対象への追加、および Cloudflare Workers（`observe-trigger`）側で毎週日曜 00:00 UTC に自動で `full_sync: "true"` を渡す週次フル再同期トリガーを追加（Ref #191）
 
 ### Changed
