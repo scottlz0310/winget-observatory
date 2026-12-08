@@ -1,6 +1,11 @@
 import { describe, expect, it, mock } from "bun:test";
 import { generateKeyPairSync } from "node:crypto";
-import worker, { createAppJwt, dispatchObserveWorkflow, type Env } from "../src/index.js";
+import worker, {
+  createAppJwt,
+  dispatchObserveWorkflow,
+  type Env,
+  shouldRunFullSync,
+} from "../src/index.js";
 
 const { privateKey } = generateKeyPairSync("rsa", { modulusLength: 2048 });
 const pem = privateKey.export({ type: "pkcs8", format: "pem" }).toString();
@@ -136,6 +141,33 @@ describe("dispatchObserveWorkflow", () => {
     await expect(
       dispatchObserveWorkflow({ ...env, GITHUB_OWNER: "" }, mock() as unknown as typeof fetch),
     ).rejects.toThrow("GITHUB_OWNER");
+  });
+
+  it.each([
+    ["日曜 00:00 UTC（週次フル再同期スロット）", "2026-12-06T00:00:00Z", true],
+    ["日曜 00:59 UTC（同時間帯）", "2026-12-06T00:59:59Z", true],
+    ["日曜 04:00 UTC（通常差分スロット）", "2026-12-06T04:00:00Z", false],
+    ["月曜 00:00 UTC（平日）", "2026-12-07T00:00:00Z", false],
+  ])("shouldRunFullSync: %s", (_name, iso, expected) => {
+    expect(shouldRunFullSync(Math.floor(Date.parse(iso) / 1000))).toBe(expected);
+  });
+
+  it("日曜 00:00 UTC の dispatch では inputs.full_sync='true' を渡す", async () => {
+    const fetcher = mock()
+      .mockResolvedValueOnce(json({ token: "ghs_sun" }, 201))
+      .mockResolvedValueOnce(new Response(null, { status: 204 }));
+    const sundaySec = Math.floor(Date.parse("2026-12-06T00:00:00Z") / 1000);
+
+    await dispatchObserveWorkflow(
+      { ...env, GITHUB_INSTALLATION_ID: "999" },
+      fetcher as unknown as typeof fetch,
+      sundaySec,
+    );
+
+    const dispatchCall = fetcher.mock.calls[1] as [string, RequestInit];
+    expect(dispatchCall[1].body).toBe(
+      JSON.stringify({ ref: "main", inputs: { full_sync: "true" } }),
+    );
   });
 
   it("GITHUB_WORKFLOW_ID / GITHUB_REF が欠落している場合はエラーにする", async () => {

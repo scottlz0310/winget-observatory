@@ -22,6 +22,7 @@ export const OBSERVE_TARGET_FILES = [
   "latest-depths.json",
   "forecast-history.jsonl",
   "merged-samples.jsonl",
+  "mainstream-interventions.jsonl",
 ] as const;
 
 export const FEEDBACK_TARGET_FILES = [

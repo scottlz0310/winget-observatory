@@ -82,6 +82,15 @@ async function github<T>(
   return (response.status === 204 ? undefined : await response.json()) as T;
 }
 
+/**
+ * 週 1 回（UTC 日曜 00:00 台 = JST 日曜 09:00 台）の定時実行でフル再同期（full_sync）を有効にする。
+ * cron ("0 *\/4 * * *") の日曜初回スロットと一致させ、追加 cron による二重実行を避ける。
+ */
+export function shouldRunFullSync(nowSec: number): boolean {
+  const date = new Date(nowSec * 1000);
+  return date.getUTCDay() === 0 && date.getUTCHours() === 0;
+}
+
 export async function dispatchObserveWorkflow(
   env: Env,
   fetcher: typeof fetch = fetch,
@@ -126,12 +135,13 @@ export async function dispatchObserveWorkflow(
     { repositories: [repo], permissions: { actions: "write" } },
   );
 
+  const fullSync = shouldRunFullSync(nowSec);
   await github<undefined>(
     fetcher,
     "POST",
     `/repos/${owner}/${repo}/actions/workflows/${workflowId}/dispatches`,
     token,
-    { ref },
+    fullSync ? { ref, inputs: { full_sync: "true" } } : { ref },
   );
 }
 

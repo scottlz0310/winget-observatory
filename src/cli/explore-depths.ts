@@ -72,6 +72,8 @@ export function parseArgs(argv: string[]): ExploreDepthsOptions {
   let outputPath: string | undefined = process.env.WINGET_DEPTHS_OUTPUT_PATH;
   let historyPath: string | undefined = process.env.WINGET_DEPTHS_HISTORY_PATH;
   let samplesPath: string | undefined = process.env.WINGET_SAMPLES_PATH;
+  let mainstreamCachePath: string | undefined = process.env.WINGET_MAINSTREAM_CACHE_PATH;
+  let fullSync = false;
   let noTargetPr = false;
   let noHistory = false;
   let asJson = false;
@@ -88,6 +90,10 @@ export function parseArgs(argv: string[]): ExploreDepthsOptions {
       historyPath = readOptionValue(argv, i++, "ファイルパス");
     } else if (arg === "--samples-path") {
       samplesPath = readOptionValue(argv, i++, "ファイルパス");
+    } else if (arg === "--mainstream-cache-path") {
+      mainstreamCachePath = readOptionValue(argv, i++, "ファイルパス");
+    } else if (arg === "--full-sync") {
+      fullSync = true;
     } else if (arg === "--no-target-pr") {
       noTargetPr = true;
     } else if (arg === "--no-history") {
@@ -105,6 +111,8 @@ export function parseArgs(argv: string[]): ExploreDepthsOptions {
     outputPath,
     historyPath,
     samplesPath,
+    mainstreamCachePath,
+    fullSync,
     noTargetPr,
     noHistory,
     asJson,
@@ -229,16 +237,32 @@ export async function runExploreDepths(
       : options.historyPath
         ? resolve(dirname(resolve(process.cwd(), options.historyPath)), "merged-samples.jsonl")
         : resolve(defaultDataDir, "merged-samples.jsonl");
+  const resolvedMainstreamCachePath = options.mainstreamCachePath
+    ? resolve(process.cwd(), options.mainstreamCachePath)
+    : options.outputPath
+      ? resolve(
+          dirname(resolve(process.cwd(), options.outputPath)),
+          "mainstream-interventions.jsonl",
+        )
+      : options.historyPath
+        ? resolve(
+            dirname(resolve(process.cwd(), options.historyPath)),
+            "mainstream-interventions.jsonl",
+          )
+        : undefined;
 
   // 5B. 主戦場ライン（直近 7 日間に初めて人間介入が入ったコホート: 初回提出者限定 ＋ 常連含む全体）
-  const { firstReviewFrontier, allAuthorsFirstReviewFrontier } = await fetchFirstReviewFrontiers({
-    client,
-    repository: options.repository,
-    now,
-    moderators,
-    mergedCountCache,
-    samplesPath: resolvedSamplesPath,
-  });
+  const { firstReviewFrontier, allAuthorsFirstReviewFrontier, cacheStats } =
+    await fetchFirstReviewFrontiers({
+      client,
+      repository: options.repository,
+      now,
+      moderators,
+      mergedCountCache,
+      samplesPath: resolvedSamplesPath,
+      mainstreamCachePath: resolvedMainstreamCachePath,
+      fullSync: options.fullSync,
+    });
 
   const unreviewedSummary = summarizeInterventionFrontier(unreviewedBottom, now);
   const intervenedSummary = summarizeInterventionFrontier(intervenedBottom, now);
@@ -246,6 +270,9 @@ export async function runExploreDepths(
   if (!options.asJson) {
     log(
       `介入判定のモデレーター名簿: ${moderators.size} 名（${MODERATOR_ROSTER_SOURCE_LABELS[moderatorRoster.source]}）＋ MEMBER / OWNER / COLLABORATOR`,
+    );
+    log(
+      `主戦場ライン差分キャッシュ: ${cacheStats.fullSync ? "フル再同期" : "差分モード"}（Open 再利用 ${cacheStats.openReused} / 新規取得 ${cacheStats.openFetched}、Merged 再利用 ${cacheStats.mergedReused} / 新規取得 ${cacheStats.mergedFetched}、TTL 削除 ${cacheStats.prunedCount}）`,
     );
     log("");
 
