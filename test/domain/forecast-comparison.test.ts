@@ -10,13 +10,13 @@ const HOUR = 60 * 60 * 1000;
 const DAY = 24 * HOUR;
 const NOW = Date.parse("2026-11-08T00:00:00Z");
 
-const record = (hoursAgo: number, activeAhead: number): HistoryRecord => ({
+const record = (hoursAgo: number, totalAhead: number, activeAhead = totalAhead): HistoryRecord => ({
   timestamp: "",
   timestampMs: NOW - hoursAgo * HOUR,
   targetPr: 1,
   frontNumber: 1,
   activeAhead,
-  totalAhead: activeAhead,
+  totalAhead,
   behind: 0,
   waitDays: 0,
 });
@@ -26,7 +26,7 @@ const baseSource = (
 ): ForecastComparisonSource => ({
   nowMs: NOW,
   targetCreatedMs: NOW - 10 * DAY,
-  activeAhead: 2400,
+  totalAhead: 2400,
   totalMedianDays: 44,
   totalP75Days: 45,
   // 24 時間で 100 件減（100 件/日）。残り 2400 件 → 24 日後
@@ -43,7 +43,7 @@ describe("Domain: calculateForecastComparison", () => {
 
     expect(result.hypotheses.map((h) => h.id)).toEqual(["rank-velocity", "creation-order"]);
     expect(result.hypotheses.map((h) => h.title)).toEqual(["① 順位消化", "② 作成順"]);
-    expect(estimateOf(result, "rank-velocity")).toMatchObject({
+    expect(estimateOf(result, "created-velocity")).toMatchObject({
       dateMs: NOW + 24 * DAY,
       etaDays: 24,
       primary: true,
@@ -64,6 +64,28 @@ describe("Domain: calculateForecastComparison", () => {
       minDays: 24,
       maxDays: 34,
     });
+  });
+
+  test("activeAhead が渡された場合、更新順の予想 (rank-velocity) を補助 (primary: false) として併記し、主な範囲には含めない", () => {
+    // 作成順: 2500 -> 2400 (100件/日 -> 24日後), 更新順: 4000 -> 3600 (400件/日 -> 9日後)
+    const result = calculateForecastComparison(
+      baseSource({
+        totalAhead: 2400,
+        activeAhead: 3600,
+        history: [record(24, 2500, 4000), record(0, 2400, 3600)],
+      }),
+    );
+    expect(estimateOf(result, "created-velocity")).toMatchObject({
+      etaDays: 24,
+      primary: true,
+    });
+    expect(estimateOf(result, "rank-velocity")).toMatchObject({
+      etaDays: 9,
+      primary: false,
+    });
+    // 主な範囲は primary: true のみ（24〜34日）。9日後（更新順参考）は含まれない
+    expect(result.range?.minDays).toBe(24);
+    expect(result.range?.maxDays).toBe(34);
   });
 
   test("範囲には主な予想だけを使い、補助の 75%点は含めない", () => {
@@ -94,15 +116,15 @@ describe("Domain: calculateForecastComparison", () => {
   test("順位消化は 168 時間窓を基準とし、日数と時間を併記した進捗テキストを返す", () => {
     const result = calculateForecastComparison(
       baseSource({
-        activeAhead: 2100,
+        totalAhead: 2100,
         history: [record(200, 2600), record(168, 2450), record(24, 2150), record(0, 2100)],
       }),
     );
     const rank = result.hypotheses[0];
     expect(rank.progressText).toBe(
-      "実質待ち 2,100 件。直近 7.0 日（168.0 時間）で 350 件減（50 件/日）",
+      "作成順の待ち 2,100 件。直近 7.0 日（168.0 時間）で 350 件減（50 件/日）",
     );
-    expect(estimateOf(result, "rank-velocity")?.etaDays).toBe(42);
+    expect(estimateOf(result, "created-velocity")?.etaDays).toBe(42);
   });
 
   test.each([
@@ -204,7 +226,8 @@ describe("Domain: buildForecastSource", () => {
     const source = buildForecastSource({
       progress: {
         Timestamp: "2026-11-08T00:00:00Z",
-        ActiveAhead: 2400,
+        ActiveAhead: 3600,
+        TotalAhead: 2400,
         TotalMedianDays: 44,
         TotalP75Days: 45,
       },
@@ -214,7 +237,8 @@ describe("Domain: buildForecastSource", () => {
     expect(source).toMatchObject({
       nowMs: Date.parse("2026-11-08T00:00:00Z"),
       targetCreatedMs: Date.parse("2026-10-29T00:00:00Z"),
-      activeAhead: 2400,
+      totalAhead: 2400,
+      activeAhead: 3600,
       totalMedianDays: 44,
       totalP75Days: 45,
     });
@@ -239,7 +263,8 @@ describe("Domain: buildForecastSource", () => {
       depths: null,
       history: [],
     });
-    expect(source.activeAhead).toBe(0);
+    expect(source.totalAhead).toBe(0);
+    expect(source.activeAhead).toBeUndefined();
     expect(source.targetCreatedMs).toBeNaN();
     expect(source.totalMedianDays).toBeUndefined();
     expect(source.lookbackDays).toBeUndefined();

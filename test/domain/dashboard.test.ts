@@ -222,17 +222,17 @@ describe("Domain: dashboard calculations", () => {
       expect(res.velocityPerDay).toBeNull();
     });
 
-    test("過去 24 時間のデータから正確に日速 (PRs/day) と ETA を算出する", () => {
+    test("過去 24 時間のデータから正確に日速 (PRs/day) と ETA を算出する（既定: 作成順 totalAhead）", () => {
       const baseMs = Date.parse("2026-11-06T12:00:00+09:00");
-      // 24 時間で 100 件消化（base 2000 -> latest 1900）
+      // 24 時間で作成順 100 件消化（base 2000 -> latest 1900）。更新順は別値（3000 -> 2800）
       const records: HistoryRecord[] = [
         {
           timestamp: "2026-11-06 12:00:00",
           timestampMs: baseMs,
           targetPr: 464302,
           frontNumber: 440000,
-          activeAhead: 2000,
-          totalAhead: 2100,
+          activeAhead: 3000,
+          totalAhead: 2000,
           behind: 800,
           waitDays: 9.0,
         },
@@ -241,8 +241,8 @@ describe("Domain: dashboard calculations", () => {
           timestampMs: baseMs + 6 * 3600 * 1000,
           targetPr: 464302,
           frontNumber: 440020,
-          activeAhead: 1975,
-          totalAhead: 2100,
+          activeAhead: 2950,
+          totalAhead: 1975,
           behind: 800,
           waitDays: 9.25,
         },
@@ -251,8 +251,8 @@ describe("Domain: dashboard calculations", () => {
           timestampMs: baseMs + 24 * 3600 * 1000,
           targetPr: 464302,
           frontNumber: 440100,
-          activeAhead: 1900,
-          totalAhead: 2100,
+          activeAhead: 2800,
+          totalAhead: 1900,
           behind: 800,
           waitDays: 10.0,
         },
@@ -268,6 +268,12 @@ describe("Domain: dashboard calculations", () => {
       expect(res.etaDays).toBe(19);
       // latest 2026-11-07 + 19日 = 2026-11-26
       expect(res.etaDateJst).toBe("2026-11-26");
+
+      // basis="updated" を指定すれば更新順（activeAhead）でも算出できる
+      const updatedRes = calculateVelocityMetrics(records, 2800, 24, "updated");
+      expect(updatedRes.consumedCount).toBe(200);
+      expect(updatedRes.velocityPerDay).toBe(200);
+      expect(updatedRes.etaDays).toBe(14);
     });
 
     test("キューが後退・停滞（消化件数 <= 0）している場合は ETA を null にする", () => {
@@ -279,7 +285,7 @@ describe("Domain: dashboard calculations", () => {
           targetPr: 464302,
           frontNumber: 440000,
           activeAhead: 1900,
-          totalAhead: 2100,
+          totalAhead: 1900,
           behind: 800,
           waitDays: 9.0,
         },
@@ -288,8 +294,8 @@ describe("Domain: dashboard calculations", () => {
           timestampMs: baseMs + 24 * 3600 * 1000,
           targetPr: 464302,
           frontNumber: 440000,
-          activeAhead: 1920, // 巻き戻って増加
-          totalAhead: 2100,
+          activeAhead: 1850,
+          totalAhead: 1920, // 作成順が巻き戻って増加
           behind: 800,
           waitDays: 10.0,
         },
@@ -386,7 +392,7 @@ describe("Domain: dashboard calculations", () => {
           frontNumber: 440000,
           frontCreatedAt: "2026-09-20 12:00",
           activeAhead: 2000,
-          totalAhead: 2100,
+          totalAhead: 2000,
           behind: 800,
           waitDays: 9.0,
         },
@@ -396,8 +402,8 @@ describe("Domain: dashboard calculations", () => {
           targetPr: 464302,
           frontNumber: 440050,
           frontCreatedAt: "2026-09-23 12:00",
-          activeAhead: 1950,
-          totalAhead: 2100,
+          activeAhead: 1920,
+          totalAhead: 1950,
           behind: 805,
           waitDays: 10.0,
         },
@@ -405,12 +411,14 @@ describe("Domain: dashboard calculations", () => {
 
       const res = calculateDashboardMetrics(records, 1950, "2026-09-23 12:00", "2026-10-25 12:00");
 
-      expect(res.latestDelta.activeAheadDelta).toBe(-50);
+      expect(res.latestDelta.totalAheadDelta).toBe(-50);
+      expect(res.latestDelta.activeAheadDelta).toBe(-80);
       expect(res.velocity.velocityPerDay).toBe(50);
       expect(res.velocity.etaDays).toBe(39); // 1950 / 50 = 39 日
       expect(res.calendarGap.gapDays).toBe(32);
       expect(res.historyWithDeltas.length).toBe(2);
-      expect(res.historyWithDeltas[1].activeAheadDelta).toBe(-50);
+      expect(res.historyWithDeltas[1].totalAheadDelta).toBe(-50);
+      expect(res.historyWithDeltas[1].activeAheadDelta).toBe(-80);
     });
   });
 });
@@ -471,12 +479,12 @@ describe("selectComparableHistory", () => {
 
   test("速度・前回比の計算には新定義の行だけが渡る", () => {
     const rows: ProgressHistoryRow[] = [
-      { ...baseRow, Timestamp: "2026-11-06(金) 12:00", ActiveAhead: "2000", QueueBasis: "" },
-      { ...baseRow, Timestamp: "2026-11-07(土) 00:00", ActiveAhead: "120" },
-      { ...baseRow, Timestamp: "2026-11-07(土) 12:00", ActiveAhead: "108" },
+      { ...baseRow, Timestamp: "2026-11-06(金) 12:00", TotalAhead: "2000", QueueBasis: "" },
+      { ...baseRow, Timestamp: "2026-11-07(土) 00:00", TotalAhead: "120" },
+      { ...baseRow, Timestamp: "2026-11-07(土) 12:00", TotalAhead: "108" },
     ];
     const records = selectComparableHistory(rows, 100);
-    expect(records.map((r) => r.activeAhead)).toEqual([120, 108]);
+    expect(records.map((r) => r.totalAhead)).toEqual([120, 108]);
     // 旧定義の 2000 件が混ざらないので、12 時間で 12 件消化 = 24 件/日
     const velocity = calculateVelocityMetrics(records, 108);
     expect(velocity.velocityPerDay).toBe(24);

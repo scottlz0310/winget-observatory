@@ -16,8 +16,13 @@ import type {
 } from "../models/forecast-history";
 import { DAY_MS, round1, toJstEpochDay } from "./formatters";
 
-/** 現行 2 仮説・モデルの表示順（採点表の並び）。廃止された update-order は採点対象外 */
-const KEY_ORDER = ["rank-velocity", "creation-order:median", "creation-order:p75"];
+/** 現行 2 仮説・モデルの表示順（採点表の並び。更新順 rank-velocity も比較指標として残し、旧 update-order は採点対象外） */
+const KEY_ORDER = [
+  "created-velocity",
+  "rank-velocity",
+  "creation-order:median",
+  "creation-order:p75",
+];
 
 function toIsoOrNull(ms: number | undefined | null): string | null {
   return ms !== undefined && ms !== null && Number.isFinite(ms) ? new Date(ms).toISOString() : null;

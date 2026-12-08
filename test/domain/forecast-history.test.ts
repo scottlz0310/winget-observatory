@@ -198,13 +198,14 @@ describe("Domain: scoreForecasts", () => {
     expect(scores[0].keys[0].lastErrorDays).toBe(3);
   });
 
-  test("仮説・モデルの表示順（順位消化 → 作成順）に並べ、旧 update-order 履歴を後方互換で読み込みつつ採点対象からは除外する", () => {
+  test("仮説・モデルの表示順（順位消化・作成順 → 更新順参考 → 作成順統計）に並べ、旧 update-order 履歴のみ採点対象から除外する", () => {
     const rawJsonl = [
       forecast("2026-11-08T00:00:00Z", [
         ["creation-order:p75", "creation-order", 5],
         ["update-order:observed", "update-order", 1],
         ["creation-order:median", "creation-order", 0],
         ["rank-velocity", "rank-velocity", -1],
+        ["created-velocity", "rank-velocity", -2],
         ["update-order:steady", "update-order", 2],
       ]),
       forecast("2026-11-08T00:00:00Z", [["rank-velocity", "rank-velocity", 7]], 2),
@@ -220,6 +221,7 @@ describe("Domain: scoreForecasts", () => {
     const scores = scoreForecasts(parsed);
     expect(scores.map((s) => s.targetPr)).toEqual([1, 2]);
     expect(scores[0].keys.map((k) => k.key)).toEqual([
+      "created-velocity",
       "rank-velocity",
       "creation-order:median",
       "creation-order:p75",

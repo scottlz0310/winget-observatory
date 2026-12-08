@@ -67,16 +67,40 @@ describe("buildDashboard: 予想の答え合わせ", () => {
     expect(html).not.toContain("平均絶対誤差");
   });
 
-  test("結果が記録されていれば、仮説・モデルごとの誤差を符号つきで表に示す", () => {
+  test("結果が記録されていれば、作成順と更新順（参考）それぞれの誤差を符号つきで表に示す", () => {
+    const dualForecast = (timestamp: string, createdOffset: number, updatedOffset: number) =>
+      JSON.stringify({
+        Type: "forecast",
+        Timestamp: timestamp,
+        Repository: "microsoft/winget-pkgs",
+        TargetPr: 123,
+        Estimates: [
+          {
+            Key: "created-velocity",
+            Hypothesis: "rank-velocity",
+            Date: new Date(MERGED + createdOffset * DAY).toISOString(),
+            EtaDays: 1,
+            Primary: true,
+          },
+          {
+            Key: "rank-velocity",
+            Hypothesis: "rank-velocity",
+            Date: new Date(MERGED + updatedOffset * DAY).toISOString(),
+            EtaDays: 1,
+            Primary: false,
+          },
+        ],
+      });
     writeFileSync(
       join(dataDir, "forecast-history.jsonl"),
-      // 予想が 4 日遅い → +4、次は 2 日早い → -2。平均 +1、平均絶対 3、最後 -2
-      `${forecast("2026-11-08T00:00:00Z", 4)}\n${forecast("2026-11-20T00:00:00Z", -2)}\n${outcome}\n`,
+      // 作成順: +2, 0 -> 平均 +1 / 更新順: +4, -2 -> 平均 +1、平均絶対 3、最後 -2
+      `${dualForecast("2026-11-08T00:00:00Z", 2, 4)}\n${dualForecast("2026-11-20T00:00:00Z", 0, -2)}\n${outcome}\n`,
       "utf-8",
     );
     const html = build();
     expect(html).toContain("microsoft/winget-pkgs #123（マージ: 2026-12-10、予想の記録 2 回）");
-    expect(html).toContain("① 順位消化");
+    expect(html).toContain("① 順位消化（作成順）");
+    expect(html).toContain("① 順位消化（更新順・参考）");
     expect(html).toContain("<td>2 件</td>");
     expect(html).toContain("<td>+1 日</td>");
     expect(html).toContain("<td>3 日</td>");

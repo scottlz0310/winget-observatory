@@ -63,7 +63,8 @@ export function renderBoundaryTableSection(depths: LatestDepths | null): string 
 }
 
 const SCORE_KEY_LABELS: Record<string, string> = {
-  "rank-velocity": "① 順位消化",
+  "created-velocity": "① 順位消化（作成順）",
+  "rank-velocity": "① 順位消化（更新順・参考）",
   "creation-order:median": "② 作成順（中央値）",
   "creation-order:p75": "② 作成順（75%点）",
 };
@@ -144,13 +145,13 @@ const EXIT_UNAVAILABLE_TEXT: Record<ExitBreakdownUnavailableReason, string> = {
   inconsistent: "累積件数が減っているなど、記録が矛盾しているため、内訳を出せません。",
 };
 
-/** 待ち行列からの離脱の内訳: 実質待ちの減少が、実際のマージによるものか、それ以外かを分解して示す */
+/** 待ち行列からの離脱の内訳: 作成順の待ち件数の減少が、実際のマージによるものか、それ以外かを分解して示す */
 export function renderExitBreakdownSection(result: ExitBreakdownResult): string {
   const targetDays = round1(DEFAULT_EXIT_WINDOW_HOURS / 24);
   const head = `
     <h2 class="section-title">🧮 待ち行列からの離脱の内訳</h2>
     <p class="section-note">
-      実質待ち（更新順の順位）の減少が、実際のマージによるものか、それ以外かを分解します（比較対象は直近約 ${targetDays} 日間 / ${DEFAULT_EXIT_WINDOW_HOURS} 時間窓基準）。仮説①（順位消化）の予想が、実際のマージをどれだけ反映しているかの目安です。
+      作成順の待ち件数（累積待ち）の減少が、実際のマージによるものか、それ以外かを分解します（比較対象は直近約 ${targetDays} 日間 / ${DEFAULT_EXIT_WINDOW_HOURS} 時間窓基準）。仮説①（順位消化・作成順）の予想が、実際のマージをどれだけ反映しているかの目安です。
     </p>`;
   if (!result.available) {
     return `${head}
@@ -159,7 +160,7 @@ export function renderExitBreakdownSection(result: ExitBreakdownResult): string 
 
   const { counts, perDay, mergeShare } = result;
   const share = (value: number): string =>
-    counts.rank > 0 ? `${Math.round((value / counts.rank) * 100)}%` : "-";
+    counts.created > 0 ? `${Math.round((value / counts.created) * 100)}%` : "-";
   const row = (label: string, key: keyof typeof counts, indent = false): string => `
         <tr>
           <td${indent ? ' style="padding-left: 2rem;"' : ""}>${indent ? "うち " : ""}${escapeHtml(label)}</td>
@@ -170,8 +171,8 @@ export function renderExitBreakdownSection(result: ExitBreakdownResult): string 
 
   const summary =
     mergeShare === null
-      ? "実質待ちが減っていないため、マージの割合は出せません。"
-      : `実質待ちの減少のうち、実際のマージは約 <strong>${Math.round(mergeShare * 100)}%</strong> です。`;
+      ? "作成順の待ち件数が減っていないため、マージの割合は出せません。"
+      : `作成順の待ち件数の減少のうち、実際のマージは約 <strong>${Math.round(mergeShare * 100)}%</strong> です。`;
 
   const windowSpan = `${result.hours.toFixed(1)} 時間 / ${(result.hours / 24).toFixed(1)} 日`;
 
@@ -182,12 +183,12 @@ export function renderExitBreakdownSection(result: ExitBreakdownResult): string 
         <thead>
           <tr><th>内訳</th><th>件数</th><th>1 日あたり</th><th>割合</th></tr>
         </thead>
-        <tbody>${row("実質待ち（更新順）の減少", "rank")}${row("マージ", "merged", true)}${row("未マージでクローズ", "closed", true)}${row("健康条件の変化など（推定）", "healthChange", true)}${row("更新による順位の入れ替わり（推定）", "reshuffle", true)}
+        <tbody>${row("作成順の待ち件数の減少", "created")}${row("マージ", "merged", true)}${row("未マージでクローズ", "closed", true)}${row("健康条件の変化など（推定）", "healthChange", true)}
         </tbody>
       </table>
     </div>
     <p class="section-note">
-      マージ・クローズは、起票が基準 PR より前で、必須ラベルが現在も付いている PR の、基準 PR の起票以降の累積件数の差です（検索の集計）。「健康条件の変化など」は、累積待ち（作成順）の減少からマージ・クローズを引いた残り、「更新による順位の入れ替わり」は、実質待ちの減少から累積待ちの減少を引いた差で、どちらも推定です。
+      マージ・クローズは、起票が基準 PR より前で、必須ラベルが現在も付いている PR の、基準 PR の起票以降の累積件数の差です（検索の集計）。「健康条件の変化など」は、作成順の待ち件数の減少からマージ・クローズを引いた残り（阻害ラベルの付与・解除など）で推定値です。
     </p>`;
 }
 
@@ -207,9 +208,9 @@ export function renderRecentHistorySection(
             <th>観測日時 (JST)</th>
             <th>基準 PR</th>
             <th>健康的大底 PR</th>
-            <th>実質待ち件数</th>
+            <th>作成順の待ち件数</th>
             <th>前回比 (Δ)</th>
-            <th>累積待ち件数</th>
+            <th>更新順の順位</th>
             <th>後続件数</th>
             <th>待機日数</th>
           </tr>
@@ -217,15 +218,15 @@ export function renderRecentHistorySection(
         <tbody>
           ${recentHistoryWithDeltas
             .map((row) => {
-              const badge = formatDeltaBadge(row.activeAheadDelta);
+              const badge = formatDeltaBadge(row.totalAheadDelta);
               return `
           <tr>
             <td>${escapeHtml(row.timestamp)}</td>
             <td>#${escapeHtml(row.targetPr)}</td>
             <td><a href="https://github.com/${escapeHtml(repo)}/pull/${escapeHtml(row.frontNumber)}" target="_blank">#${escapeHtml(row.frontNumber)}</a></td>
-            <td><strong>${formatNumber(row.activeAhead)}</strong></td>
+            <td><strong>${formatNumber(row.totalAhead)}</strong></td>
             <td>${renderBadgeHtml(badge)}</td>
-            <td>${formatNumber(row.totalAhead)}</td>
+            <td>${formatNumber(row.activeAhead)}</td>
             <td>${formatNumber(row.behind)}</td>
             <td>${escapeHtml(row.waitDays)} 日</td>
           </tr>
@@ -236,6 +237,6 @@ export function renderRecentHistorySection(
       </table>
     </div>
     `
-        : `<p style="color: var(--text-muted); font-size: 0.875rem;">現在の指標定義（更新順の待ち順位）の推移データはまだ蓄積されていません。旧定義の履歴は比較できないため表示しません。</p>`
+        : `<p style="color: var(--text-muted); font-size: 0.875rem;">現在の指標定義の推移データはまだ蓄積されていません。旧定義の履歴は比較できないため表示しません。</p>`
     }`;
 }

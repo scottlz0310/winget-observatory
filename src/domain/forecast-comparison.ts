@@ -11,7 +11,7 @@ import type {
   HypothesisSummary,
 } from "../models/forecast-comparison";
 import type { ProgressSnapshot } from "../models/progress";
-import { calculateVelocityMetrics } from "./dashboard";
+import { calculateVelocityMetrics, DEFAULT_VELOCITY_WINDOW_HOURS } from "./dashboard";
 import { calculateLifetimeForecast } from "./forecast";
 import { DAY_MS, round1 } from "./formatters";
 
@@ -25,12 +25,14 @@ export interface ForecastComparisonSource {
   nowMs: number;
   /** 基準 PR の起票時刻（UTC ミリ秒）。不明なら NaN */
   targetCreatedMs: number;
-  /** 現在の実質待ち件数（更新順の順位） */
-  activeAhead: number;
+  /** 現在の作成順の待ち件数（累積待ち） */
+  totalAhead: number;
+  /** 現在の更新順の順位（参考・答え合わせ比較用。省略時は更新順の参考予想を出力しない） */
+  activeAhead?: number;
   /** 通算所要日数の中央値・75%点（旧スナップショットでは無い） */
   totalMedianDays?: number | null;
   totalP75Days?: number | null;
-  /** 現在の定義（更新順）で記録された履歴 */
+  /** 現在の健康条件基準で記録された履歴 */
   history: HistoryRecord[];
   /** 全体マージ実績の集計期間（日）。省略時は 30 */
   lookbackDays?: number;
@@ -55,26 +57,61 @@ function estimate(
 }
 
 function summarizeRankVelocity(source: ForecastComparisonSource, nowMs: number): HypothesisSummary {
-  const velocity = calculateVelocityMetrics(source.history, source.activeAhead);
+  const velocity = calculateVelocityMetrics(
+    source.history,
+    source.totalAhead,
+    DEFAULT_VELOCITY_WINDOW_HOURS,
+    "created",
+  );
   const latest = source.history[source.history.length - 1];
   const estimates: ForecastEstimate[] = [];
   let progressText: string;
 
   if (velocity.velocityPerDay === null) {
-    progressText = `実質待ち ${source.activeAhead.toLocaleString("en-US")} 件。速度を測る観測が足りません（30 分以上の推移が必要）`;
+    progressText = `作成順の待ち ${source.totalAhead.toLocaleString("en-US")} 件。速度を測る観測が足りません（30 分以上の推移が必要）`;
   } else {
     const windowSpan = `${(velocity.sampleHours / 24).toFixed(1)} 日（${velocity.sampleHours.toFixed(1)} 時間）`;
     if (velocity.velocityPerDay <= 0 || velocity.etaDays === null || !latest) {
-      progressText = `実質待ち ${source.activeAhead.toLocaleString("en-US")} 件。直近 ${windowSpan}は停滞または後退中（${velocity.velocityPerDay} 件/日）`;
+      progressText = `作成順の待ち ${source.totalAhead.toLocaleString("en-US")} 件。直近 ${windowSpan}は停滞または後退中（${velocity.velocityPerDay} 件/日）`;
     } else {
-      progressText = `実質待ち ${source.activeAhead.toLocaleString("en-US")} 件。直近 ${windowSpan}で ${velocity.consumedCount} 件減（${velocity.velocityPerDay} 件/日）`;
+      progressText = `作成順の待ち ${source.totalAhead.toLocaleString("en-US")} 件。直近 ${windowSpan}で ${velocity.consumedCount} 件減（${velocity.velocityPerDay} 件/日）`;
+      estimates.push(
+        estimate(
+          nowMs,
+          "created-velocity",
+          "作成順の消化速度が続く場合",
+          latest.timestampMs + velocity.etaDays * DAY_MS,
+          true,
+        ),
+      );
+    }
+  }
+
+  // 予想の答え合わせ比較のため、更新順ベースの消化速度も補助（primary: false）として記録・表示する
+  if (
+    source.activeAhead !== undefined &&
+    Number.isFinite(source.activeAhead) &&
+    source.activeAhead > 0 &&
+    latest
+  ) {
+    const updatedVelocity = calculateVelocityMetrics(
+      source.history,
+      source.activeAhead,
+      DEFAULT_VELOCITY_WINDOW_HOURS,
+      "updated",
+    );
+    if (
+      updatedVelocity.velocityPerDay !== null &&
+      updatedVelocity.velocityPerDay > 0 &&
+      updatedVelocity.etaDays !== null
+    ) {
       estimates.push(
         estimate(
           nowMs,
           "rank-velocity",
-          "現在の消化速度が続く場合",
-          latest.timestampMs + velocity.etaDays * DAY_MS,
-          true,
+          "（参考）更新順の消化速度が続く場合",
+          latest.timestampMs + updatedVelocity.etaDays * DAY_MS,
+          false,
         ),
       );
     }
@@ -83,11 +120,11 @@ function summarizeRankVelocity(source: ForecastComparisonSource, nowMs: number):
   return {
     id: "rank-velocity",
     title: "① 順位消化",
-    premise: "実質待ち件数（更新順の順位）が、直近の速度で減り続ける",
+    premise: "作成順の待ち件数が、直近の速度で減り続ける",
     progressText,
     progressRatio: null,
     estimates,
-    note: "前にいた PR が更新されて順位が入れ替わった分も減少に含むため、実際の消化より速く出ることがあります（内訳は「待ち行列からの離脱の内訳」を参照）",
+    note: "更新による順位入れ替わりの影響を受けない作成順ベースです（マージ・クローズ・健康条件変化の内訳は「待ち行列からの離脱の内訳」を参照。参考として更新順ベースの予想も答え合わせ用に併記しています）",
   };
 }
 
@@ -194,20 +231,23 @@ export function calculateForecastComparison(source: ForecastComparisonSource): F
 export function buildForecastSource(input: {
   progress: Partial<ProgressSnapshot> | null;
   depths: Partial<DepthsSnapshot> | null;
-  /** 現在の定義（更新順）で記録された履歴 */
+  /** 現在の健康条件基準で記録された履歴 */
   history: HistoryRecord[];
 }): ForecastComparisonSource {
   const { progress, depths, history } = input;
   const lookbackDays = positiveDays(progress?.LookbackDays);
   const firstTimerLookbackDays = positiveDays(progress?.FirstTimerLookbackDays) ?? lookbackDays;
   const parsedDepthsTimestampMs = depths?.Timestamp ? Date.parse(depths.Timestamp) : Number.NaN;
+  const rawActiveAhead =
+    progress?.ActiveAhead !== undefined ? Number(progress.ActiveAhead) : Number.NaN;
   return {
     nowMs:
       Date.parse(progress?.Timestamp ?? "") ||
       history[history.length - 1]?.timestampMs ||
       (Number.isFinite(parsedDepthsTimestampMs) ? parsedDepthsTimestampMs : Number.NaN),
     targetCreatedMs: Date.parse(depths?.TargetPr?.CreatedAt ?? ""),
-    activeAhead: Number(progress?.ActiveAhead) || 0,
+    totalAhead: Number(progress?.TotalAhead) || 0,
+    ...(Number.isFinite(rawActiveAhead) ? { activeAhead: rawActiveAhead } : {}),
     totalMedianDays: progress?.TotalMedianDays,
     totalP75Days: progress?.TotalP75Days,
     history,
