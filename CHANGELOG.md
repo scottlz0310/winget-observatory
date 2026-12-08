@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- `src/domain/labels.ts`, `src/domain/progress-csv.ts`, `src/cli/progress-io.ts`, `src/cli/progress.ts`, `src/models/exit-breakdown.ts`, `src/domain/exit-breakdown.ts`, `src/domain/forecast-comparison.ts`, `scripts/pages/template.ts`, `scripts/pages/sections/depths-and-history.ts`: 作成順の待ち件数（`TotalAhead`）および累積離脱件数（`MergedOlder` / `ClosedOlder`）の母集団を、健康条件（阻害ラベル除外・`Validation-Completed`）から `New-Package` 付き全オープン PR（`QUEUE_POPULATION_LABELS`）へ統一し、阻害ラベル解除や CI 通過による過去 PR の逆流ノイズを排除。健康的大底・直前ライバル PR・後続 PR 数（`Behind`）・参考の更新順順位（`ActiveAhead`）は引き続き健康条件を維持。母集団変更に伴う不連続ジャンプを防ぐため `QUEUE_BASIS` を `created-new-package-open` へ更新し、「待ち行列からの離脱の内訳」を全オープン PR の減少基準（マージ・未マージクローズ・その他）へ整理
 - `src/models/dashboard.ts`, `src/models/exit-breakdown.ts`, `src/models/forecast-band.ts`, `src/domain/dashboard.ts`, `src/domain/exit-breakdown.ts`, `src/domain/forecast-comparison.ts`, `src/domain/forecast-band.ts`, `src/domain/forecast-history.ts`, `scripts/pages/template.ts`, `scripts/pages/sections/depths-and-history.ts`: 集計ダッシュボードの消化速度・ETA・仮説①（順位消化）・統合処理バンド本命・待ち行列からの離脱の内訳・統合時系列チャート主線・直近観測推移ログの主列および前回比 (Δ) を、更新順（`ActiveAhead`）から作成順（`TotalAhead`）ベースへ統一。CSV / JSON の `ActiveAhead` 記録および UI 上の参考表示は互換維持しつつ、予想の答え合わせでは作成順（`created-velocity`）と更新順（`rank-velocity`・補助 `Primary: false`）の双方を記録・採点対象に残し、外れ指標との比較検証を継続できるようにした
 
 ## [0.9.0] - 2026-12-05

@@ -33,13 +33,13 @@ export function buildExitCountQueries(
 }
 
 /**
- * 作成順の待ち件数（累積待ち）の減少を、マージ・クローズ・健康条件の変化に分解する。
+ * 作成順の待ち件数（全オープン PR）の減少を、マージ・クローズ・その他に分解する。
  *
  * 比較する 2 回の観測は、最新の観測と、その targetHours 時間以上前の観測のうち最も新しいもの
  * （無ければ最古のもの）。どちらも内訳の記録（マージ・クローズの累積件数）がある観測に限る。
  *
- * - merged / closed: 累積件数の差（起票が基準 PR より前で、必須ラベルが付いた PR）
- * - healthChange: 作成順の待ち件数の減少 − merged − closed（推定。阻害ラベルの付与など）
+ * - merged / closed: 累積件数の差（起票が基準 PR より前で、New-Package ラベルが付いた PR）
+ * - other: 作成順の待ち件数の減少 − merged − closed（draft 変更・ラベル変更等による微小差。通常は 0 近傍）
  */
 export function calculateExitBreakdown(
   records: HistoryRecord[],
@@ -69,7 +69,7 @@ export function calculateExitBreakdown(
     created,
     merged,
     closed,
-    healthChange: created - merged - closed,
+    other: created - merged - closed,
   };
   const perDay = Object.fromEntries(
     Object.entries(counts).map(([key, value]) => [key, round1((value / hours) * 24)]),

@@ -101,7 +101,7 @@ describe("CLI: 待ち行列からの離脱の累積件数の記録", () => {
     expect(logs.join("\n")).toContain("マージ 192 件・未マージでクローズ 27 件");
   });
 
-  test("検索クエリは、基準 PR の起票時刻（ミリ秒なし）を境に、必須ラベル付きの PR を数える", async () => {
+  test("検索クエリは、基準 PR の起票時刻（ミリ秒なし）を境に、New-Package ラベル付きの全 PR（CI 条件・阻害ラベル無関係）を数える", async () => {
     const queries: string[] = [];
     await runProgressCli(
       options(),
@@ -109,12 +109,11 @@ describe("CLI: 待ち行列からの離脱の累積件数の記録", () => {
       () => {},
     );
 
-    const labels = LABELS.map((l) => `label:"${l}"`).join(" ");
     expect(queries).toContain(
-      `repo:test/repo is:pr draft:false created:<${TARGET_CREATED} ${labels} is:merged merged:>=${TARGET_CREATED}`,
+      `repo:test/repo is:pr draft:false created:<${TARGET_CREATED} label:"New-Package" is:merged merged:>=${TARGET_CREATED}`,
     );
     expect(queries).toContain(
-      `repo:test/repo is:pr draft:false created:<${TARGET_CREATED} ${labels} is:closed is:unmerged closed:>=${TARGET_CREATED}`,
+      `repo:test/repo is:pr draft:false created:<${TARGET_CREATED} label:"New-Package" is:closed is:unmerged closed:>=${TARGET_CREATED}`,
     );
   });
 

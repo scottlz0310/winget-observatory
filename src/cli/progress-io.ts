@@ -3,7 +3,13 @@ import { dirname, resolve } from "node:path";
 import type { GitHubApiClient } from "../api/github";
 import { buildExitCountQueries } from "../domain/exit-breakdown";
 import { DAY_MS, formatDateTimeWithDay, formatHumanDays } from "../domain/formatters";
-import { buildHealthyQueryParts, isBlockedLabel, REQUIRED_LABELS } from "../domain/labels";
+import {
+  buildHealthyQueryParts,
+  buildOpenQueueQueryParts,
+  isBlockedLabel,
+  QUEUE_POPULATION_LABELS,
+  REQUIRED_LABELS,
+} from "../domain/labels";
 import { extractRivalPrs } from "../domain/progress";
 import { parseCsvRows, serializeCsvRows } from "../domain/progress-csv";
 import { parseSampleCache, serializeSampleCacheEntries } from "../domain/sample-cache";
@@ -186,7 +192,7 @@ export function loadTargetHistory(
 }
 
 /**
- * 現在の Open レビュー待ち行列（健康的大底・実質待ち・累積待ち・直前ライバル PR）を集計する。
+ * 現在の Open レビュー待ち行列（健康的大底・作成順の全オープン待ち・健康な後続/ライバル・更新順順位）を集計する。
  */
 export async function collectOpenQueueInfo(
   client: GitHubApiClient,
@@ -197,6 +203,7 @@ export async function collectOpenQueueInfo(
 ): Promise<ProgressQueueInfo> {
   const baseParts = buildHealthyQueryParts(repository);
   const eligibleQuery = baseParts.join(" ");
+  const openQueueQuery = buildOpenQueueQueryParts(repository).join(" ");
 
   // 1. 健康的大底（健康な最古の未マージ PR）と全体の健康な PR 数
   const frontRes = await client.searchIssuesDetailed(eligibleQuery, "created", "asc", 1);
@@ -208,12 +215,22 @@ export async function collectOpenQueueInfo(
   }
   const allTotal = frontRes.totalCount;
 
-  // 2. 作成順での累積待ちと直前ライバル PR 抽出（阻害ラベルはクエリ側で除外済みのため必要最小限の 6 件取得）
-  const aheadQuery = `${eligibleQuery} created:<${created.toISOString()}`;
-  const aheadRes = await client.searchIssuesDetailed(aheadQuery, "created", "desc", 6);
-  const aheadTotal = aheadRes.totalCount;
+  // 2. 直前ライバル PR 抽出および健康な後続 PR 数算出用の健康 ahead 件数（阻害ラベルはクエリ側で除外済み）
+  const healthyAheadQuery = `${eligibleQuery} created:<${created.toISOString()}`;
+  const healthyAheadRes = await client.searchIssuesDetailed(
+    healthyAheadQuery,
+    "created",
+    "desc",
+    6,
+  );
+  const healthyAheadTotal = healthyAheadRes.totalCount;
 
-  // 3. 実質待ち: 指摘なく順番待ちをしている PR は更新が止まっているため、更新順が実際の待ち順位になる（件数のみ取得）
+  // 3. 作成順の待ち件数（TotalAhead）: 阻害ラベル・CI 状態に関わらず基準 PR より前に起票された全オープン PR（単調減少母集団）
+  const openAheadQuery = `${openQueueQuery} created:<${created.toISOString()}`;
+  const openAheadRes = await client.searchIssuesDetailed(openAheadQuery, "created", "desc", 0);
+  const aheadTotal = openAheadRes.totalCount;
+
+  // 4. 更新順の順位（ActiveAhead・参考/答え合わせ比較用）: 健康な PR のうち更新が古い件数
   const updatedAheadRes = await client.searchIssuesDetailed(
     `${eligibleQuery} updated:<${new Date(prUpdatedAt).toISOString()}`,
     "updated",
@@ -221,8 +238,8 @@ export async function collectOpenQueueInfo(
     0,
   );
 
-  const rivals = extractRivalPrs(aheadRes.items, targetPr);
-  const behindCount = Math.max(0, allTotal - aheadTotal - 1);
+  const rivals = extractRivalPrs(healthyAheadRes.items, targetPr);
+  const behindCount = Math.max(0, allTotal - healthyAheadTotal - 1);
 
   return {
     front: { number: frontItem.number, createdAt: frontItem.created_at },
@@ -236,6 +253,7 @@ export async function collectOpenQueueInfo(
 
 /**
  * 待ち行列からの累積離脱件数（基準 PR より前に起票され、基準 PR の起票以降にマージ・クローズされた件数）を取得する。
+ * 作成順の待ち件数（TotalAhead）と同じ母集団（QUEUE_POPULATION_LABELS = New-Package のみ）で集計する。
  */
 export async function fetchExitCounts(
   client: GitHubApiClient,
@@ -243,11 +261,11 @@ export async function fetchExitCounts(
   created: Date,
   log: (msg: string) => void,
 ): Promise<{ mergedOlder: number; closedOlder: number }> {
-  // 実質待ちの減少の内訳（マージ・クローズ・その他）を、観測の間の差から求めるために履歴へ残す
+  // 作成順の待ち件数の減少の内訳（マージ・クローズ）を、観測の間の差から求めるために履歴へ残す
   const exitQueries = buildExitCountQueries(
     repository,
     created.toISOString().replace(/\.\d{3}Z$/, "Z"),
-    REQUIRED_LABELS,
+    QUEUE_POPULATION_LABELS,
   );
   const mergedOlder = (await client.searchIssuesDetailed(exitQueries.merged, "updated", "desc", 0))
     .totalCount;

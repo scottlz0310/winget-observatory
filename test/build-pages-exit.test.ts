@@ -43,7 +43,7 @@ describe("buildDashboard: 待ち行列からの離脱の内訳", () => {
     return readFileSync(buildDashboard({ dataDir, outputDir }).htmlPath, "utf-8");
   };
 
-  test("作成順の待ち件数の減少を、マージ・クローズ・健康条件の変化に分けて表に示す", () => {
+  test("作成順の待ち件数（全オープン PR）の減少を、マージ・クローズ・その他に分けて表に示す", () => {
     // 24 時間で、作成順 30 件減（更新順は 100 件減だが計算に影響しない）、マージ 24 件、クローズ 4 件
     const html = build([
       row("2026-11-07 09:00:00", 2500, 2100, 100, 10),
@@ -69,11 +69,12 @@ describe("buildDashboard: 待ち行列からの離脱の内訳", () => {
           ),
         ),
       ][0]?.slice(1);
-    expect(cells("作成順の待ち件数の減少")).toEqual(["30 件", "30 件/日", "100%"]);
+    expect(cells("作成順の待ち件数（全オープン PR）の減少")).toEqual(["30 件", "30 件/日", "100%"]);
     expect(cells("マージ")).toEqual(["24 件", "24 件/日", "80%"]);
     expect(cells("未マージでクローズ")).toEqual(["4 件", "4 件/日", "13%"]);
-    expect(cells("健康条件の変化など（推定）")).toEqual(["2 件", "2 件/日", "7%"]);
+    expect(cells("その他（draft・ラベル変更等）")).toEqual(["2 件", "2 件/日", "7%"]);
     expect(section).not.toContain("更新による順位の入れ替わり");
+    expect(section).not.toContain("健康条件の変化など");
   });
 
   test("待ち件数の推移の直後、所要日数統計の前に置く", () => {
@@ -98,15 +99,18 @@ describe("buildDashboard: 待ち行列からの離脱の内訳", () => {
     expect(html).not.toContain("実際のマージは約");
   });
 
-  test.each(["updated", ""])("比較条件の切り替え直後は旧条件 (%p) と比較しない", (oldBasis) => {
-    const html = build([
-      row("2026-11-07 09:00:00", 2500, 2100, 100, 10, oldBasis),
-      row("2026-11-08 09:00:00", 2400, 2070, 124, 14),
-    ]);
-    expect(html).toContain("内訳の記録は、この機能の導入後の観測から貯まります");
-    expect(html).not.toContain("実際のマージは約");
-    expect(html).not.toMatch(/NaN|Infinity/);
-  });
+  test.each(["updated-validation-completed", "updated", ""])(
+    "比較条件の切り替え直後は旧条件 (%p) と比較しない",
+    (oldBasis) => {
+      const html = build([
+        row("2026-11-07 09:00:00", 2500, 2100, 100, 10, oldBasis),
+        row("2026-11-08 09:00:00", 2400, 2070, 124, 14),
+      ]);
+      expect(html).toContain("内訳の記録は、この機能の導入後の観測から貯まります");
+      expect(html).not.toContain("実際のマージは約");
+      expect(html).not.toMatch(/NaN|Infinity/);
+    },
+  );
 
   test("観測の間隔が短ければ、内訳を出さず理由を示す", () => {
     const html = build([

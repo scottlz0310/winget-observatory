@@ -499,7 +499,13 @@ describe("CLI: 前線・実質待ち（更新順）の算出", () => {
         queries.push(query);
         if (query.includes("is:merged")) return { totalCount: 0, items: [] };
         if (query.includes("updated:<")) return { totalCount: 60, items: [] };
-        if (query.includes("created:<")) return { totalCount: 100, items: [] };
+        if (query.includes("created:<") && query.includes("-label:")) {
+          return { totalCount: 100, items: [] };
+        }
+        if (query.includes("created:<")) {
+          // 阻害ラベル・Validation-Completed 無関係の全オープン PR（TotalAhead）
+          return { totalCount: 250, items: [] };
+        }
         return { totalCount: 150, items: [frontItem] };
       },
     }) as unknown as GitHubApiClient;
@@ -513,7 +519,7 @@ describe("CLI: 前線・実質待ち（更新順）の算出", () => {
     asJson: false,
   };
 
-  test("前線は最古の健康な未マージ PR、実質待ちは更新順で自 PR より前の健康な PR 数とする", async () => {
+  test("前線・後続は健康条件を維持し、TotalAhead は阻害ラベル・CI 無関係の全オープン PR 数とする", async () => {
     const queries: string[] = [];
     const res = await runProgressCli(
       { ...baseOptions, noLog: true },
@@ -523,11 +529,20 @@ describe("CLI: 前線・実質待ち（更新順）の算出", () => {
 
     expect(res.snapshot).toMatchObject({
       FrontNumber: 100,
-      TotalAhead: 100,
+      TotalAhead: 250,
       ActiveAhead: 60,
+      // 後続 PR 数は健康な全体 (150) - 健康な ahead (100) - 1 = 49（全オープン ahead 250 に引っ張られない）
       Behind: 49,
     });
-    // 指摘なく順番待ちしている PR は更新が止まっているため、基準 PR の更新時刻より前に更新された健康な PR を数える
+    // 全オープン PR クエリは New-Package のみで、Validation-Completed や阻害ラベル除外を含まない
+    const openAheadQuery =
+      queries.find(
+        (q) => q.includes("is:open") && q.includes("created:<") && !q.includes("-label:"),
+      ) ?? "";
+    expect(openAheadQuery).toContain('label:"New-Package"');
+    expect(openAheadQuery).not.toContain('label:"Validation-Completed"');
+    expect(openAheadQuery).not.toContain("-label:");
+    // 参考の更新順順位は基準 PR の更新時刻より前に更新された健康な PR を数える
     const updatedQuery = queries.find((q) => q.includes("updated:<")) ?? "";
     expect(updatedQuery).toContain(`updated:<${targetUpdatedAt}`);
     expect(updatedQuery).not.toContain("created:<");
@@ -572,7 +587,7 @@ describe("CLI: 前線・実質待ち（更新順）の算出", () => {
         logPath,
         [
           '"Timestamp","TargetPr","FrontNumber","FrontCreatedAt","ActiveAhead","TotalAhead","Behind","TotalLifetimeDays","TurnLatencyDays","WaitDays","CommitCount","QueueBasis"',
-          `"2026-11-06 23:22:44","200","90","2026-08-01 10:00","70","115","50","9","9","9","1","${QUEUE_BASIS}"`,
+          `"2026-11-06 23:22:44","200","90","2026-08-01 10:00","70","265","50","9","9","9","1","${QUEUE_BASIS}"`,
           "",
         ].join("\n"),
         "utf-8",
@@ -585,7 +600,8 @@ describe("CLI: 前線・実質待ち（更新順）の算出", () => {
         (msg) => logs.push(msg),
       );
 
-      expect(logs.find((l) => l.startsWith("実質待ちPR"))).toContain("[前回比 -10 件]");
+      expect(logs.find((l) => l.startsWith("作成順の待ちPR"))).toContain("[前回比 -15 件]");
+      expect(logs.find((l) => l.startsWith("更新順の順位"))).toContain("[前回比 -10 件]");
       expect(logs.find((l) => l.startsWith("健康的大底"))).toContain("[前回 #90 から +10 件前進]");
     } finally {
       rmSync(tmpDir, { recursive: true, force: true });

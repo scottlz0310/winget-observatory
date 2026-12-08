@@ -145,13 +145,13 @@ const EXIT_UNAVAILABLE_TEXT: Record<ExitBreakdownUnavailableReason, string> = {
   inconsistent: "累積件数が減っているなど、記録が矛盾しているため、内訳を出せません。",
 };
 
-/** 待ち行列からの離脱の内訳: 作成順の待ち件数の減少が、実際のマージによるものか、それ以外かを分解して示す */
+/** 待ち行列からの離脱の内訳: 作成順の全オープン PR 待ち件数の減少が、実際のマージによるものか、それ以外かを分解して示す */
 export function renderExitBreakdownSection(result: ExitBreakdownResult): string {
   const targetDays = round1(DEFAULT_EXIT_WINDOW_HOURS / 24);
   const head = `
     <h2 class="section-title">🧮 待ち行列からの離脱の内訳</h2>
     <p class="section-note">
-      作成順の待ち件数（累積待ち）の減少が、実際のマージによるものか、それ以外かを分解します（比較対象は直近約 ${targetDays} 日間 / ${DEFAULT_EXIT_WINDOW_HOURS} 時間窓基準）。仮説①（順位消化・作成順）の予想が、実際のマージをどれだけ反映しているかの目安です。
+      作成順の待ち件数（阻害ラベル・CI 状態無関係の全オープン PR）の減少が、実際のマージによるものか、未マージクローズによるものかを分解します（比較対象は直近約 ${targetDays} 日間 / ${DEFAULT_EXIT_WINDOW_HOURS} 時間窓基準）。仮説①（順位消化・作成順）の予想が、実際のマージをどれだけ反映しているかの目安です。
     </p>`;
   if (!result.available) {
     return `${head}
@@ -183,12 +183,12 @@ export function renderExitBreakdownSection(result: ExitBreakdownResult): string 
         <thead>
           <tr><th>内訳</th><th>件数</th><th>1 日あたり</th><th>割合</th></tr>
         </thead>
-        <tbody>${row("作成順の待ち件数の減少", "created")}${row("マージ", "merged", true)}${row("未マージでクローズ", "closed", true)}${row("健康条件の変化など（推定）", "healthChange", true)}
+        <tbody>${row("作成順の待ち件数（全オープン PR）の減少", "created")}${row("マージ", "merged", true)}${row("未マージでクローズ", "closed", true)}${row("その他（draft・ラベル変更等）", "other", true)}
         </tbody>
       </table>
     </div>
     <p class="section-note">
-      マージ・クローズは、起票が基準 PR より前で、必須ラベルが現在も付いている PR の、基準 PR の起票以降の累積件数の差です（検索の集計）。「健康条件の変化など」は、作成順の待ち件数の減少からマージ・クローズを引いた残り（阻害ラベルの付与・解除など）で推定値です。
+      マージ・クローズは、起票が基準 PR より前で、New-Package ラベルが付いた PR の、基準 PR の起票以降の累積件数の差です（検索の集計）。「その他」は作成順の減少からマージ・クローズを引いた差分で、draft 変更・ラベル変更・検索インデックス遅延等による微小差（通常は 0 近傍）です。
     </p>`;
 }
 

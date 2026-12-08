@@ -447,8 +447,10 @@ describe("buildDashboard: マージ時期の予想", () => {
       expect(html).toContain("起票から 11 日 / 通算所要日数の中央値 44.5 日（25%）");
       expect(html).toContain('class="progress-bar"');
       expect(html).toContain('aria-label="統合処理バンドによる着地予想タイムライン"');
-      // 順位消化の注意（作成順ベース＋更新順は答え合わせ用の参考併記）
-      expect(html).toContain("更新による順位入れ替わりの影響を受けない作成順ベースです");
+      // 順位消化の注意（全オープン PR ベース＋更新順は答え合わせ用の参考併記）
+      expect(html).toContain(
+        "阻害ラベルや CI 状態・更新による入れ替わりの影響を受けない全オープン PR ベースです",
+      );
       // 予想パネルは、上部の統計カードより前に出す
       expect(html.indexOf("着地予測（統合処理バンド）")).toBeLessThan(
         html.indexOf("作成順の待ち件数 (累積)"),

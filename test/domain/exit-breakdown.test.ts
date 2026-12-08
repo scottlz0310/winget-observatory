@@ -47,7 +47,7 @@ describe("Domain: buildExitCountQueries", () => {
 });
 
 describe("Domain: calculateExitBreakdown", () => {
-  test("作成順の待ち件数の減少を、マージ・クローズ・健康条件の変化に分解する", () => {
+  test("作成順の全オープン PR 待ち件数の減少を、マージ・クローズ・その他に分解する", () => {
     // 24 時間で、作成順 30 件減（更新順は 100 件減だが計算に影響しない）、マージ 24 件、クローズ 4 件
     const result = calculateExitBreakdown([
       record(24, { activeAhead: 2500, totalAhead: 2100, mergedOlder: 100, closedOlder: 10 }),
@@ -59,8 +59,8 @@ describe("Domain: calculateExitBreakdown", () => {
       hours: 24,
       baseMs: NOW - 24 * HOUR,
       latestMs: NOW,
-      counts: { created: 30, merged: 24, closed: 4, healthChange: 2 },
-      perDay: { created: 30, merged: 24, closed: 4, healthChange: 2 },
+      counts: { created: 30, merged: 24, closed: 4, other: 2 },
+      perDay: { created: 30, merged: 24, closed: 4, other: 2 },
       mergeShare: 0.8,
     });
   });
@@ -72,7 +72,7 @@ describe("Domain: calculateExitBreakdown", () => {
     ]);
     if (!result.available) throw new Error("算出できるはず");
     const { counts } = result;
-    expect(counts.merged + counts.closed + counts.healthChange).toBe(counts.created);
+    expect(counts.merged + counts.closed + counts.other).toBe(counts.created);
   });
 
   test("1 日あたりに換算する（間隔が 24 時間でなければ按分し、小数 1 桁に丸める）", () => {
