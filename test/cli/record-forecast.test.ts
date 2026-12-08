@@ -78,6 +78,7 @@ describe("CLI: runRecordForecast", () => {
         Timestamp: timestamp,
         TargetPr: targetPr,
         ActiveAhead: 2400,
+        TotalAhead: 2400,
         TotalMedianDays: 44,
         TotalP75Days: 45,
       }),
@@ -138,7 +139,8 @@ describe("CLI: runRecordForecast", () => {
     const byKey = Object.fromEntries(
       record.Estimates.map((e: { Key: string; Date: string }) => [e.Key, e.Date.slice(0, 10)]),
     );
-    // 順位消化: 最新の観測 (2026-11-08T00:00Z) + 24 日
+    // 順位消化（作成順・主予想）および参考（更新順）: 最新の観測 (2026-11-08T00:00Z) + 24 日
+    expect(byKey["created-velocity"]).toBe("2026-12-02");
     expect(byKey["rank-velocity"]).toBe("2026-12-02");
     // 作成順: 起票 10-29 + 中央値 44 日 / 75%点 45 日
     expect(byKey["creation-order:median"]).toBe("2026-12-12");

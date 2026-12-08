@@ -155,10 +155,10 @@ function logQueueSummary(
     `健康的大底（最古の健康なPR）: #${front.number} (作成: ${formatDateTimeWithDay(front.createdAt)})${frontDeltaText}`,
   );
   log(
-    `実質待ちPR（更新順の順位）  : 約 ${queueInfo.activeAheadCount} 件${deltaOf(queueInfo.activeAheadCount, prev?.ActiveAhead)} （あなたのPRより更新が古い健康なPR。指摘なく順番待ちしているPR）`,
+    `作成順の待ちPR（全オープン）: 約 ${queueInfo.aheadCount} 件${deltaOf(queueInfo.aheadCount, prev?.TotalAhead)} （作成順であなたより前の全オープンPR。阻害ラベル・CI状態無関係）`,
   );
   log(
-    `全期間の累積待ちPR (参考) : 約 ${queueInfo.aheadCount} 件${deltaOf(queueInfo.aheadCount, prev?.TotalAhead)} （作成順であなたより前の健康なPR）`,
+    `更新順の順位（参考・健康PR）: 約 ${queueInfo.activeAheadCount} 件${deltaOf(queueInfo.activeAheadCount, prev?.ActiveAhead)} （あなたのPRより更新が古い健康なPR）`,
   );
   log(
     `あなたの後ろに並ぶ準備完了PR: 約 ${queueInfo.behindCount} 件${deltaOf(queueInfo.behindCount, prev?.Behind)}`,

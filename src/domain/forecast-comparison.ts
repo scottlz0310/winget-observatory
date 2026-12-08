@@ -120,11 +120,11 @@ function summarizeRankVelocity(source: ForecastComparisonSource, nowMs: number):
   return {
     id: "rank-velocity",
     title: "① 順位消化",
-    premise: "作成順の待ち件数が、直近の速度で減り続ける",
+    premise: "作成順の待ち件数（全オープン PR）が、直近の速度で減り続ける",
     progressText,
     progressRatio: null,
     estimates,
-    note: "更新による順位入れ替わりの影響を受けない作成順ベースです（マージ・クローズ・健康条件変化の内訳は「待ち行列からの離脱の内訳」を参照。参考として更新順ベースの予想も答え合わせ用に併記しています）",
+    note: "阻害ラベルや CI 状態・更新による入れ替わりの影響を受けない全オープン PR ベースです（マージ・クローズの内訳は「待ち行列からの離脱の内訳」を参照。参考として更新順ベースの予想も答え合わせ用に併記しています）",
   };
 }
 

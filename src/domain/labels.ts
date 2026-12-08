@@ -4,9 +4,15 @@
  */
 
 /**
- * 比較条件で必須とされるラベル一覧。
+ * 比較条件（健康な待機 PR 判定）で必須とされるラベル一覧。
  */
 export const REQUIRED_LABELS: readonly string[] = ["New-Package", "Validation-Completed"] as const;
+
+/**
+ * 作成順（起票順）の全体母集団（TotalAhead・離脱件数 mergedOlder / closedOlder）で必須とするラベル一覧。
+ * 阻害ラベルの有無や CI 通過（Validation-Completed）に依存しない単調減少母集団を定義する。
+ */
+export const QUEUE_POPULATION_LABELS: readonly string[] = ["New-Package"] as const;
 
 /**
  * 明確な阻害要因となるラベル一覧。
@@ -180,6 +186,24 @@ export function buildExcludedLabelQueryParts(): string[] {
     ...INVESTIGATION_LABELS.map((inv) => `-label:"${inv}"`),
     ...PATTERN_BLOCKED_LABELS.map((pat) => `-label:"${pat}"`),
     ...SPECIAL_LANE_LABELS.map((lane) => `-label:"${lane}"`),
+  ];
+}
+
+/**
+ * 「作成順（起票順）のオープン PR 全体母集団」（阻害ラベル除外なし・CI 通過条件なし）を検索する
+ * GitHub Search クエリの条件部分。
+ * 阻害ラベル解除や CI 通過による過去 PR の逆流を防ぎ、単調減少する待ち件数（TotalAhead）を計測する。
+ */
+export function buildOpenQueueQueryParts(
+  repository: string,
+  requiredLabels: readonly string[] = QUEUE_POPULATION_LABELS,
+): string[] {
+  return [
+    `repo:${repository}`,
+    "is:pr",
+    "is:open",
+    "draft:false",
+    ...requiredLabels.map((l) => `label:"${l}"`),
   ];
 }
 

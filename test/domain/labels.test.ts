@@ -4,10 +4,12 @@ import {
   buildExcludedLabelQueryParts,
   buildHealthyQueryParts,
   buildMergedCandidateQueryParts,
+  buildOpenQueueQueryParts,
   INVESTIGATION_LABELS,
   isBlockedLabel,
   isEligibleLabels,
   PATTERN_BLOCKED_LABELS,
+  QUEUE_POPULATION_LABELS,
   REQUIRED_LABELS,
   SPECIAL_LANE_LABELS,
   WAIVED_LABEL_PREFIX,
@@ -159,4 +161,18 @@ describe("Domain: labels exclusion and special lanes (#123)", () => {
       expect(readyAt?.toISOString()).toBe("2026-11-05T00:00:00.000Z");
     },
   );
+
+  test("buildOpenQueueQueryParts は New-Package のみを必須とし、Validation-Completed や阻害ラベル除外を含まない", () => {
+    expect(QUEUE_POPULATION_LABELS).toEqual(["New-Package"]);
+    const parts = buildOpenQueueQueryParts("microsoft/winget-pkgs");
+    expect(parts).toEqual([
+      "repo:microsoft/winget-pkgs",
+      "is:pr",
+      "is:open",
+      "draft:false",
+      'label:"New-Package"',
+    ]);
+    expect(parts.some((p) => p.startsWith("-label:"))).toBeFalse();
+    expect(parts).not.toContain('label:"Validation-Completed"');
+  });
 });
