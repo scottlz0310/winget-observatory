@@ -61,17 +61,23 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           WINGET_TARGET_PR: ${{ inputs.target_pr || '464302' }}
           WINGET_REPOSITORY: ${{ inputs.repository || 'microsoft/winget-pkgs' }}
+          WINGET_FULL_SYNC: ${{ inputs.full_sync == true && 'true' || 'false' }}
         run: |
           echo "Target PR: $WINGET_TARGET_PR"
           echo "Repository: $WINGET_REPOSITORY"
 
-          echo "=== Running progress CLI ==="
+          echo "=== Running progress CLI (full_sync=$WINGET_FULL_SYNC) ==="
+          EXTRA_ARGS=()
+          if [ "$WINGET_FULL_SYNC" = "true" ]; then
+            EXTRA_ARGS+=(--full-sync)
+          fi
           bun run src/cli/progress.ts \
             --target-pr "$WINGET_TARGET_PR" \
             --repo "$WINGET_REPOSITORY" \
             --log-path "data/progress-history.csv" \
             --snapshot-path "data/latest-progress.json" \
-            --cache-path "data/merged-samples.jsonl"
+            --cache-path "data/merged-samples.jsonl" \
+            "${EXTRA_ARGS[@]}"
 
       # progress で蓄積されたサンプルキャッシュ・進捗データを即座に Dropbox へ同期保存
       - name: Save progress cache and metrics to Dropbox

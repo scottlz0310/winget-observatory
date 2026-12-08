@@ -25,7 +25,12 @@ import {
   orchestrateSampleCollection,
   refreshLegacyAuthorMetadata,
 } from "../domain/sample-collector";
-import { collectMergedCandidatesWithStatus } from "../domain/search-window";
+import {
+  collectMergedCandidatesWithStatus,
+  DEFAULT_INCREMENTAL_OVERLAP_HOURS,
+  mergeIncrementalCandidatesWithCache,
+  resolveCandidateScanPlan,
+} from "../domain/search-window";
 import type { ProgressHistoryRow, ProgressQueueInfo, ProgressSnapshot } from "../models/progress";
 import {
   DEFAULT_REPOSITORY,
@@ -61,6 +66,7 @@ export function parseArgs(argv: string[]): ProgressCliOptions {
   let logPath: string | undefined = process.env.WINGET_LOG_PATH;
   let snapshotPath: string | undefined = process.env.WINGET_SNAPSHOT_PATH;
   let cachePath: string | undefined = process.env.WINGET_CACHE_PATH;
+  let fullSync = false;
   let noLog = false;
   let asJson = false;
 
@@ -103,6 +109,8 @@ export function parseArgs(argv: string[]): ProgressCliOptions {
       snapshotPath = readOptionValue(argv, i++, "ファイルパス");
     } else if (arg === "--cache-path") {
       cachePath = readOptionValue(argv, i++, "ファイルパス");
+    } else if (arg === "--full-sync") {
+      fullSync = true;
     } else if (arg === "--no-log") {
       noLog = true;
     } else if (arg === "--as-json") {
@@ -124,6 +132,7 @@ export function parseArgs(argv: string[]): ProgressCliOptions {
     logPath,
     snapshotPath,
     cachePath,
+    fullSync,
     noLog,
     asJson,
   };
@@ -202,18 +211,34 @@ export async function runProgressCli(
   const sinceDate = new Date(now.getTime() - maxLookbackDays * DAY_MS);
   const overallSinceDate = new Date(now.getTime() - options.lookbackDays * DAY_MS);
 
+  const rawCache = options.cachePath ? readSampleCache(options.cachePath) : [];
+  const scanPlan = resolveCandidateScanPlan({
+    cacheEntries: rawCache,
+    sinceDate,
+    untilDate: now,
+    fullSync: options.fullSync,
+  });
+
   const candidateScan = await collectMergedCandidatesWithStatus({
     client,
     repository: options.repository,
-    since: sinceDate,
+    since: scanPlan.scanSince,
     until: now,
     targetPr: options.targetPr,
     requiredLabels: REQUIRED_LABELS,
     fetchLimit: options.fetchLimit,
   });
-  const candidates = candidateScan.items;
+  const candidates =
+    scanPlan.mode === "incremental"
+      ? mergeIncrementalCandidatesWithCache({
+          scannedCandidates: candidateScan.items,
+          cacheEntries: rawCache,
+          sinceDate,
+          untilDate: now,
+          targetPr: options.targetPr,
+        })
+      : candidateScan.items;
 
-  const rawCache = options.cachePath ? readSampleCache(options.cachePath) : [];
   const {
     samples,
     skippedCandidates,
@@ -237,7 +262,9 @@ export async function runProgressCli(
 
   if (options.cachePath) {
     const scannedCandidateNumbers = new Set(candidates.map((c) => c.number));
-    const scanComplete = candidateScan.complete && candidates.length > 0;
+    // 検索対象外キャッシュの自動パージはフル走査完了時のみ実行し、差分走査時は TTL パージのみ行う
+    const scanComplete =
+      scanPlan.mode === "full" && candidateScan.complete && candidates.length > 0;
     const retentionDays = options.cacheRetentionDays ?? DEFAULT_SAMPLE_CACHE_RETENTION_DAYS;
     const pruned = pruneSampleCache(finalCache, {
       now,
@@ -280,6 +307,11 @@ export async function runProgressCli(
     );
   }
 
+  log(
+    scanPlan.mode === "incremental"
+      ? `候補走査モード     : 差分走査（バッファ ${DEFAULT_INCREMENTAL_OVERLAP_HOURS}h・新規検索 ${candidateScan.items.length} 件 ＋ キャッシュ統合 計 ${candidates.length} 件）`
+      : `候補走査モード     : フル走査（過去 ${maxLookbackDays} 日間・検索 ${candidates.length} 件）`,
+  );
   log(
     `サンプル         : 採用 ${samples.length} 件・除外 ${skipped} 件（キャッシュ ${samples.length + skipped - fetched} 件を再利用、今回の新規取得 ${fetched} 件／予算 ${options.fetchBudget} 件）`,
   );
