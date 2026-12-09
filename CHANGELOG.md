@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.11.0] - 2026-12-09
+
 ### Added
 
 - `src/domain/chart.ts`, `scripts/pages/sections/queue-chart.ts`, `scripts/pages/template.ts`, `scripts/pages/styles.ts`: 統合時系列チャート（待ち件数の推移）に時間窓ベースの表示期間フィルタ（`直近7日 (168h)`［既定］ / `直近14日` / `全期間`）および右軸の単発スパイク保護（パーセンタイル上限キャップ＋上端クランプ `▲` マーカー＋ホバー時ツールチップでの実測値・PR 番号表示）を追加し、チャート描画セクションを `queue-chart.ts` へ分離（#196）
@@ -451,7 +453,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - Renovate 設定（`renovate.json`）
   - リポジトリドキュメント（`README.md`）
 
-[Unreleased]: https://github.com/scottlz0310/winget-observatory/compare/v0.10.0...HEAD
+[Unreleased]: https://github.com/scottlz0310/winget-observatory/compare/v0.11.0...HEAD
+[0.11.0]: https://github.com/scottlz0310/winget-observatory/compare/v0.10.0...v0.11.0
 [0.10.0]: https://github.com/scottlz0310/winget-observatory/compare/v0.9.0...v0.10.0
 [0.9.0]: https://github.com/scottlz0310/winget-observatory/compare/v0.8.0...v0.9.0
 [0.8.0]: https://github.com/scottlz0310/winget-observatory/compare/v0.7.0...v0.8.0
