@@ -11,8 +11,12 @@ import type { DepthsRow, GraphQLPrNode } from "../models/depths";
 /** 各待機ライン（健康的大底・初回提出者・未レビュー正常底）の取得・表示件数 */
 export const BOTTOM_LIST_LIMIT = 10;
 
-/** 初回提出者の底を走査する際の 1 ページあたりの取得件数（GraphQL search の上限値） */
-export const FIRST_TIMER_PAGE_SIZE = 100;
+/**
+ * 初回提出者の底を走査する際の 1 ページあたりの取得件数。
+ * FIRST_TIMER_GRAPHQL_QUERY は commits.totalCount や assignees をネスト取得するため、
+ * ピーク帯の GitHub GraphQL 10 秒タイムアウト (502) を避ける目的で 50 件に抑える。
+ */
+export const FIRST_TIMER_PAGE_SIZE = 50;
 
 /** 初回提出者の底を走査する際の探索安全上限（終端に達する前の過剰走査を防止するガード） */
 export const FIRST_TIMER_MAX_NODES = 1000;

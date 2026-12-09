@@ -19,8 +19,12 @@ import {
   FIRST_TIMER_PAGE_SIZE,
 } from "./depths-bottom-collector";
 
-/** 介入判定バッチ 1 リクエストあたりの PR 取得件数 */
-export const INTERVENTION_BATCH_SIZE = 15;
+/**
+ * 介入判定バッチ 1 リクエストあたりの PR 取得件数。
+ * 1 PR ごとに commits / assignees / reviews / comments 本文をネスト取得するため、
+ * ピーク帯の GitHub GraphQL 10 秒タイムアウト (502) を避ける目的で 10 件に抑える。
+ */
+export const INTERVENTION_BATCH_SIZE = 10;
 
 export interface InterventionFrontiersResult {
   unreviewedBottom: DepthsRow[];

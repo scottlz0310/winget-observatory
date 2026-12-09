@@ -11,11 +11,14 @@
  */
 export const RETRYABLE_STATUS_CODES = new Set([429, 502, 503, 504]);
 
+/** GitHub GraphQL API 通信の既定最大リトライ回数（初回含め計 9 回試行） */
+export const DEFAULT_MAX_RETRIES = 8;
+
 /** Retry-After 未指定のセカンダリレート制限発生時の既定最小待機時間（ミリ秒） */
 export const DEFAULT_SECONDARY_RATE_LIMIT_DELAY_MS = 60_000;
 
 /** 1 回あたりのクライアント側バックオフ待機時間の上限（ミリ秒。サーバー指定 Retry-After には適用しない） */
-export const DEFAULT_MAX_RETRY_DELAY_MS = 180_000;
+export const DEFAULT_MAX_RETRY_DELAY_MS = 60_000;
 
 /** サーバー指定 Retry-After に対して許容する最大待機予算（ミリ秒、既定: 15分） */
 export const DEFAULT_MAX_RETRY_AFTER_MS = 900_000;
@@ -122,12 +125,12 @@ export function parseRetryAfterMs(headerValue: string | null | undefined): numbe
 
 export interface GraphQLRetryOptions {
   /**
-   * 最大リトライ回数（既定: 6。初回含め計 7 回試行）。
-   * 502/503/504 で Retry-After がない場合の待機は約 2→4→8→16→32→64 秒（ジッター付き）。
+   * 最大リトライ回数（既定: 8。初回含め計 9 回試行）。
+   * 502/503/504 で Retry-After がない場合の待機は約 2→4→8→16→32→60→60→60 秒（ジッター付き、maxRetryDelayMs=60s 上限）。
    * 429・セカンダリレート制限・Retry-After 指定、maxRetryDelayMs 上限、適応的クールダウンにより実際の待機は変わる。
    * ネットワークエラー・本文受信中の切断・JSON パース失敗など、すべてのリトライ経路に同じ回数が適用される。
    * 呼び出し側はエラーを握りつぶさず再スローするため、リトライを使い切った最初の呼び出しで CLI は失敗終了する
-   * （障害時の最大待機は 1 プロセスあたり約 2〜3 分）。
+   * （障害時の最大待機は 1 プロセスあたり待機約 4 分・10 秒タイムアウト込みで約 5.5 分）。
    */
   maxRetries?: number;
   /** 初回リトライのベース待機時間（ミリ秒、既定: 2000） */
@@ -136,7 +139,7 @@ export interface GraphQLRetryOptions {
   maxJitterMs?: number;
   /** Retry-After 未指定のセカンダリレート制限発生時の最小待機時間（ミリ秒、既定: 60000） */
   secondaryRateLimitDelayMs?: number;
-  /** クライアント側バックオフ待機時間の上限（ミリ秒、既定: 180000。Retry-After は短縮しない） */
+  /** クライアント側バックオフ待機時間の上限（ミリ秒、既定: 60000。Retry-After は短縮しない） */
   maxRetryDelayMs?: number;
   /** サーバー指定 Retry-After の最大許容待機時間（ミリ秒、既定: 900000。0 以下で無制限） */
   maxRetryAfterMs?: number;
