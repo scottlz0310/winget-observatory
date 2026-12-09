@@ -215,6 +215,17 @@ export const DASHBOARD_CSS = `    :root {
       margin-bottom: 0.75rem;
       align-items: center;
     }
+    .chart-controls {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 0.5rem 1rem;
+      margin-bottom: 0.75rem;
+    }
+    .chart-controls .sample-filter-bar {
+      margin-bottom: 0;
+    }
     .sample-filter-btn {
       cursor: pointer;
       border: 1px solid var(--border-color);

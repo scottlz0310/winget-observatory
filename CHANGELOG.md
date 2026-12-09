@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- `src/domain/chart.ts`, `scripts/pages/sections/queue-chart.ts`, `scripts/pages/template.ts`, `scripts/pages/styles.ts`: 統合時系列チャート（待ち件数の推移）に時間窓ベースの表示期間フィルタ（`直近7日 (168h)`［既定］ / `直近14日` / `全期間`）および右軸の単発スパイク保護（パーセンタイル上限キャップ＋上端クランプ `▲` マーカー＋ホバー時ツールチップでの実測値・PR 番号表示）を追加し、チャート描画セクションを `queue-chart.ts` へ分離（#196）
+
 ### Changed
 
 - `src/api/retry.ts`, `src/api/github.ts`, `src/cli/depths-bottom-collector.ts`, `src/cli/depths-intervention-collector.ts`: ピーク帯（16:00 UTC 前後）の GitHub GraphQL 10 秒タイムアウト（502 Bad Gateway）対策として、既定のリトライ回数を `6 → 8`（`DEFAULT_MAX_RETRIES` として集約）、クライアント側バックオフ上限 `DEFAULT_MAX_RETRY_DELAY_MS` を `180_000ms → 60_000ms` へ調整し、ネストの重い GraphQL 取得サイズ（`FIRST_TIMER_PAGE_SIZE: 100 → 50`、`INTERVENTION_BATCH_SIZE: 15 → 10`）を軽量化

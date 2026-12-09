@@ -372,7 +372,7 @@ describe("buildDashboard: 2×2 マトリクス・主戦場ライン・最速ラ�
       expect(html).toContain("健康的大底（最古健康PR）");
       expect(html).not.toContain("現在の消化前線");
       expect(html).not.toContain("<th>消化前線 PR</th>");
-      expect(html).toContain("直近最大 120 観測点を表示");
+      expect(html).toContain("横軸は観測時刻の実時間比例で、右軸の単発スパイクは上端クリップ");
       expect(html).toContain("比較対象は直近約 7 日間 / 168 時間窓基準");
       expect(html).toContain("除外件数は、タイムライン上で Ready 条件");
       expect(html).toContain("生涯マージ1件の初回提出者（手直し・ラベル履歴を含む）");

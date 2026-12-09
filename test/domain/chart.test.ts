@@ -1,7 +1,9 @@
 import { describe, expect, test } from "bun:test";
 import {
+  CHART_WINDOW_OPTIONS,
   DUAL_CHART_HEIGHT,
   DUAL_CHART_WIDTH,
+  filterSeriesByWindow,
   renderDualAxisLineChartSvg,
   renderTimelineSvg,
   TIMELINE_HEIGHT,
@@ -235,5 +237,148 @@ describe("Domain: renderDualAxisLineChartSvg", () => {
     expect(svg).toContain("🌱 初回提出者の底 起票からの経過");
     expect(svg).toContain("👀 未アサイン前線 起票経過");
     expect(svg.match(/<polyline /g)?.length).toBe(4);
+  });
+
+  test("protectRightAxisSpikes 有効時、単発スパイクを上端クランプしつつ実測値・PR 番号をツールチップに保持する", () => {
+    const normalDays = [55, 57, 58, 59, 60, 61, 62, 63, 64, 65];
+    const rightPoints = [
+      ...normalDays.map((d, i) => ({
+        x: T0 + i * 24 * HOUR,
+        y: d,
+        tooltip: `正常底: ${d.toFixed(1)} 日 (PR #${430000 + i})`,
+      })),
+      {
+        x: T0 + 10 * 24 * HOUR,
+        y: 149.8,
+        tooltip: "正常底: 149.8 日 (PR #401162)",
+      },
+    ];
+    const series = [
+      {
+        label: "待ち件数",
+        axis: "left" as const,
+        color: "var(--primary)",
+        points: [point(0, 1500), point(240, 1450)],
+      },
+      {
+        label: "マージ正常底",
+        axis: "right" as const,
+        color: "var(--warning)",
+        points: rightPoints,
+      },
+    ];
+
+    const unprotected = renderDualAxisLineChartSvg({
+      title: "スパイク無保護",
+      series,
+      rightDecimals: 1,
+      protectRightAxisSpikes: false,
+    }) as string;
+    expect(unprotected).not.toContain('data-clamped="true"');
+    expect(unprotected).toContain("200.0");
+
+    const protectedSvg = renderDualAxisLineChartSvg({
+      title: "スパイク保護あり",
+      series,
+      rightDecimals: 1,
+      protectRightAxisSpikes: true,
+    }) as string;
+    expect(protectedSvg).toContain('data-has-clamped-points="true"');
+    expect(protectedSvg).toContain('data-clamped="true"');
+    expect(protectedSvg).toContain("▲ 上端クリップ 1 件（ホバーで実測値）");
+    expect(protectedSvg).toContain("149.8 日 (PR #401162) [上限超過]");
+    expect(protectedSvg).not.toContain(">200.0<");
+  });
+
+  test("protectRightAxisSpikes 有効でも通常レンジや緩やかな高水準推移では誤クランプしない", () => {
+    const steadyHighPoints = [110, 112, 114, 116, 118, 120, 122, 124].map((d, i) => ({
+      x: T0 + i * 24 * HOUR,
+      y: d,
+    }));
+    const svg = renderDualAxisLineChartSvg({
+      title: "高水準推移",
+      series: [
+        {
+          label: "マージ正常底",
+          axis: "right",
+          color: "var(--warning)",
+          points: steadyHighPoints,
+        },
+      ],
+      rightDecimals: 1,
+      protectRightAxisSpikes: true,
+    }) as string;
+
+    expect(svg).not.toContain('data-has-clamped-points="true"');
+    expect(svg).not.toContain('data-clamped="true"');
+  });
+
+  test("60 点を超える系列でも透過ヒットエリアのツールチップとクランプ三角マーカーを描画する", () => {
+    const manyPoints = Array.from({ length: 70 }, (_, i) => ({
+      x: T0 + i * 4 * HOUR,
+      y: i === 65 ? 150 : 60 + (i % 5),
+      tooltip: i === 65 ? "PR #401162: 150.0 日" : `点 ${i}`,
+    }));
+    const svg = renderDualAxisLineChartSvg({
+      title: "多点数チャート",
+      series: [{ label: "正常底", axis: "right", color: "orange", points: manyPoints }],
+      rightDecimals: 1,
+      protectRightAxisSpikes: true,
+    }) as string;
+
+    expect(svg).toContain('fill="transparent"');
+    expect(svg).toContain('data-clamped="true"');
+    expect(svg).toContain("PR #401162: 150.0 日 [上限超過]");
+  });
+
+  test("カスタム tooltip の特殊文字も XML エスケープする", () => {
+    const svg = renderDualAxisLineChartSvg({
+      title: "エスケープ確認",
+      series: [
+        {
+          label: "系列",
+          axis: "left",
+          color: "blue",
+          points: [
+            { x: T0, y: 10, tooltip: 'A < B & "C"' },
+            { x: T0 + HOUR, y: 20 },
+          ],
+        },
+      ],
+    }) as string;
+
+    expect(svg).toContain("A &lt; B &amp; &quot;C&quot;");
+  });
+});
+
+describe("Domain: filterSeriesByWindow", () => {
+  const DAY = 24 * HOUR;
+  const baseSeries = [
+    {
+      label: "s1",
+      axis: "left" as const,
+      color: "blue",
+      points: [
+        { x: T0, y: 100 },
+        { x: T0 + 6 * DAY, y: 90 },
+        { x: T0 + 13 * DAY, y: 80 },
+        { x: T0 + 20 * DAY, y: 70 },
+      ],
+    },
+  ];
+
+  test.each([
+    ["7d", 7 * DAY, [80, 70]],
+    ["14d", 14 * DAY, [90, 80, 70]],
+    ["all", null, [100, 90, 80, 70]],
+    ["0ms（無効）", 0, []],
+    ["NaN（無効）", Number.NaN, []],
+  ])("時間窓 %s で最新時刻基準に正しくフィルタする", (_label, durationMs, expectedYs) => {
+    const filtered = filterSeriesByWindow(baseSeries, durationMs);
+    expect(filtered[0].points.map((p) => p.y)).toEqual(expectedYs);
+  });
+
+  test("CHART_WINDOW_OPTIONS が 7d / 14d / all の 3 期間を定義している", () => {
+    expect(CHART_WINDOW_OPTIONS.map((o) => o.key)).toEqual(["7d", "14d", "all"]);
   });
 });

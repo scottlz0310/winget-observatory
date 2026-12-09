@@ -564,6 +564,84 @@ describe("generateDashboardHtml", () => {
     expect(singleSideSection).toContain("🌱 マージ正常底（初回提出者のみ）起票経過");
   });
 
+  test("統合時系列チャートは期間ウィンドウ切替（7d/14d/all）と右軸スパイク保護（クランプ＋PR番号ツールチップ）を描画する", () => {
+    const latestMs = Date.parse("2026-12-09T04:00:00Z");
+    const healthyFrontierSamples = [
+      // 18 日前（全期間のみに含まれる）
+      { timestampMs: latestMs - 18 * DAY_MS, pr: 420001, createdMs: latestMs - 78 * DAY_MS },
+      // 10 日前（14d / all に含まれる）
+      { timestampMs: latestMs - 10 * DAY_MS, pr: 425001, createdMs: latestMs - 70 * DAY_MS },
+      // 直近 7 日内の通常点（5 点以上）＋単発スパイク 1 点（#401162・149.8 日）
+      ...[6, 5, 4, 3, 2, 1].map((daysAgo, i) => ({
+        timestampMs: latestMs - daysAgo * DAY_MS,
+        pr: 430000 + i,
+        createdMs: latestMs - (daysAgo + 60) * DAY_MS,
+      })),
+      {
+        timestampMs: latestMs - 0.5 * DAY_MS,
+        pr: 401162,
+        createdMs: latestMs - (0.5 + 149.8) * DAY_MS,
+      },
+      {
+        timestampMs: latestMs,
+        pr: 431000,
+        createdMs: latestMs - 61 * DAY_MS,
+      },
+    ];
+    const firstTimerFrontierSamples = healthyFrontierSamples.map((s) => ({
+      ...s,
+      pr: s.pr === 401162 ? 401162 : s.pr + 1000,
+    }));
+
+    const html = generateDashboardHtml({
+      progress: null,
+      depths: null,
+      csvRows: [],
+      healthyFrontierSamples,
+      firstTimerFrontierSamples,
+    });
+
+    expect(html).toContain('data-chart-window="7d"');
+    expect(html).toContain('data-chart-window="14d"');
+    expect(html).toContain('data-chart-window="all"');
+    // デフォルトは 7d がアクティブ
+    expect(html).toContain('data-chart-window="7d" aria-pressed="true"');
+    expect(html).toContain('data-chart-window="14d" aria-pressed="false"');
+
+    const allPopSection = html
+      .split('data-chart-view="all"')[1]
+      .split('data-chart-view="first-timer"')[0];
+    const view7d = allPopSection
+      .split('data-chart-window-view="7d"')[1]
+      .split('data-chart-window-view="14d"')[0];
+    const viewAll = allPopSection.split('data-chart-window-view="all"')[1];
+
+    // 7d ビューには 18 日前の PR #420001 が入らず、all ビューには含まれる
+    expect(view7d).not.toContain("PR #420001");
+    expect(viewAll).toContain("PR #420001");
+    // スパイク点 #401162 が上端クランプされ、実測値と PR 番号がツールチップに残る
+    expect(view7d).toContain('data-clamped="true"');
+    expect(view7d).toContain("149.8 日 (PR #401162) [上限超過]");
+  });
+
+  test("直近 7 日内に観測が 2 点未満の疎な履歴では、描画可能な最短期間（all）へ自動で初期選択フォールバックする", () => {
+    const latestMs = Date.parse("2026-12-09T04:00:00Z");
+    const html = generateDashboardHtml({
+      progress: null,
+      depths: null,
+      csvRows: [],
+      healthyFrontierSamples: [
+        { timestampMs: latestMs - 20 * DAY_MS, pr: 420001, createdMs: latestMs - 80 * DAY_MS },
+        { timestampMs: latestMs, pr: 430001, createdMs: latestMs - 60 * DAY_MS },
+      ],
+      firstTimerFrontierSamples: [],
+    });
+
+    expect(html).toContain('data-chart-window="7d" aria-pressed="false"');
+    expect(html).toContain('data-chart-window="all" aria-pressed="true"');
+    expect(html).toContain('<div data-chart-window-view="all"><div class="card chart-card"');
+  });
+
   test("マージ前線の初回提出者ビューは全体窓（30日）外・初回提出者窓（90日）内の採用例を FirstTimerSamples から描画し 0 件表示にならない", () => {
     const now = new Date("2026-11-20T00:00:00Z");
     const merged45DaysAgo = "2026-10-06T00:00:00Z";
