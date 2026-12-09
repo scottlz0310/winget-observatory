@@ -9,7 +9,26 @@ export interface ChartPoint {
   /** 時刻（UTC ミリ秒） */
   x: number;
   y: number;
+  /** ホバー時のツールチップ文字列（省略時は時刻と値から自動生成） */
+  tooltip?: string;
 }
+
+export type ChartWindowKey = "7d" | "14d" | "all";
+
+export interface ChartWindowOption {
+  key: ChartWindowKey;
+  label: string;
+  /** 対象時間幅（ミリ秒）。null は全期間 */
+  durationMs: number | null;
+}
+
+export const CHART_WINDOW_OPTIONS: readonly ChartWindowOption[] = [
+  { key: "7d", label: "直近7日 (168h)", durationMs: 7 * DAY_MS },
+  { key: "14d", label: "直近14日", durationMs: 14 * DAY_MS },
+  { key: "all", label: "全期間", durationMs: null },
+];
+
+export const DEFAULT_CHART_WINDOW: ChartWindowKey = "7d";
 
 export interface ChartSeries {
   label: string;
@@ -37,12 +56,57 @@ export interface DualAxisLineChartOptions {
   rightAxisLabel?: string;
   leftDecimals?: number;
   rightDecimals?: number;
+  /** 右軸の単発スパイク（極端な外れ値）をパーセンタイル基準で上端クランプするか（既定: false） */
+  protectRightAxisSpikes?: boolean;
 }
 
 const Y_TICKS = 4;
 const X_TICKS = 3;
 /** 点（マーカー）を描くのは、系列の点数がこれ以下のときだけ（多いと線が潰れる） */
 const MAX_MARKED_POINTS = 60;
+/** 右軸スパイク保護（パーセンタイル上限キャップ）を適用する最小点数 */
+const SPIKE_PROTECTION_MIN_POINTS = 5;
+const SPIKE_P90_MULTIPLIER = 1.35;
+const SPIKE_MEDIAN_MULTIPLIER = 1.5;
+
+/**
+ * 系列リストを最新時刻（または指定基準時刻）から durationMs 以内の点に絞り込む。
+ * durationMs が null の場合は全期間としてそのまま返す。
+ */
+export function filterSeriesByWindow<T extends ChartSeries>(
+  series: readonly T[],
+  durationMs: number | null,
+  anchorMs?: number,
+): T[] {
+  if (durationMs === null) {
+    return [...series];
+  }
+  if (!Number.isFinite(durationMs) || durationMs <= 0) {
+    return series.map((s) => ({ ...s, points: [] }));
+  }
+
+  let resolvedAnchor = anchorMs;
+  if (resolvedAnchor === undefined || !Number.isFinite(resolvedAnchor)) {
+    let maxX = Number.NEGATIVE_INFINITY;
+    for (const s of series) {
+      for (const p of s.points) {
+        if (Number.isFinite(p.x) && p.x > maxX) {
+          maxX = p.x;
+        }
+      }
+    }
+    if (!Number.isFinite(maxX)) {
+      return [...series];
+    }
+    resolvedAnchor = maxX;
+  }
+
+  const cutoffMs = resolvedAnchor - durationMs;
+  return series.map((s) => ({
+    ...s,
+    points: s.points.filter((p) => Number.isFinite(p.x) && p.x >= cutoffMs),
+  }));
+}
 
 /** 1・2・5 × 10^n のうち、目標の刻み幅以上で最小のもの */
 function niceStep(rawStep: number): number {
@@ -79,19 +143,57 @@ export const DUAL_CHART_WIDTH = 640;
 export const DUAL_CHART_HEIGHT = 280;
 const DUAL_MARGIN = { left: 56, right: 56, top: 58, bottom: 34 };
 
-function computeAxisBounds(points: ChartPoint[], requestedDecimals?: number) {
+function computePercentile(sorted: readonly number[], p: number): number {
+  const index = (sorted.length - 1) * p;
+  const lower = Math.floor(index);
+  const upper = Math.ceil(index);
+  if (lower === upper) return sorted[lower];
+  return sorted[lower] + (sorted[upper] - sorted[lower]) * (index - lower);
+}
+
+function computeAxisBounds(
+  points: ChartPoint[],
+  requestedDecimals?: number,
+  protectSpikes = false,
+) {
   if (points.length === 0) {
     return { yMin: 0, yMax: 10, step: 2.5, decimals: 0 };
   }
-  const yDataMin = Math.min(...points.map((p) => p.y));
-  const yDataMax = Math.max(...points.map((p) => p.y));
-  const span = yDataMax - yDataMin;
-  const pad = span === 0 ? Math.max(Math.abs(yDataMax) * 0.05, 1) : span * 0.1;
+  const ys = points.map((p) => p.y);
+  const yDataMin = Math.min(...ys);
+  const yDataMax = Math.max(...ys);
+
+  let yUpper = yDataMax;
+  if (protectSpikes && ys.length >= SPIKE_PROTECTION_MIN_POINTS) {
+    const sorted = [...ys].sort((a, b) => a - b);
+    const median = computePercentile(sorted, 0.5);
+    const p90 = computePercentile(sorted, 0.9);
+    const capCandidate = Math.max(p90 * SPIKE_P90_MULTIPLIER, median * SPIKE_MEDIAN_MULTIPLIER);
+    if (capCandidate > 0 && yDataMax > capCandidate) {
+      yUpper = Math.max(capCandidate, yDataMin);
+    }
+  }
+
+  const span = yUpper - yDataMin;
+  const pad = span === 0 ? Math.max(Math.abs(yUpper) * 0.05, 1) : span * 0.1;
   const step = niceStep((span + pad * 2) / Y_TICKS);
   const yMin = Math.floor((yDataMin - pad) / step) * step;
-  const yMax = Math.ceil((yDataMax + pad) / step) * step;
+  const yMax = Math.ceil((yUpper + pad) / step) * step;
   const decimals = requestedDecimals ?? Math.max(0, Math.ceil(-Math.log10(step) - 1e-9));
   return { yMin, yMax, step, decimals };
+}
+
+function buildPointTooltip(
+  point: ChartPoint,
+  seriesLabel: string,
+  decimals: number,
+  clamped: boolean,
+): string {
+  const suffix = clamped ? " [上限超過]" : "";
+  if (point.tooltip) {
+    return point.tooltip.includes("[上限超過]") ? point.tooltip : `${point.tooltip}${suffix}`;
+  }
+  return `${formatXTick(point.x)} JST / ${seriesLabel}: ${formatYTick(point.y, decimals)}${suffix}`;
 }
 
 /**
@@ -118,8 +220,12 @@ export function renderDualAxisLineChartSvg(options: DualAxisLineChartOptions): s
   const leftPoints = series.filter((s) => s.axis === "left").flatMap((s) => s.points);
   const rightPoints = series.filter((s) => s.axis === "right").flatMap((s) => s.points);
 
-  const leftBounds = computeAxisBounds(leftPoints, options.leftDecimals);
-  const rightBounds = computeAxisBounds(rightPoints, options.rightDecimals);
+  const leftBounds = computeAxisBounds(leftPoints, options.leftDecimals, false);
+  const rightBounds = computeAxisBounds(
+    rightPoints,
+    options.rightDecimals,
+    Boolean(options.protectRightAxisSpikes),
+  );
 
   const plotW = DUAL_CHART_WIDTH - DUAL_MARGIN.left - DUAL_MARGIN.right;
   const plotH = DUAL_CHART_HEIGHT - DUAL_MARGIN.top - DUAL_MARGIN.bottom;
@@ -170,21 +276,46 @@ export function renderDualAxisLineChartSvg(options: DualAxisLineChartOptions): s
     return `<text x="${num(DUAL_MARGIN.left + ratio * plotW)}" y="${DUAL_CHART_HEIGHT - 10}" text-anchor="${anchor}" style="fill: var(--text-muted)" font-size="11">${xmlEscape(formatXTick(xMin + (xMax - xMin) * ratio))}</text>`;
   }).join("");
 
+  let clampedCount = 0;
   const lines = series
     .map((s) => {
-      const py = s.axis === "left" ? pyLeft : pyRight;
-      const coords = s.points.map((p) => `${num(px(p.x))},${num(py(p.y))}`).join(" ");
+      const isRight = s.axis === "right";
+      const py = isRight ? pyRight : pyLeft;
+      const bounds = isRight ? rightBounds : leftBounds;
+      const canClamp = isRight && Boolean(options.protectRightAxisSpikes);
       const strokeW = s.strokeWidth ?? 2;
       const dash = s.strokeDasharray ? ` stroke-dasharray="${xmlEscape(s.strokeDasharray)}"` : "";
-      const markers =
-        s.points.length <= MAX_MARKED_POINTS
-          ? s.points
-              .map(
-                (p) =>
-                  `<circle cx="${num(px(p.x))}" cy="${num(py(p.y))}" r="${num(strokeW + 0.5)}" style="fill: ${xmlEscape(s.color)}" />`,
-              )
-              .join("")
-          : "";
+      const showVisibleCircles = s.points.length <= MAX_MARKED_POINTS;
+
+      const coords = s.points
+        .map((p) => {
+          const plottedY = canClamp && p.y > bounds.yMax ? bounds.yMax : p.y;
+          return `${num(px(p.x))},${num(py(plottedY))}`;
+        })
+        .join(" ");
+
+      const markers = s.points
+        .map((p) => {
+          const isClamped = canClamp && p.y > bounds.yMax;
+          const x = px(p.x);
+          const y = py(isClamped ? bounds.yMax : p.y);
+          const tip = xmlEscape(buildPointTooltip(p, s.label, bounds.decimals, isClamped));
+
+          if (isClamped) {
+            clampedCount += 1;
+            const halfW = 4.5;
+            const topY = y - 5;
+            const bottomY = y + 3.5;
+            const triPoints = `${num(x)},${num(topY)} ${num(x - halfW)},${num(bottomY)} ${num(x + halfW)},${num(bottomY)}`;
+            return `<polygon points="${triPoints}" data-clamped="true" style="fill: var(--danger); stroke: var(--card-bg); stroke-width: 1;"><title>${tip}</title></polygon>`;
+          }
+          if (showVisibleCircles) {
+            return `<circle cx="${num(x)}" cy="${num(y)}" r="${num(strokeW + 0.5)}" style="fill: ${xmlEscape(s.color)}"><title>${tip}</title></circle>`;
+          }
+          return `<circle cx="${num(x)}" cy="${num(y)}" r="5" fill="transparent"><title>${tip}</title></circle>`;
+        })
+        .join("");
+
       return `<polyline points="${coords}" fill="none" stroke-width="${strokeW}"${dash} stroke-linejoin="round" style="stroke: ${xmlEscape(s.color)}" />${markers}`;
     })
     .join("");
@@ -214,8 +345,14 @@ export function renderDualAxisLineChartSvg(options: DualAxisLineChartOptions): s
   const legend =
     renderLegendRow(leftS, 14, DUAL_MARGIN.left) + renderLegendRow(rightS, 32, DUAL_MARGIN.left);
 
+  const clampedAttr = clampedCount > 0 ? ' data-has-clamped-points="true"' : "";
+  const clampedNote =
+    clampedCount > 0
+      ? `<text x="${num(DUAL_CHART_WIDTH / 2)}" y="${DUAL_MARGIN.top - 8}" text-anchor="middle" font-size="10" font-weight="600" style="fill: var(--danger)">▲ 上端クリップ ${clampedCount} 件（ホバーで実測値）</text>`
+      : "";
+
   const title = xmlEscape(options.title);
-  return `<svg viewBox="0 0 ${DUAL_CHART_WIDTH} ${DUAL_CHART_HEIGHT}" role="img" aria-label="${title}" style="width: 100%; height: auto; display: block;"><title>${title}</title>${yGrid}${axisHeaders}${xLabels}${lines}${legend}</svg>`;
+  return `<svg viewBox="0 0 ${DUAL_CHART_WIDTH} ${DUAL_CHART_HEIGHT}" role="img" aria-label="${title}"${clampedAttr} style="width: 100%; height: auto; display: block;"><title>${title}</title>${yGrid}${axisHeaders}${xLabels}${lines}${legend}${clampedNote}</svg>`;
 }
 
 export interface TimelineMarker {

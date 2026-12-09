@@ -1,11 +1,7 @@
 // チャート SVG 生成と各セクションを統合してダッシュボード HTML 全文を生成する純粋関数モジュール
 
 import { DEFAULT_REPOSITORY, DEFAULT_TARGET_PR } from "../../src/cli/args";
-import {
-  type DualAxisSeries,
-  renderDualAxisLineChartSvg,
-  renderTimelineSvg,
-} from "../../src/domain/chart";
+import { renderTimelineSvg } from "../../src/domain/chart";
 import {
   calculateDashboardMetrics,
   formatDeltaBadge,
@@ -31,6 +27,7 @@ import {
   renderKpiGridSection,
   renderTriageFlowSection,
 } from "./sections/hero-and-kpi";
+import { renderQueueChartSection } from "./sections/queue-chart";
 import {
   renderFirstTimerFastestRankingSection,
   renderSamplesSection,
@@ -43,38 +40,6 @@ import {
 import { renderWaitlineMatrixSection } from "./sections/waitline-matrix";
 import { DASHBOARD_CSS } from "./styles";
 import type { DashboardRenderInput } from "./types";
-
-/** チャートに載せる観測の最大数（直近のものを使う） */
-const CHART_MAX_POINTS = 120;
-
-const CHART_FILTER_INLINE_SCRIPT = `<script>
-(() => {
-  for (const section of document.querySelectorAll("[data-chart-section]")) {
-    const buttons = section.querySelectorAll("[data-chart-filter]");
-    const views = section.querySelectorAll("[data-chart-view]");
-    for (const btn of buttons) {
-      btn.addEventListener("click", () => {
-        const mode = btn.getAttribute("data-chart-filter") || "all";
-        for (const b of buttons) {
-          const active = b === btn;
-          b.classList.toggle("is-active", active);
-          b.setAttribute("aria-pressed", active ? "true" : "false");
-        }
-        for (const v of views) {
-          v.style.display = v.getAttribute("data-chart-view") === mode ? "" : "none";
-        }
-      });
-    }
-  }
-})();
-</script>`;
-
-/** チャートを載せるカード。描画できるだけの観測が無いときは理由を示す */
-function renderChartCard(svg: string | null): string {
-  return `<div class="card chart-card" style="margin-bottom: 1.5rem;">${
-    svg ?? `<div class="card-subtext">観測が 2 件以上たまると推移を表示します</div>`
-  }</div>`;
-}
 
 /** 観測データと履歴からダッシュボード HTML 全文を生成する純粋関数 */
 export function generateDashboardHtml(input: DashboardRenderInput): string {
@@ -116,111 +81,12 @@ export function generateDashboardHtml(input: DashboardRenderInput): string {
   });
   const behindDeltaBadge = formatDeltaBadge(metrics.latestDelta.behindDelta);
 
-  const chartRecords = historyRecords.slice(-CHART_MAX_POINTS);
-  const baseLeftSeries: DualAxisSeries[] = [
-    {
-      label: "作成順の待ち件数",
-      axis: "left",
-      color: "var(--primary)",
-      strokeWidth: 2.5,
-      points: chartRecords.map((r) => ({ x: r.timestampMs, y: r.totalAhead })),
-    },
-    {
-      label: "更新順の順位（参考）",
-      axis: "left",
-      color: "var(--text-muted)",
-      strokeWidth: 1.5,
-      strokeDasharray: "4 2",
-      points: chartRecords.map((r) => ({ x: r.timestampMs, y: r.activeAhead })),
-    },
-  ];
-
-  const healthySeries: DualAxisSeries | null =
-    healthyFrontierSamples.length > 0
-      ? {
-          label: "⚓ マージ正常底（健康的大底）起票経過",
-          axis: "right",
-          color: "var(--warning)",
-          strokeWidth: 2.5,
-          points: healthyFrontierSamples
-            .slice(-CHART_MAX_POINTS)
-            .map((s) => ({ x: s.timestampMs, y: (s.timestampMs - s.createdMs) / DAY_MS })),
-        }
-      : null;
-
-  const firstTimerSeries: DualAxisSeries | null =
-    firstTimerFrontierSamples.length > 0
-      ? {
-          label: "🌱 マージ正常底（初回提出者のみ）起票経過",
-          axis: "right",
-          color: "var(--success)",
-          strokeWidth: 2.5,
-          points: firstTimerFrontierSamples
-            .slice(-CHART_MAX_POINTS)
-            .map((s) => ({ x: s.timestampMs, y: (s.timestampMs - s.createdMs) / DAY_MS })),
-        }
-      : null;
-
-  const mainstreamSeries: DualAxisSeries | null =
-    mainstreamFrontierSamples.length > 0
-      ? {
-          label: "👀 初動前線（主戦場ライン・初回提出者 7日介入中央値）",
-          axis: "right",
-          color: "#0ea5e9",
-          strokeWidth: 2.5,
-          points: mainstreamFrontierSamples
-            .slice(-CHART_MAX_POINTS)
-            .map((s) => ({ x: s.timestampMs, y: (s.timestampMs - s.createdMs) / DAY_MS })),
-        }
-      : null;
-
-  const allChartSeries: DualAxisSeries[] = [
-    ...baseLeftSeries,
-    ...(healthySeries ? [healthySeries] : firstTimerSeries ? [firstTimerSeries] : []),
-    ...(mainstreamSeries ? [mainstreamSeries] : []),
-  ];
-  const firstTimerChartSeries: DualAxisSeries[] = [
-    ...baseLeftSeries,
-    ...(firstTimerSeries ? [firstTimerSeries] : []),
-    ...(mainstreamSeries ? [mainstreamSeries] : []),
-  ];
-
-  const queueChartAll = renderDualAxisLineChartSvg({
-    title: "待ち件数と正常底の推移（統合時系列チャート）",
-    leftAxisLabel: "待ち件数",
-    rightAxisLabel: "正常底の起票経過（日）",
-    series: allChartSeries,
-    rightDecimals: 1,
+  const queueChartSectionHtml = renderQueueChartSection({
+    historyRecords,
+    healthyFrontierSamples,
+    firstTimerFrontierSamples,
+    mainstreamFrontierSamples,
   });
-  const queueChartFirstTimer =
-    healthySeries !== null && firstTimerSeries !== null
-      ? renderDualAxisLineChartSvg({
-          title: "待ち件数と正常底の推移（統合時系列チャート・初回提出者のみ）",
-          leftAxisLabel: "待ち件数",
-          rightAxisLabel: "正常底の起票経過（日）",
-          series: firstTimerChartSeries,
-          rightDecimals: 1,
-        })
-      : null;
-
-  const hasChartPopulationToggle = queueChartAll !== null && queueChartFirstTimer !== null;
-  const fallbackQueueChart =
-    queueChartAll ??
-    queueChartFirstTimer ??
-    (healthySeries !== null && firstTimerSeries !== null
-      ? renderDualAxisLineChartSvg({
-          title: "待ち件数と正常底の推移（統合時系列チャート）",
-          leftAxisLabel: "待ち件数",
-          rightAxisLabel: "正常底の起票経過（日）",
-          series: [
-            ...baseLeftSeries,
-            healthySeries,
-            firstTimerSeries,
-            ...(mainstreamSeries ? [mainstreamSeries] : []),
-          ],
-          rightDecimals: 1,
-        })
-      : null);
 
   const parsedTargetCreatedMs = depths?.TargetPr?.CreatedAt
     ? Date.parse(depths.TargetPr.CreatedAt)
@@ -299,27 +165,7 @@ ${DASHBOARD_CSS}
     </div>
 
     <div class="dashboard-split dashboard-split--chart-exit">
-      <section data-chart-section>
-        <h2 class="section-title">📉 待ち件数の推移（キュー推移と正常底の進行の統合時系列）</h2>
-        <p class="section-note">
-          左軸は基準 PR より前の待ち件数（作成順の待ち件数・更新順の順位）、右軸は各待機ラインの起票経過日数（⚓ マージ正常底・全体 ／ 🌱 マージ正常底・初回提出者のみ、👀 初動前線・初回提出者 7日介入中央値）です（直近最大 ${CHART_MAX_POINTS} 観測点を表示）。
-        </p>
-        ${
-          hasChartPopulationToggle
-            ? `<div class="sample-filter-bar" role="group" aria-label="統合時系列チャートの右軸母集団フィルタ">
-          <button type="button" class="sample-filter-btn is-active" data-chart-filter="all" aria-pressed="true">
-            ⚓ 全体（健康的大底）
-          </button>
-          <button type="button" class="sample-filter-btn" data-chart-filter="first-timer" aria-pressed="false">
-            🌱 初回提出者のみ
-          </button>
-        </div>
-        <div data-chart-view="all">${renderChartCard(queueChartAll)}</div>
-        <div data-chart-view="first-timer" style="display: none;">${renderChartCard(queueChartFirstTimer)}</div>
-        ${CHART_FILTER_INLINE_SCRIPT}`
-            : renderChartCard(fallbackQueueChart)
-        }
-      </section>
+      ${queueChartSectionHtml}
 
       <section>${renderExitBreakdownSection(exitBreakdown)}</section>
     </div>
