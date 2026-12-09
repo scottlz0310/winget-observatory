@@ -3,6 +3,8 @@ import {
   calculateBackoffDelay,
   computeRetryMinDelayMs,
   DEFAULT_MAX_INTERVENTION_EXTRA_PAGES,
+  DEFAULT_MAX_RETRIES,
+  DEFAULT_MAX_RETRY_DELAY_MS,
   GET_PULL_REQUEST_DETAILS_QUERY,
   GET_PULL_REQUEST_TIMELINE_QUERY,
   GET_PULL_REQUEST_VIEW_QUERY,
@@ -33,6 +35,8 @@ import {
   resolvePrInterventionWithPaging as directResolvePrInterventionWithPaging,
 } from "../../src/api/intervention-paging";
 import {
+  DEFAULT_MAX_RETRIES as DIRECT_DEFAULT_MAX_RETRIES,
+  DEFAULT_MAX_RETRY_DELAY_MS as DIRECT_DEFAULT_MAX_RETRY_DELAY_MS,
   RETRYABLE_STATUS_CODES as DIRECT_RETRYABLE_STATUS_CODES,
   GitHubApiError as DirectGitHubApiError,
   GitHubGraphQLError as DirectGitHubGraphQLError,
@@ -175,18 +179,18 @@ describe("API: GitHubApiClient (graphql & retry)", () => {
       expect(sleepDelays.length).toBe(2);
       expect(warnLogs.length).toBe(2);
       expect(warnLogs[0]).toContain("status: 502");
-      expect(warnLogs[0]).toContain("リトライ 1/6");
+      expect(warnLogs[0]).toContain("リトライ 1/8");
       expect(warnLogs[1]).toContain("status: 502");
-      expect(warnLogs[1]).toContain("リトライ 2/6");
+      expect(warnLogs[1]).toContain("リトライ 2/8");
     });
 
-    test("既定では 502 が 6 回続いても 7 回目の試行で成功する（最大 6 回リトライ）", async () => {
+    test("既定では 502 が 8 回続いても 9 回目の試行で成功する（最大 8 回リトライ・上限 60 秒キャップ）", async () => {
       let attempts = 0;
       const sleepDelays: number[] = [];
 
       const mockFetch = async (): Promise<Response> => {
         attempts++;
-        if (attempts <= 6) {
+        if (attempts <= 8) {
           return new Response("Bad Gateway", { status: 502 });
         }
         return new Response(JSON.stringify({ data: { test: "success" } }), {
@@ -199,7 +203,6 @@ describe("API: GitHubApiClient (graphql & retry)", () => {
         token: "dummy-token",
         fetch: mockFetch,
         retry: {
-          baseDelayMs: 10,
           maxJitterMs: 0,
           adaptiveCooldownMs: 0,
           sleep: async (ms) => {
@@ -211,11 +214,11 @@ describe("API: GitHubApiClient (graphql & retry)", () => {
 
       const result = await client.graphql<{ test: string }>("query { test }");
       expect(result).toEqual({ test: "success" });
-      expect(attempts).toBe(7);
-      expect(sleepDelays).toEqual([10, 20, 40, 80, 160, 320]);
+      expect(attempts).toBe(9);
+      expect(sleepDelays).toEqual([2000, 4000, 8000, 16000, 32000, 60000, 60000, 60000]);
     });
 
-    test("既定のリトライ上限（最大6回、計7回試行）を超過した場合は最後のエラーをスローする", async () => {
+    test("既定のリトライ上限（最大8回、計9回試行）を超過した場合は最後のエラーをスローする", async () => {
       let attempts = 0;
       const sleepDelays: number[] = [];
       const warnLogs: string[] = [];
@@ -242,10 +245,10 @@ describe("API: GitHubApiClient (graphql & retry)", () => {
       });
 
       await expect(client.graphql("query { test }")).rejects.toThrow("(502)");
-      expect(attempts).toBe(7);
-      expect(sleepDelays).toEqual([10, 20, 40, 80, 160, 320]);
-      expect(warnLogs.length).toBe(6);
-      expect(warnLogs[5]).toContain("リトライ 6/6");
+      expect(attempts).toBe(9);
+      expect(sleepDelays).toEqual([10, 20, 40, 80, 160, 320, 640, 1280]);
+      expect(warnLogs.length).toBe(8);
+      expect(warnLogs[7]).toContain("リトライ 8/8");
     });
 
     test("502 が連続してリトライ上限（最大3回、計4回試行）を超過した場合はエラーをスローする", async () => {
@@ -493,7 +496,7 @@ describe("API: GitHubApiClient (graphql & retry)", () => {
           retry: {
             baseDelayMs: 2000,
             maxJitterMs: 0,
-            // 既定の maxRetryDelayMs (180000ms) より長い Retry-After: 600s を検証
+            // 既定の maxRetryDelayMs (60000ms) より長い Retry-After: 600s を検証
             sleep: async (ms) => {
               sleepDelays.push(ms);
               nowSec += Math.ceil(ms / 1000);
@@ -663,7 +666,7 @@ describe("API: GitHubApiClient (graphql & retry)", () => {
       expect(attempts).toBe(2);
       expect(sleepDelays).toEqual([5]);
       expect(warnLogs[0]).toContain("ECONNRESET in body stream");
-      expect(warnLogs[0]).toContain("リトライ 1/6");
+      expect(warnLogs[0]).toContain("リトライ 1/8");
     });
 
     test("200 応答の本文受信中の接続切断が上限超過した場合はエラーをスローする", async () => {
@@ -748,7 +751,7 @@ describe("API: GitHubApiClient (graphql & retry)", () => {
         expect(sleepDelays).toEqual([10]);
         expect(warnLogs.length).toBe(1);
         expect(warnLogs[0]).toContain("JSON パースに失敗しました");
-        expect(warnLogs[0]).toContain("リトライ 1/6");
+        expect(warnLogs[0]).toContain("リトライ 1/8");
       },
     );
 
@@ -826,7 +829,7 @@ describe("API: GitHubApiClient (graphql & retry)", () => {
       expect(sleepDelays).toEqual([5]);
       expect(warnLogs.length).toBe(1);
       expect(warnLogs[0]).toContain("connect ECONNRESET");
-      expect(warnLogs[0]).toContain("リトライ 1/6");
+      expect(warnLogs[0]).toContain("リトライ 1/8");
     });
 
     test("ネットワークエラーが継続して上限超過した場合は最後のエラーをスローする", async () => {
@@ -1138,6 +1141,10 @@ describe("API: GitHubApiClient (graphql & retry)", () => {
       expect(FIRST_TIMER_GRAPHQL_QUERY).toContain("authorAssociation");
 
       expect(RETRYABLE_STATUS_CODES).toBe(DIRECT_RETRYABLE_STATUS_CODES);
+      expect(DEFAULT_MAX_RETRIES).toBe(DIRECT_DEFAULT_MAX_RETRIES);
+      expect(DEFAULT_MAX_RETRIES).toBe(8);
+      expect(DEFAULT_MAX_RETRY_DELAY_MS).toBe(DIRECT_DEFAULT_MAX_RETRY_DELAY_MS);
+      expect(DEFAULT_MAX_RETRY_DELAY_MS).toBe(60_000);
       expect(isRetryableStatusCode).toBe(directIsRetryableStatusCode);
       expect(calculateBackoffDelay).toBe(directCalculateBackoffDelay);
       expect(parseRetryAfterMs).toBe(directParseRetryAfterMs);

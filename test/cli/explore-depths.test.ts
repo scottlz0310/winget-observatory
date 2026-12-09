@@ -1112,11 +1112,13 @@ describe("CLI: explore-depths コレクタ分割互換 re-export", () => {
   test("分離された各コレクタモジュールのエクスポートと explore-depths.ts の互換 re-export が完全一致する", () => {
     expect(BOTTOM_LIST_LIMIT).toBe(DIRECT_BOTTOM_LIST_LIMIT);
     expect(FIRST_TIMER_PAGE_SIZE).toBe(DIRECT_FIRST_TIMER_PAGE_SIZE);
+    expect(FIRST_TIMER_PAGE_SIZE).toBe(50);
     expect(FIRST_TIMER_MAX_NODES).toBe(DIRECT_FIRST_TIMER_MAX_NODES);
     expect(fetchHealthyBottoms).toBe(directFetchHealthyBottoms);
     expect(fetchFirstTimerBottom).toBe(directFetchFirstTimerBottom);
 
     expect(INTERVENTION_BATCH_SIZE).toBe(DIRECT_INTERVENTION_BATCH_SIZE);
+    expect(INTERVENTION_BATCH_SIZE).toBe(10);
     expect(fetchInterventionFrontiers).toBe(directFetchInterventionFrontiers);
 
     expect(MAINSTREAM_SEARCH_PAGE_SIZE).toBe(DIRECT_MAINSTREAM_SEARCH_PAGE_SIZE);

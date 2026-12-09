@@ -49,6 +49,7 @@ import {
   computeRetryMinDelayMs,
   DEFAULT_ADAPTIVE_COOLDOWN_MS,
   DEFAULT_ADAPTIVE_COOLDOWN_REQUESTS,
+  DEFAULT_MAX_RETRIES,
   DEFAULT_MAX_RETRY_AFTER_MS,
   DEFAULT_MAX_RETRY_DELAY_MS,
   DEFAULT_SECONDARY_RATE_LIMIT_DELAY_MS,
@@ -83,6 +84,7 @@ export {
   DEFAULT_ADAPTIVE_COOLDOWN_MS,
   DEFAULT_ADAPTIVE_COOLDOWN_REQUESTS,
   DEFAULT_MAX_INTERVENTION_EXTRA_PAGES,
+  DEFAULT_MAX_RETRIES,
   DEFAULT_MAX_RETRY_AFTER_MS,
   DEFAULT_MAX_RETRY_DELAY_MS,
   DEFAULT_SECONDARY_RATE_LIMIT_DELAY_MS,
@@ -172,7 +174,7 @@ export class GitHubApiClient {
     this.token = options.token ?? process.env.GITHUB_TOKEN ?? process.env.GH_TOKEN ?? undefined;
     this.baseUrl = options.baseUrl ?? "https://api.github.com";
     this.fetchFn = options.fetch ?? globalThis.fetch;
-    this.maxRetries = options.retry?.maxRetries ?? 6;
+    this.maxRetries = options.retry?.maxRetries ?? DEFAULT_MAX_RETRIES;
     this.baseDelayMs = options.retry?.baseDelayMs ?? 2000;
     this.maxJitterMs = options.retry?.maxJitterMs ?? 500;
     this.secondaryRateLimitDelayMs =

@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- `src/api/retry.ts`, `src/api/github.ts`, `src/cli/depths-bottom-collector.ts`, `src/cli/depths-intervention-collector.ts`: ピーク帯（16:00 UTC 前後）の GitHub GraphQL 10 秒タイムアウト（502 Bad Gateway）対策として、既定のリトライ回数を `6 → 8`（`DEFAULT_MAX_RETRIES` として集約）、クライアント側バックオフ上限 `DEFAULT_MAX_RETRY_DELAY_MS` を `180_000ms → 60_000ms` へ調整し、ネストの重い GraphQL 取得サイズ（`FIRST_TIMER_PAGE_SIZE: 100 → 50`、`INTERVENTION_BATCH_SIZE: 15 → 10`）を軽量化
+
 ## [0.10.0] - 2026-12-08
 
 ### Added
