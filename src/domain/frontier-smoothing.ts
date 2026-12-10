@@ -50,6 +50,8 @@ function median(values: number[]): number | null {
  * 直近 168h の遅れ日数の中央値から、平滑化した大底の起票日時を求める。
  * 起票日時そのものを集計すると、前進する系列で窓の半分だけ遅れるため、遅れ日数を集計する。
  * 平均は単発の逆戻りに引きずられるため中央値を使う。
+ * 結果は窓の中央（約 3.5 日前）の大底を 1.0 日/日で外挿した値に相当する。前進がそれより遅い間は
+ * 生値より新しい起票日（待ちを短く見積もる側）、速い間は古い起票日になる。停滞時の差は約 3.4 日。
  */
 export function smoothHealthyFront(
   observations: readonly FrontObservation[],

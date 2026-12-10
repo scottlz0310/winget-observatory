@@ -69,6 +69,23 @@ describe("Domain: smoothHealthyFront", () => {
     expect(smoothed?.createdMs).toBe(NOW - 60 * DAY_MS);
   });
 
+  // 4h 間隔の 42 件では、中央値は 20.5 観測前（82h 前）の大底を 1.0 日/日で外挿した値になる
+  test.each([
+    ["停滞", 0],
+    ["1.0 日/日より遅い前進", 0.74],
+    ["1.0 日/日より速い前進", 2],
+  ])("%sでは、平滑値が生値から前進ペースの差ぶんずれる", (_label, daysPerDay) => {
+    const smoothed = smoothHealthyFront(
+      series(42, (stepsAgo) => 60 - ((1 - daysPerDay) * stepsAgo * 4) / 24),
+      NOW,
+    );
+    const latestRawCreatedMs = NOW - 60 * DAY_MS;
+    expect(((smoothed?.createdMs ?? Number.NaN) - latestRawCreatedMs) / HOUR_MS).toBeCloseTo(
+      (1 - daysPerDay) * 82,
+      6,
+    );
+  });
+
   test.each([0, 5, 30])("%i 回前の単発の逆戻りで平滑値は動かない", (spikeAt) => {
     const smoothed = smoothHealthyFront(
       series(42, (stepsAgo) => (stepsAgo === spikeAt ? 150 : 60)),
