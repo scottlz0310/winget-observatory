@@ -219,6 +219,7 @@ describe("generateDashboardHtml", () => {
       },
       band,
       timelineSvg: "<svg></svg>",
+      frontAdvance: { today: null, weeklyDaysPerDay: null },
     });
     expect(html).toContain("🎯 基準 PR #464302 着地予測（統合処理バンド）");
     expect(html).toContain("代表中央値:");
@@ -801,6 +802,7 @@ describe("generateDashboardHtml", () => {
       },
       band,
       timelineSvg: null,
+      frontAdvance: { today: null, weeklyDaysPerDay: null },
     });
     expect(html).toContain("#449999");
     expect(html).toContain("最新マージ（所要 48.0 日 / 採用 1 件）");

@@ -15,11 +15,13 @@ import type {
   ForecastFrontBand,
   ForecastMainstreamBand,
 } from "../models/forecast-band";
-import type { ProgressSnapshot } from "../models/progress";
+import type { SmoothedFront } from "../models/frontier-smoothing";
+import type { ProgressHistoryRow, ProgressSnapshot } from "../models/progress";
 import { parseTimestampToMs } from "./dashboard";
 import { calculateFirstReviewForecast, MIN_MAINSTREAM_DEPTHS_VERSION } from "./forecast";
 import { buildForecastSource, calculateForecastComparison } from "./forecast-comparison";
 import { calculateNumericMedian, DAY_MS, round1 } from "./formatters";
+import { extractFrontObservations, smoothHealthyFront } from "./frontier-smoothing";
 import { FIRST_REVIEW_MAINSTREAM_MODE } from "./intervention";
 
 const positiveDays = (value: unknown): number | undefined =>
@@ -45,6 +47,8 @@ export interface ForecastBandSource {
   firstTimerLookbackDays?: number;
   healthyBottomPr: number | null;
   healthyBottomCreatedMs: number | null;
+  /** 正常底の予想に使う 168h 平滑値。無ければ healthyBottomCreatedMs（生値）を使う */
+  smoothedHealthyFront?: SmoothedFront | null;
   mainstreamSamples: MainstreamFrontierSample[];
   targetIntervention: PrInterventionSummary | null;
 }
@@ -58,8 +62,10 @@ export function buildForecastBandSource(input: {
   depths: Partial<DepthsSnapshot> | null;
   history: HistoryRecord[];
   mainstreamFrontierSamples?: MainstreamFrontierSample[];
+  /** progress-history.csv の全行。大底の定義は基準 PR・QueueBasis に依存しないため絞らず渡す */
+  progressHistory?: ProgressHistoryRow[];
 }): ForecastBandSource {
-  const { progress, depths, history, mainstreamFrontierSamples } = input;
+  const { progress, depths, history, mainstreamFrontierSamples, progressHistory } = input;
   const base = buildForecastSource({ progress, depths, history });
 
   const healthyHead = depths?.HealthyBottom?.[0];
@@ -120,6 +126,10 @@ export function buildForecastBandSource(input: {
     healthyBottomPr:
       healthyHead?.Number ?? (progress?.FrontNumber ? Number(progress.FrontNumber) : null),
     healthyBottomCreatedMs,
+    smoothedHealthyFront: smoothHealthyFront(
+      extractFrontObservations(progressHistory ?? []),
+      base.nowMs,
+    ),
     mainstreamSamples: samples,
     targetIntervention,
   };
@@ -282,12 +292,17 @@ export function calculateForecastBand(source: ForecastBandSource): ForecastBandS
 
   // 3. 正常底（最長目安）: マージ正常底（健康的大底）の定常換算
   let bottom: ForecastBottomBand | null = null;
-  if (hasTarget && source.healthyBottomCreatedMs !== null) {
-    const gapMs = Math.max(0, targetCreatedMs - source.healthyBottomCreatedMs);
+  const smoothed = source.smoothedHealthyFront;
+  const bottomCreatedMs = smoothed?.createdMs ?? source.healthyBottomCreatedMs;
+  if (hasTarget && bottomCreatedMs !== null) {
+    const gapMs = Math.max(0, targetCreatedMs - bottomCreatedMs);
+    const basis = smoothed
+      ? `168h 中央値: ${smoothed.sampleCount} 件 / ${smoothed.spanDays.toFixed(1)} 日分・`
+      : "";
     const estimate = clampEstimate(
       nowMs,
       "healthy-bottom:steady",
-      "マージ正常底・健康的大底（定常 1.0 日/日）",
+      `マージ正常底・健康的大底（${basis}定常 1.0 日/日）`,
       nowMs + gapMs,
     );
     bottom = {

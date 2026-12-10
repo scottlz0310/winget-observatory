@@ -163,6 +163,7 @@ export async function runRecordForecast(
       progress,
       depths,
       history: selectComparableHistory(csvRows, targetPr),
+      progressHistory: csvRows,
       mainstreamFrontierSamples: extractMainstreamFrontierSamples(depthsHistory),
     }),
   );

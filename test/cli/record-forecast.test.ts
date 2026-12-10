@@ -195,6 +195,20 @@ describe("CLI: runRecordForecast", () => {
       "utf-8",
     );
 
+    // 大底は CSV の 168h 中央値を使う。単発の逆戻り (07-12) が混ざっても BottomDate は動かない
+    const frontRow = (observed: string, created: string) =>
+      csvRow(observed, 2400).replace("2026-10-01 10:00", created);
+    writeFileSync(
+      join(dir, "progress-history.csv"),
+      [
+        CSV_HEADER,
+        frontRow("2026-11-06 09:00:00", "2026-09-15 09:00"),
+        frontRow("2026-11-07 09:00:00", "2026-07-12 09:00"),
+        frontRow("2026-11-08 09:00:00", "2026-09-17 09:00"),
+      ].join("\n"),
+      "utf-8",
+    );
+
     const result = await runRecordForecast(options, clientOf(pr({})), () => {});
     expect(result.action).toBe("recorded");
     const [record] = lines();

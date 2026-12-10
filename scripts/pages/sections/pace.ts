@@ -1,0 +1,75 @@
+// 消化ペース（作成順の待ち件数）と大底の前進ペースの描画部品
+
+import { DEFAULT_VELOCITY_WINDOW_HOURS } from "../../../src/domain/dashboard";
+import { formatJstDateTime } from "../../../src/domain/formatters";
+import type { VelocityMetrics } from "../../../src/models/dashboard";
+import type { ExitBreakdownResult } from "../../../src/models/exit-breakdown";
+import type { FrontAdvance, FrontObservation } from "../../../src/models/frontier-smoothing";
+import { escapeHtml, formatNumber } from "../formatters";
+
+const subtext = (html: string): string => `<div class="card-subtext"><span>${html}</span></div>`;
+
+/** 内訳は、ペースと同じ 2 観測を比較している場合に限って表示する（合計が食い違う内訳を出さない） */
+function formatPaceBreakdown(velocity: VelocityMetrics, exit: ExitBreakdownResult): string {
+  if (
+    !exit.available ||
+    exit.hours !== velocity.sampleHours ||
+    exit.counts.created !== velocity.consumedCount
+  ) {
+    return "内訳: —";
+  }
+  const { merged, closed, other } = exit.perDay;
+  return `うちマージ ${merged.toFixed(1)} ／ クローズ ${closed.toFixed(1)} ／ その他 ${other.toFixed(1)} 件/日`;
+}
+
+/** 作成順の待ち件数 KPI に添える、168h 移動平均の消化ペースと割返し目安 */
+export function renderQueuePace(
+  velocity: VelocityMetrics,
+  currentAhead: number,
+  exit: ExitBreakdownResult,
+): string {
+  const { velocityPerDay, etaDays, sampleHours } = velocity;
+  if (velocityPerDay === null) {
+    return subtext(`${DEFAULT_VELOCITY_WINDOW_HOURS}h 平均ペース: —`);
+  }
+
+  const window =
+    sampleHours >= DEFAULT_VELOCITY_WINDOW_HOURS
+      ? `${DEFAULT_VELOCITY_WINDOW_HOURS}h 平均`
+      : `直近 ${(sampleHours / 24).toFixed(1)} 日の平均（${DEFAULT_VELOCITY_WINDOW_HOURS}h まで蓄積中）`;
+  let eta = "割返し目安 —";
+  if (velocityPerDay <= 0) {
+    eta = "割返し目安 —（停滞・後退中）";
+  } else if (etaDays !== null) {
+    eta = `割返し目安 約 ${etaDays} 日（${formatNumber(currentAhead)} 件 ÷ ${velocityPerDay}。基準 PR より前の全オープン PR が今の速度で抜ける場合）`;
+  }
+
+  return [
+    subtext(`${window} <strong>${velocityPerDay} 件/日</strong>`),
+    subtext(formatPaceBreakdown(velocity, exit)),
+    subtext(eta),
+  ].join("");
+}
+
+function formatFrontPoint(point: FrontObservation, repo: string): string {
+  const created = formatJstDateTime(point.createdMs).slice(5).replace("-", "/");
+  return `<a href="https://github.com/${escapeHtml(repo)}/pull/${point.pr}" target="_blank" rel="noopener noreferrer">#${point.pr}</a> ${escapeHtml(created)}`;
+}
+
+/** 予想の前提（大底は 1 日に起票 1 日分進む）と比べるための、大底の前進実績 */
+export function renderFrontAdvance(advance: FrontAdvance, repo: string): string {
+  const { today, weeklyDaysPerDay } = advance;
+  let todayText = "今日（直近 24h）の大底の前進: —";
+  if (today) {
+    const days = Number(today.daysPerDay.toFixed(2));
+    const movement =
+      days > 0
+        ? `は起票 <strong>${days.toFixed(2)} 日分</strong>前進`
+        : days < 0
+          ? `は起票 <strong>${Math.abs(days).toFixed(2)} 日分</strong>後退`
+          : "は起票日が進んでいない";
+    todayText = `今日（直近 24h）${movement}（${formatFrontPoint(today.from, repo)} → ${formatFrontPoint(today.to, repo)}）`;
+  }
+  const weekly = weeklyDaysPerDay === null ? "—" : `${weeklyDaysPerDay.toFixed(2)} 日分/日`;
+  return subtext(`${todayText} ／ 7 日平均 ${weekly}（予想の前提 1.0）`);
+}

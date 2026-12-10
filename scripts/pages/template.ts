@@ -12,6 +12,10 @@ import { calculateExitBreakdown } from "../../src/domain/exit-breakdown";
 import { buildForecastBandSource, calculateForecastBand } from "../../src/domain/forecast-band";
 import { scoreForecasts } from "../../src/domain/forecast-history";
 import { DAY_MS, formatHumanDays } from "../../src/domain/formatters";
+import {
+  calculateFrontAdvance,
+  extractFrontObservations,
+} from "../../src/domain/frontier-smoothing";
 import { escapeHtml } from "./formatters";
 import { PROJECT_INFO } from "./project-info";
 import {
@@ -107,6 +111,7 @@ export function generateDashboardHtml(input: DashboardRenderInput): string {
       depths,
       history: historyRecords,
       mainstreamFrontierSamples: isLatestCohortEmpty ? [] : mainstreamFrontierSamples,
+      progressHistory: csvRows,
     }),
   );
   const timelineSvg = renderTimelineSvg({
@@ -119,6 +124,7 @@ export function generateDashboardHtml(input: DashboardRenderInput): string {
 
   const forecastScores = scoreForecasts(forecastHistory);
   const exitBreakdown = calculateExitBreakdown(historyRecords);
+  const frontAdvance = calculateFrontAdvance(extractFrontObservations(csvRows), bandSnapshot.nowMs);
 
   // 直近 10 件の推移（差分付き、新しい順）
   const recentHistoryWithDeltas = metrics.historyWithDeltas.slice(-10).reverse();
@@ -152,6 +158,7 @@ ${DASHBOARD_CSS}
         progress,
         band: bandSnapshot,
         timelineSvg,
+        frontAdvance,
       })}
 
       ${renderKpiGridSection({
@@ -161,6 +168,7 @@ ${DASHBOARD_CSS}
         totalAheadDeltaBadge,
         frontDeltaBadge,
         behindDeltaBadge,
+        exitBreakdown,
       })}
     </div>
 

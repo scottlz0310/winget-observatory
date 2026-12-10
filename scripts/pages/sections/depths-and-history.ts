@@ -210,6 +210,7 @@ export function renderRecentHistorySection(
             <th>健康的大底 PR</th>
             <th>作成順の待ち件数</th>
             <th>前回比 (Δ)</th>
+            <th>24h ペース (件/日)</th>
             <th>更新順の順位</th>
             <th>後続件数</th>
             <th>待機日数</th>
@@ -226,6 +227,7 @@ export function renderRecentHistorySection(
             <td><a href="https://github.com/${escapeHtml(repo)}/pull/${escapeHtml(row.frontNumber)}" target="_blank">#${escapeHtml(row.frontNumber)}</a></td>
             <td><strong>${formatNumber(row.totalAhead)}</strong></td>
             <td>${renderBadgeHtml(badge)}</td>
+            <td>${row.rollingPacePerDay === null ? "—" : row.rollingPacePerDay.toFixed(1)}</td>
             <td>${formatNumber(row.activeAhead)}</td>
             <td>${formatNumber(row.behind)}</td>
             <td>${escapeHtml(row.waitDays)} 日</td>
@@ -236,6 +238,9 @@ export function renderRecentHistorySection(
         </tbody>
       </table>
     </div>
+    <p class="section-note">
+      24h ペースは、各観測の約 24 時間前（±4h）の観測との作成順の待ち件数の差を、実経過日数で割った値です。正は消化、負は増加。比較できる観測が無い行は — です。
+    </p>
     `
         : `<p style="color: var(--text-muted); font-size: 0.875rem;">現在の指標定義の推移データはまだ蓄積されていません。旧定義の履歴は比較できないため表示しません。</p>`
     }`;
