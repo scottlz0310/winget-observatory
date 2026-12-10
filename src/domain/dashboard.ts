@@ -128,6 +128,13 @@ export function calculateHistoryWithDeltas(records: HistoryRecord[]): HistoryRow
       activeAheadDelta = record.activeAhead - prev.activeAhead;
       totalAheadDelta = record.totalAhead - prev.totalAhead;
     }
+    const base = findRollingBase(records, index);
+    const rollingPacePerDay = base
+      ? round1(
+          (base.totalAhead - record.totalAhead) /
+            ((record.timestampMs - base.timestampMs) / DAY_MS),
+        )
+      : null;
 
     return {
       timestamp: record.timestamp,
@@ -138,6 +145,7 @@ export function calculateHistoryWithDeltas(records: HistoryRecord[]): HistoryRow
       activeAheadDelta,
       totalAhead: record.totalAhead,
       totalAheadDelta,
+      rollingPacePerDay,
       behind: record.behind,
       waitDays: record.waitDays,
     };
@@ -146,6 +154,33 @@ export function calculateHistoryWithDeltas(records: HistoryRecord[]): HistoryRow
 
 /** 消化速度の算出基準となる標準ルックバック期間（1 週間 = 168 時間） */
 export const DEFAULT_VELOCITY_WINDOW_HOURS = 168;
+
+/** 直近の実績ペースを測る窓（24 時間）と、比較対象にできる観測時刻のずれ（定期観測 1 回分） */
+export const ROLLING_PACE_WINDOW_HOURS = 24;
+export const ROLLING_PACE_TOLERANCE_HOURS = 4;
+
+/**
+ * items[index] の約 24 時間前にあたる観測を、それより前の要素から選ぶ。
+ * 目標時刻に最も近いものが許容誤差を超える場合は null。items は時刻昇順であること。
+ */
+export function findRollingBase<T extends { timestampMs: number }>(
+  items: readonly T[],
+  index: number,
+): T | null {
+  const current = items[index];
+  if (!current) return null;
+  const targetMs = current.timestampMs - ROLLING_PACE_WINDOW_HOURS * HOUR_MS;
+  let best: T | null = null;
+  let bestDiff = ROLLING_PACE_TOLERANCE_HOURS * HOUR_MS;
+  for (let i = index - 1; i >= 0; i--) {
+    const diff = Math.abs(items[i].timestampMs - targetMs);
+    if (diff <= bestDiff) {
+      best = items[i];
+      bestDiff = diff;
+    }
+  }
+  return best;
+}
 
 /** 消化速度の算出対象（既定: 作成順 totalAhead。参考比較用に更新順 activeAhead も選択可） */
 export type VelocityBasis = "created" | "updated";

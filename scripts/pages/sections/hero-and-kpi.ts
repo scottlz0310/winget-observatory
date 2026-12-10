@@ -2,11 +2,14 @@
 
 import { formatJstDate, formatMonthDay } from "../../../src/domain/formatters";
 import type { DashboardCalculatedMetrics } from "../../../src/models/dashboard";
+import type { ExitBreakdownResult } from "../../../src/models/exit-breakdown";
 import type { FirstReviewForecast } from "../../../src/models/forecast";
 import type { ForecastBandSnapshot } from "../../../src/models/forecast-band";
 import type { ForecastComparison, HypothesisId } from "../../../src/models/forecast-comparison";
+import type { FrontAdvance } from "../../../src/models/frontier-smoothing";
 import { escapeHtml, formatEtaDays, formatNumber, renderBadgeHtml } from "../formatters";
 import type { DeltaBadge, LatestProgress } from "../types";
+import { renderFrontAdvance, renderQueuePace } from "./pace";
 
 const HYPOTHESIS_STYLE: Record<HypothesisId, { mark: string; color: string }> = {
   "rank-velocity": { mark: "①", color: "var(--primary)" },
@@ -209,8 +212,9 @@ export function renderIntegratedForecastHero(params: {
   progress: LatestProgress | null;
   band: ForecastBandSnapshot;
   timelineSvg: string | null;
+  frontAdvance: FrontAdvance;
 }): string {
-  const { targetPrNum, repo, progress, band, timelineSvg } = params;
+  const { targetPrNum, repo, progress, band, timelineSvg, frontAdvance } = params;
   const { front, mainstream, bottom, overallRange, comparison } = band;
   const { firstReview } = band.snapshot;
 
@@ -284,6 +288,7 @@ export function renderIntegratedForecastHero(params: {
           <div style="font-size: 1.25rem; font-weight: 700;">${overallHeadline}</div>
           <div style="font-size: 0.9rem; color: var(--text-muted); margin-top: 0.15rem;">${escapeHtml(overallEta)}</div>
           <div class="card-subtext">${frontSummaryText} / ${bottomSummaryText}</div>
+          ${renderFrontAdvance(frontAdvance, repo)}
         </div>
       </div>
 
@@ -315,6 +320,7 @@ export function renderKpiGridSection(params: {
   totalAheadDeltaBadge: DeltaBadge;
   frontDeltaBadge: DeltaBadge;
   behindDeltaBadge: DeltaBadge;
+  exitBreakdown: ExitBreakdownResult;
 }): string {
   const { progress, repo, metrics, totalAheadDeltaBadge, frontDeltaBadge, behindDeltaBadge } =
     params;
@@ -326,6 +332,7 @@ export function renderKpiGridSection(params: {
           <span>前回比: ${renderBadgeHtml(totalAheadDeltaBadge)}</span>
           <span>/ 更新順の順位: ${formatNumber(progress?.ActiveAhead)} 件</span>
         </div>
+        ${renderQueuePace(metrics.velocity, Number(progress?.TotalAhead) || 0, params.exitBreakdown)}
       </div>
 
       <div class="card">

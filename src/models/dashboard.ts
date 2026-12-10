@@ -33,6 +33,8 @@ export interface HistoryRowWithDelta {
   activeAheadDelta: number | null;
   totalAhead: number;
   totalAheadDelta: number | null;
+  /** 約 24 時間前の観測からの消化ペース（件/日）。正が消化。比較対象が無ければ null */
+  rollingPacePerDay: number | null;
   behind: number;
   waitDays: number;
 }
