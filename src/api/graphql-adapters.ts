@@ -85,7 +85,7 @@ export function adaptGraphQLToOpenQueuePage(connection: GraphQLSearchConnection)
       });
     }
   }
-  return { totalCount: Number(connection.issueCount ?? 0), items, pageInfo: connection.pageInfo };
+  return { totalCount: Number(connection.issueCount ?? 0), items };
 }
 
 /**

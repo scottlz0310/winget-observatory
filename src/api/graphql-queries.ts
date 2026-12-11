@@ -53,13 +53,9 @@ query SearchIssuesDetailed($query: String!, $first: Int!, $after: String) {
 `;
 
 export const SEARCH_OPEN_QUEUE_QUERY = `
-query SearchOpenQueue($query: String!, $after: String) {
-  search(query: $query, type: ISSUE, first: 100, after: $after) {
+query SearchOpenQueue($query: String!, $first: Int!) {
+  search(query: $query, type: ISSUE, first: $first) {
     issueCount
-    pageInfo {
-      hasNextPage
-      endCursor
-    }
     nodes {
       ... on PullRequest {
         number

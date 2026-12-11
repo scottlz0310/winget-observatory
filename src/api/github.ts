@@ -469,12 +469,12 @@ export class GitHubApiClient {
   }
 
   /**
-   * 作成順の待ち行列を起票日別に集計するため、起票日時とラベルだけを 100 件ずつ取得する。
+   * 作成順の待ち行列を起票日別に集計するため、起票日時とラベルだけを先頭から取得する。
    */
-  async searchOpenQueuePage(query: string, cursor: string | null): Promise<OpenQueuePage> {
+  async searchOpenQueuePage(query: string, first: number): Promise<OpenQueuePage> {
     const data = await this.graphql<GraphQLSearchResponse>(SEARCH_OPEN_QUEUE_QUERY, {
       query,
-      after: cursor,
+      first,
     });
     return adaptGraphQLToOpenQueuePage(data.search ?? { issueCount: 0 });
   }

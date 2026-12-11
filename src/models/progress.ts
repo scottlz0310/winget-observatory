@@ -299,5 +299,4 @@ export interface GitHubDetailedSearchResult {
 export interface OpenQueuePage {
   totalCount: number;
   items: OpenQueuePr[];
-  pageInfo?: SearchPageInfo;
 }
