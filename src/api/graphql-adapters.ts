@@ -4,12 +4,14 @@ import type { GitHubPrView, GitHubSearchItem, PrInterventionInput } from "../mod
 import type {
   GitHubDetailedSearchItem,
   GitHubDetailedSearchResult,
+  OpenQueuePage,
   ProgressCommitSummary,
   ProgressPrDetail,
   ProgressPrSampleData,
   ProgressPrState,
   ProgressTimelineEvent,
 } from "../models/progress";
+import type { OpenQueuePr } from "../models/queue-distribution";
 import type {
   GitHubRateLimitBucket,
   GraphQLPullRequestNode,
@@ -66,6 +68,24 @@ export function adaptGraphQLToDetailedSearchResult(
   }
 
   return { totalCount, items, pageInfo: connection.pageInfo };
+}
+
+/**
+ * GraphQL の Search コネクションを、起票日別集計用の OpenQueuePage に変換する。
+ */
+export function adaptGraphQLToOpenQueuePage(connection: GraphQLSearchConnection): OpenQueuePage {
+  const items: OpenQueuePr[] = [];
+  for (const raw of connection.nodes ?? []) {
+    if (raw && typeof raw === "object" && "number" in raw) {
+      const node = raw as GraphQLPullRequestNode;
+      items.push({
+        number: Number(node.number),
+        createdAt: String(node.createdAt),
+        labels: (node.labels?.nodes ?? []).map((l) => String(l.name)),
+      });
+    }
+  }
+  return { totalCount: Number(connection.issueCount ?? 0), items, pageInfo: connection.pageInfo };
 }
 
 /**

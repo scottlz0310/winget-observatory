@@ -7,6 +7,7 @@ import { parseArgs, runProgressCli } from "../../src/cli/progress";
 import { CURRENT_FIRST_TIMER_VERSION } from "../../src/domain/first-timer";
 import { parseSampleCache, serializeSampleCacheEntries } from "../../src/domain/sample-cache";
 import type { SampleCacheEntry } from "../../src/models/sample-cache";
+import { emptyOpenQueuePage } from "../helpers/open-queue";
 
 describe("CLI: progress ウォーターマーク差分走査と --full-sync (Issue #191 Phase 2)", () => {
   let tmpDir: string;
@@ -88,6 +89,7 @@ describe("CLI: progress ウォーターマーク差分走査と --full-sync (Iss
           label: { name: "Validation-Completed" },
         },
       ],
+      searchOpenQueuePage: emptyOpenQueuePage,
       searchIssuesDetailed: async (query: string): Promise<GitHubDetailedSearchResult> => {
         if (
           query.includes("is:merged") &&

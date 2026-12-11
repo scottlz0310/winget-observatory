@@ -28,6 +28,7 @@ import type {
   MergedCandidateSample,
   ProgressTimelineEvent,
 } from "../../src/models/progress";
+import { emptyQueueDistribution } from "../helpers/open-queue";
 
 describe("Domain: progress label evaluation", () => {
   test("必須ラベルが揃っており除外ラベルがなければ eligible と判定される", () => {
@@ -433,6 +434,7 @@ ${Object.values(oldRow).join(",")}
       activeAhead: 15,
       totalAhead: 100,
       behind: 10,
+      queueDistribution: emptyQueueDistribution,
       totalLifetimeDays: 2.3456,
       turnLatencyDays: 1.2345,
       waitDays: 1.1111,
@@ -496,6 +498,7 @@ ${Object.values(oldRow).join(",")}
       activeAhead: 1,
       totalAhead: 1,
       behind: 0,
+      queueDistribution: emptyQueueDistribution,
       totalLifetimeDays: 1,
       turnLatencyDays: 1,
       waitDays: 1,
@@ -531,6 +534,7 @@ ${Object.values(oldRow).join(",")}
       activeAhead: 1,
       totalAhead: 1,
       behind: 0,
+      queueDistribution: emptyQueueDistribution,
       totalLifetimeDays: 1,
       turnLatencyDays: 1,
       waitDays: 1,

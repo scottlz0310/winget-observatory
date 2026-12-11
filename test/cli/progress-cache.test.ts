@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { GitHubApiClient, GitHubDetailedSearchResult } from "../../src/api/github";
 import { logRateLimit, type ProgressCliOptions, runProgressCli } from "../../src/cli/progress";
+import { emptyOpenQueuePage } from "../helpers/open-queue";
 
 const TARGET = 500;
 const LABELS = ["New-Package", "Azure-Pipeline-Passed", "Validation-Completed"];
@@ -63,6 +64,7 @@ function createClient(options: {
         timeline,
       };
     },
+    searchOpenQueuePage: emptyOpenQueuePage,
     searchIssuesDetailed: async (
       query: string,
       _sort?: string,

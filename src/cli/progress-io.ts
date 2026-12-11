@@ -5,13 +5,13 @@ import { buildExitCountQueries } from "../domain/exit-breakdown";
 import { DAY_MS, formatDateTimeWithDay, formatHumanDays } from "../domain/formatters";
 import {
   buildHealthyQueryParts,
-  buildOpenQueueQueryParts,
   isBlockedLabel,
   QUEUE_POPULATION_LABELS,
   REQUIRED_LABELS,
 } from "../domain/labels";
 import { extractRivalPrs } from "../domain/progress";
 import { parseCsvRows, serializeCsvRows } from "../domain/progress-csv";
+import { buildQueueDistribution } from "../domain/queue-distribution";
 import { parseSampleCache, serializeSampleCacheEntries } from "../domain/sample-cache";
 import { simulateReadySince } from "../domain/timeline";
 import type {
@@ -21,6 +21,7 @@ import type {
   ProgressSnapshot,
 } from "../models/progress";
 import type { SampleCacheEntry } from "../models/sample-cache";
+import { collectOpenQueue } from "./progress-queue";
 
 export interface ProgressCliOptions {
   targetPr: number;
@@ -205,7 +206,6 @@ export async function collectOpenQueueInfo(
 ): Promise<ProgressQueueInfo> {
   const baseParts = buildHealthyQueryParts(repository);
   const eligibleQuery = baseParts.join(" ");
-  const openQueueQuery = buildOpenQueueQueryParts(repository).join(" ");
 
   // 1. 健康的大底（健康な最古の未マージ PR）と全体の健康な PR 数
   const frontRes = await client.searchIssuesDetailed(eligibleQuery, "created", "asc", 1);
@@ -228,9 +228,8 @@ export async function collectOpenQueueInfo(
   const healthyAheadTotal = healthyAheadRes.totalCount;
 
   // 3. 作成順の待ち件数（TotalAhead）: 阻害ラベル・CI 状態に関わらず基準 PR より前に起票された全オープン PR（単調減少母集団）
-  const openAheadQuery = `${openQueueQuery} created:<${created.toISOString()}`;
-  const openAheadRes = await client.searchIssuesDetailed(openAheadQuery, "created", "desc", 0);
-  const aheadTotal = openAheadRes.totalCount;
+  // 起票日別の分布と合計がずれないよう、件数も同じ取得結果から求める
+  const openAhead = await collectOpenQueue(client, repository, created);
 
   // 4. 更新順の順位（ActiveAhead・参考/答え合わせ比較用）: 健康な PR のうち更新が古い件数
   const updatedAheadRes = await client.searchIssuesDetailed(
@@ -246,7 +245,12 @@ export async function collectOpenQueueInfo(
   return {
     front: { number: frontItem.number, createdAt: frontItem.created_at },
     activeAheadCount: updatedAheadRes.totalCount,
-    aheadCount: aheadTotal,
+    aheadCount: openAhead.length,
+    distribution: buildQueueDistribution({
+      prs: openAhead,
+      baseCreatedAt: created,
+      front: { number: frontItem.number, createdAt: frontItem.created_at },
+    }),
     totalCount: allTotal,
     behindCount,
     rivals,

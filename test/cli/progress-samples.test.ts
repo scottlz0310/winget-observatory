@@ -8,6 +8,7 @@ import { CURRENT_FIRST_TIMER_VERSION } from "../../src/domain/first-timer";
 import { REQUIRED_LABELS } from "../../src/domain/progress";
 import { parseSampleCache, serializeSampleCacheEntries } from "../../src/domain/sample-cache";
 import type { CachedSampleEntry, SampleCacheEntry } from "../../src/models/sample-cache";
+import { emptyOpenQueuePage } from "../helpers/open-queue";
 
 describe("CLI: 過去実績との比較・ライバル PR", () => {
   const labels = ["New-Package", "Azure-Pipeline-Passed", "Validation-Completed"].map((name) => ({
@@ -57,6 +58,7 @@ describe("CLI: 過去実績との比較・ライバル PR", () => {
           label: { name: l.name },
         })),
       }),
+      searchOpenQueuePage: emptyOpenQueuePage,
       searchIssuesDetailed: async (query: string): Promise<GitHubDetailedSearchResult> => {
         if (query.includes("is:merged")) {
           return {
@@ -137,6 +139,7 @@ describe("CLI: 過去実績との比較・ライバル PR", () => {
 
       const client = {
         ...buildClient(),
+        searchOpenQueuePage: emptyOpenQueuePage,
         searchIssuesDetailed: async (query: string): Promise<GitHubDetailedSearchResult> => {
           if (query.includes("is:merged") && !query.includes("created:<")) {
             return {
@@ -218,6 +221,7 @@ describe("CLI: 過去実績との比較・ライバル PR", () => {
       let detailsFetched = false;
       const client = {
         ...buildClient(),
+        searchOpenQueuePage: emptyOpenQueuePage,
         searchIssuesDetailed: async (query: string): Promise<GitHubDetailedSearchResult> => {
           if (query.includes("is:merged") && !query.includes("created:<")) {
             return {
@@ -329,6 +333,7 @@ describe("CLI: 過去実績との比較・ライバル PR", () => {
       // 累計マージ数照会で issueCount: 1（生涯マージ1件の初回提出者）
       const client = {
         ...buildClient(),
+        searchOpenQueuePage: emptyOpenQueuePage,
         searchIssuesDetailed: async (query: string): Promise<GitHubDetailedSearchResult> => {
           if (query.includes("is:merged") && !query.includes("created:<")) {
             return {
@@ -469,6 +474,7 @@ describe("CLI: 過去実績との比較・ライバル PR", () => {
       let timelineFetched = false;
       const client = {
         ...buildClient(),
+        searchOpenQueuePage: emptyOpenQueuePage,
         searchIssuesDetailed: async (query: string): Promise<GitHubDetailedSearchResult> => {
           if (query.includes("is:merged")) {
             return {
@@ -610,6 +616,7 @@ describe("CLI: 過去実績との比較・ライバル PR", () => {
       let graphqlCalled = false;
       const client = {
         ...buildClient(),
+        searchOpenQueuePage: emptyOpenQueuePage,
         searchIssuesDetailed: async (query: string): Promise<GitHubDetailedSearchResult> => {
           if (query.includes("is:merged")) {
             return {
@@ -769,6 +776,7 @@ describe("CLI: 過去実績との比較・ライバル PR", () => {
       let detailsFetched = false;
       const client = {
         ...buildClient(),
+        searchOpenQueuePage: emptyOpenQueuePage,
         searchIssuesDetailed: async (query: string): Promise<GitHubDetailedSearchResult> => {
           if (query.includes("is:merged")) {
             return {
@@ -910,6 +918,7 @@ describe("CLI: 過去実績との比較・ライバル PR", () => {
       let detailsFetched = false;
       const client = {
         ...buildClient(),
+        searchOpenQueuePage: emptyOpenQueuePage,
         searchIssuesDetailed: async (query: string): Promise<GitHubDetailedSearchResult> => {
           if (query.includes("is:merged")) {
             return {
@@ -1089,6 +1098,7 @@ describe("CLI: 過去実績との比較・ライバル PR", () => {
 
       const client = {
         ...buildClient(),
+        searchOpenQueuePage: emptyOpenQueuePage,
         searchIssuesDetailed: async (query: string): Promise<GitHubDetailedSearchResult> => {
           if (query.includes("is:merged") && !query.includes("created:<")) {
             return {
@@ -1290,6 +1300,7 @@ describe("CLI: 過去実績との比較・ライバル PR", () => {
 
       const client = {
         ...buildClient(),
+        searchOpenQueuePage: emptyOpenQueuePage,
         searchIssuesDetailed: async (
           query: string,
           _sort?: string,

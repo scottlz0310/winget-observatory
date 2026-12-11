@@ -476,6 +476,54 @@ export const DASHBOARD_CSS = `    :root {
         white-space: normal;
       }
     }
+    .queue-dist-summary { font-size: 0.875rem; margin-bottom: 0.75rem; }
+    .queue-dist {
+      list-style: none;
+      padding: 0;
+      margin: 0;
+      font-size: 0.8125rem;
+    }
+    .queue-dist-row {
+      display: grid;
+      grid-template-columns: 6.5em minmax(0, 1fr) 8em;
+      align-items: center;
+      column-gap: 0.5rem;
+      min-height: 1.5rem;
+    }
+    .queue-dist-label,
+    .queue-dist-count {
+      white-space: nowrap;
+      font-variant-numeric: tabular-nums;
+    }
+    .queue-dist-count { text-align: right; }
+    .queue-dist-count small,
+    .queue-dist-legend { color: var(--text-muted); }
+    .queue-dist-track {
+      display: flex;
+      height: 0.875rem;
+      min-width: 0;
+    }
+    .queue-dist-healthy { background-color: var(--primary); }
+    .queue-dist-unhealthy { background-color: var(--text-muted); opacity: 0.5; }
+    .queue-dist-key {
+      display: inline-block;
+      width: 0.75rem;
+      height: 0.75rem;
+      margin-right: 0.25rem;
+    }
+    .queue-dist-marker {
+      grid-column: 1 / -1;
+      color: var(--text-color);
+      font-weight: 600;
+      padding: 0.15rem 0 0.35rem;
+    }
+    .queue-dist-legend { font-size: 0.75rem; text-align: right; margin-top: 0.5rem; }
+    @media (max-width: 640px) {
+      .queue-dist-row {
+        grid-template-columns: 6.25em minmax(0, 1fr) 6.5em;
+        column-gap: 0.35rem;
+      }
+    }
     a { color: var(--primary); text-decoration: none; }
     a:hover { text-decoration: underline; }
     footer {

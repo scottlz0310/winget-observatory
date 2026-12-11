@@ -2,6 +2,7 @@ import type { GitHubPrView, GitHubSearchItem } from "../models/depths";
 import type {
   GitHubDetailedSearchItem,
   GitHubDetailedSearchResult,
+  OpenQueuePage,
   ProgressPrDetail,
   ProgressPrSampleData,
   ProgressPrState,
@@ -12,6 +13,7 @@ import {
   adaptGraphQLRateLimitBucket,
   adaptGraphQLTimelineItems,
   adaptGraphQLToDetailedSearchResult,
+  adaptGraphQLToOpenQueuePage,
   adaptGraphQLToPrDetail,
   adaptGraphQLToPrSampleData,
   adaptGraphQLToPrState,
@@ -29,6 +31,7 @@ import {
   SEARCH_COUNT_QUERY,
   SEARCH_ISSUES_DETAILED_QUERY,
   SEARCH_ISSUES_QUERY,
+  SEARCH_OPEN_QUEUE_QUERY,
 } from "./graphql-queries";
 import type {
   GitHubRateLimit,
@@ -463,6 +466,17 @@ export class GitHubApiClient {
 
     const connection = data.search;
     return adaptGraphQLToDetailedSearchResult(connection ?? { issueCount: 0 });
+  }
+
+  /**
+   * 作成順の待ち行列を起票日別に集計するため、起票日時とラベルだけを 100 件ずつ取得する。
+   */
+  async searchOpenQueuePage(query: string, cursor: string | null): Promise<OpenQueuePage> {
+    const data = await this.graphql<GraphQLSearchResponse>(SEARCH_OPEN_QUEUE_QUERY, {
+      query,
+      after: cursor,
+    });
+    return adaptGraphQLToOpenQueuePage(data.search ?? { issueCount: 0 });
   }
 
   /**

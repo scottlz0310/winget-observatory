@@ -8,6 +8,7 @@ import { formatDeltaBadge } from "../src/domain/dashboard";
 import { CURRENT_DEPTHS_VERSION } from "../src/domain/depths";
 import { calculateProgressStats, createProgressSnapshot } from "../src/domain/progress";
 import { QUEUE_BASIS } from "../src/domain/progress-csv";
+import { emptyQueueDistribution } from "./helpers/open-queue";
 
 describe("buildDashboard", () => {
   test("データからダッシュボード HTML とコピーされたデータファイルを生成し、Velocity・ETA・Δ・パーセンタイル統計を出力する", () => {
@@ -517,6 +518,7 @@ describe("buildDashboard: 過去実績との比較", () => {
       activeAhead: 10,
       totalAhead: 20,
       behind: 5,
+      queueDistribution: emptyQueueDistribution,
       totalLifetimeDays: 7,
       turnLatencyDays: 6,
       waitDays: 5,

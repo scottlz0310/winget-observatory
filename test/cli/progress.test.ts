@@ -7,6 +7,7 @@ import type { GitHubApiClient, GitHubDetailedSearchResult } from "../../src/api/
 import { parseArgs, resolveDefaultDataDir, runProgressCli } from "../../src/cli/progress";
 import { QUEUE_BASIS } from "../../src/domain/progress-csv";
 import { reportSkippedObservation } from "../../src/domain/progress-format";
+import { emptyOpenQueuePage, openQueuePage } from "../helpers/open-queue";
 
 const daysAgoIso = (days: number, offsetHours = 0): string =>
   new Date(Date.now() - days * 86_400_000 + offsetHours * 3_600_000).toISOString();
@@ -258,6 +259,7 @@ describe("CLI: runProgressCli with mock client", () => {
             label: { name: "Validation-Completed" },
           },
         ],
+        searchOpenQueuePage: emptyOpenQueuePage,
         searchIssuesDetailed: async () => ({
           totalCount: 5,
           items: [
@@ -385,6 +387,7 @@ describe("CLI: runProgressCli with mock client", () => {
           },
         ],
       }),
+      searchOpenQueuePage: emptyOpenQueuePage,
       searchIssuesDetailed: async (
         query: string,
         _sort?: string,
@@ -495,16 +498,17 @@ describe("CLI: 前線・実質待ち（更新順）の算出", () => {
           created_at: targetLabeledAt,
           label: { name },
         })),
+      searchOpenQueuePage: async (query: string) => {
+        // 阻害ラベル・Validation-Completed 無関係の全オープン PR（TotalAhead）
+        queries.push(query);
+        return openQueuePage(250);
+      },
       searchIssuesDetailed: async (query: string): Promise<GitHubDetailedSearchResult> => {
         queries.push(query);
         if (query.includes("is:merged")) return { totalCount: 0, items: [] };
         if (query.includes("updated:<")) return { totalCount: 60, items: [] };
         if (query.includes("created:<") && query.includes("-label:")) {
           return { totalCount: 100, items: [] };
-        }
-        if (query.includes("created:<")) {
-          // 阻害ラベル・Validation-Completed 無関係の全オープン PR（TotalAhead）
-          return { totalCount: 250, items: [] };
         }
         return { totalCount: 150, items: [frontItem] };
       },
@@ -611,6 +615,7 @@ describe("CLI: 前線・実質待ち（更新順）の算出", () => {
   test("検索結果に健康的大底が存在しない場合は黙って続行せず中断する", async () => {
     const mockClient = {
       ...createMockClient([]),
+      searchOpenQueuePage: emptyOpenQueuePage,
       searchIssuesDetailed: async () => ({ totalCount: 0, items: [] }),
     } as unknown as GitHubApiClient;
 
@@ -657,6 +662,7 @@ describe("CLI: progress のコミット表示", () => {
           created_at: labeledIso,
           label: { name },
         })),
+      searchOpenQueuePage: emptyOpenQueuePage,
       searchIssuesDetailed: async () => ({
         totalCount: 1,
         items: [
@@ -721,6 +727,7 @@ describe("CLI: runProgressCli のエラー伝播", () => {
       getPullRequestSampleData: async () => {
         throw new Error("rate limited");
       },
+      searchOpenQueuePage: emptyOpenQueuePage,
       searchIssuesDetailed: async () => ({
         totalCount: 1,
         items: [
@@ -785,6 +792,7 @@ describe("CLI: progress の保全とスキップ通知", () => {
             created_at: labeledIso,
             label: { name },
           })),
+        searchOpenQueuePage: emptyOpenQueuePage,
         searchIssuesDetailed: async () => {
           searched = true;
           return { totalCount: 0, items: [] };
