@@ -15,6 +15,7 @@ import { DAY_MS, formatHumanDays } from "../../src/domain/formatters";
 import {
   calculateFrontAdvance,
   extractFrontObservations,
+  smoothHealthyFront,
 } from "../../src/domain/frontier-smoothing";
 import { escapeHtml } from "./formatters";
 import { PROJECT_INFO } from "./project-info";
@@ -32,6 +33,7 @@ import {
   renderTriageFlowSection,
 } from "./sections/hero-and-kpi";
 import { renderQueueChartSection } from "./sections/queue-chart";
+import { renderQueueDistributionSection } from "./sections/queue-distribution";
 import {
   renderFirstTimerFastestRankingSection,
   renderSamplesSection,
@@ -124,7 +126,9 @@ export function generateDashboardHtml(input: DashboardRenderInput): string {
 
   const forecastScores = scoreForecasts(forecastHistory);
   const exitBreakdown = calculateExitBreakdown(historyRecords);
-  const frontAdvance = calculateFrontAdvance(extractFrontObservations(csvRows), bandSnapshot.nowMs);
+  const frontObservations = extractFrontObservations(csvRows);
+  const frontAdvance = calculateFrontAdvance(frontObservations, bandSnapshot.nowMs);
+  const smoothedFront = smoothHealthyFront(frontObservations, bandSnapshot.nowMs);
 
   // 直近 10 件の推移（差分付き、新しい順）
   const recentHistoryWithDeltas = metrics.historyWithDeltas.slice(-10).reverse();
@@ -195,6 +199,13 @@ ${DASHBOARD_CSS}
         ${renderRivalsSection(progress)}
       </div>
     </div>
+
+    ${renderQueueDistributionSection({
+      distribution: progress?.QueueDistribution,
+      smoothedFrontMs: smoothedFront?.createdMs ?? null,
+      repo,
+      targetPrNum,
+    })}
 
     ${renderWaitlineMatrixSection(depths, progress, repo)}
 

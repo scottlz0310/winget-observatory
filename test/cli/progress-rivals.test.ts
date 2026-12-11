@@ -8,6 +8,7 @@ import { CURRENT_FIRST_TIMER_VERSION } from "../../src/domain/first-timer";
 import { REQUIRED_LABELS } from "../../src/domain/progress";
 import { parseSampleCache, serializeSampleCacheEntries } from "../../src/domain/sample-cache";
 import type { SampleCacheEntry } from "../../src/models/sample-cache";
+import { emptyOpenQueuePage } from "../helpers/open-queue";
 
 describe("CLI: 過去実績との比較・ライバル PR", () => {
   beforeEach(() => {
@@ -63,6 +64,7 @@ describe("CLI: 過去実績との比較・ライバル PR", () => {
           label: { name: l.name },
         })),
       }),
+      searchOpenQueuePage: emptyOpenQueuePage,
       searchIssuesDetailed: async (query: string): Promise<GitHubDetailedSearchResult> => {
         if (query.includes("is:merged")) {
           return {
@@ -301,6 +303,7 @@ describe("CLI: 過去実績との比較・ライバル PR", () => {
       let graphqlCalled = false;
       const client = {
         ...buildClient(),
+        searchOpenQueuePage: emptyOpenQueuePage,
         searchIssuesDetailed: async (query: string): Promise<GitHubDetailedSearchResult> => {
           if (query.includes("is:merged")) {
             return {
@@ -433,6 +436,7 @@ describe("CLI: 過去実績との比較・ライバル PR", () => {
       let graphqlCalled = false;
       const client = {
         ...buildClient(),
+        searchOpenQueuePage: emptyOpenQueuePage,
         searchIssuesDetailed: async (query: string): Promise<GitHubDetailedSearchResult> => {
           if (query.includes("is:merged")) {
             return {
@@ -647,6 +651,7 @@ describe("CLI: 過去実績との比較・ライバル PR", () => {
 
       const client = {
         ...buildClient(),
+        searchOpenQueuePage: emptyOpenQueuePage,
         searchIssuesDetailed: async (query: string): Promise<GitHubDetailedSearchResult> => {
           if (query.includes("is:merged")) {
             return {
@@ -807,6 +812,7 @@ describe("CLI: 過去実績との比較・ライバル PR", () => {
     try {
       const client = {
         ...buildClient(),
+        searchOpenQueuePage: emptyOpenQueuePage,
         searchIssuesDetailed: async (query: string): Promise<GitHubDetailedSearchResult> => {
           if (query.includes("is:merged")) {
             return {
@@ -888,6 +894,7 @@ describe("CLI: 過去実績との比較・ライバル PR", () => {
     const client = {
       ...buildClient(),
       graphql: async () => ({}),
+      searchOpenQueuePage: emptyOpenQueuePage,
       searchIssuesDetailed: async (query: string): Promise<GitHubDetailedSearchResult> => {
         if (query.includes("is:merged")) {
           return {
@@ -1012,6 +1019,7 @@ describe("CLI: 過去実績との比較・ライバル PR", () => {
       // 候補には #301, #302 に加え、未キャッシュの #303 が存在する
       const client = {
         ...buildClient(),
+        searchOpenQueuePage: emptyOpenQueuePage,
         searchIssuesDetailed: async (query: string): Promise<GitHubDetailedSearchResult> => {
           if (query.includes("is:merged")) {
             return {
@@ -1096,6 +1104,7 @@ describe("CLI: 過去実績との比較・ライバル PR", () => {
 
       const client = {
         ...buildClient(),
+        searchOpenQueuePage: emptyOpenQueuePage,
         searchIssuesDetailed: async (query: string): Promise<GitHubDetailedSearchResult> => {
           searchQueries.push(query);
           if (query.includes("is:merged") && !query.includes("created:<")) {
@@ -1252,6 +1261,7 @@ describe("CLI: 過去実績との比較・ライバル PR", () => {
 
       const client = {
         ...buildClient(),
+        searchOpenQueuePage: emptyOpenQueuePage,
         searchIssuesDetailed: async (
           query: string,
           _sort?: string,
@@ -1345,6 +1355,7 @@ describe("CLI: 過去実績との比較・ライバル PR", () => {
 
       const client = {
         ...buildClient(),
+        searchOpenQueuePage: emptyOpenQueuePage,
         searchIssuesDetailed: async (query: string): Promise<GitHubDetailedSearchResult> => {
           if (query.includes("is:merged") && !query.includes("created:<")) {
             const match = query.match(/merged:([0-9T:.Z-]+?)\.\.([0-9T:.Z-]+)/);
@@ -1421,6 +1432,7 @@ describe("CLI: 過去実績との比較・ライバル PR", () => {
     try {
       const client = {
         ...buildClient(),
+        searchOpenQueuePage: emptyOpenQueuePage,
         searchIssuesDetailed: async (query: string): Promise<GitHubDetailedSearchResult> => {
           if (query.includes("is:merged") && !query.includes("created:<")) {
             // どんな時間幅でも（最小幅でも）常に 1,200 件を返す

@@ -5,6 +5,7 @@ import { join } from "node:path";
 import type { GitHubApiClient, GitHubDetailedSearchResult } from "../../src/api/github";
 import { type ProgressCliOptions, runProgressCli } from "../../src/cli/progress";
 import { parseCsvRows } from "../../src/domain/progress";
+import { emptyOpenQueuePage } from "../helpers/open-queue";
 
 const TARGET = 500;
 const LABELS = ["New-Package", "Validation-Completed"];
@@ -37,6 +38,7 @@ function createClient(options: {
         created_at: "2026-11-01T01:00:00Z",
         label: { name },
       })),
+    searchOpenQueuePage: emptyOpenQueuePage,
     searchIssuesDetailed: async (query: string): Promise<GitHubDetailedSearchResult> => {
       options.queries.push(query);
       if (query.includes("created:<") && query.includes("is:merged")) {

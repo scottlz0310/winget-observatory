@@ -48,6 +48,7 @@ import {
   partitionSamplesByWindow,
 } from "../../src/domain/progress";
 import { QUEUE_BASIS } from "../../src/domain/progress-csv";
+import { emptyQueueDistribution } from "../helpers/open-queue";
 
 describe("scripts/pages/formatters", () => {
   test.each([
@@ -686,6 +687,7 @@ describe("generateDashboardHtml", () => {
       activeAhead: 100,
       totalAhead: 120,
       behind: 10,
+      queueDistribution: emptyQueueDistribution,
       totalLifetimeDays: 20,
       turnLatencyDays: 20,
       waitDays: 20,

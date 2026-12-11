@@ -11,6 +11,7 @@ import type {
   ProgressSnapshot,
   ProgressStatsSummary,
 } from "../models/progress";
+import type { QueueDistribution } from "../models/queue-distribution";
 import { buildGuidance, compareWithSamples, toSnapshotSamples } from "./benchmark";
 import { DAY_MS, formatDateTimeWithDay } from "./formatters";
 
@@ -166,6 +167,7 @@ export interface CreateProgressSnapshotParams {
   activeAhead: number;
   totalAhead: number;
   behind: number;
+  queueDistribution: QueueDistribution;
   totalLifetimeDays: number;
   turnLatencyDays: number;
   waitDays: number;
@@ -209,6 +211,7 @@ export function createProgressSnapshot(params: CreateProgressSnapshotParams): Pr
     ActiveAhead: params.activeAhead,
     TotalAhead: params.totalAhead,
     Behind: params.behind,
+    QueueDistribution: params.queueDistribution,
     TotalLifetimeDays: Number(params.totalLifetimeDays.toFixed(2)),
     TurnLatencyDays: Number(params.turnLatencyDays.toFixed(2)),
     WaitDays: Number(params.waitDays.toFixed(2)),

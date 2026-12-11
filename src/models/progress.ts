@@ -3,6 +3,7 @@
  * 外部依存を持たない純粋な TypeScript 型定義のみを提供する。
  */
 
+import type { OpenQueuePr, QueueDistribution } from "./queue-distribution";
 import type { FirstTimerDisqualificationReason } from "./sample-cache";
 
 export interface ProgressCommitSummary {
@@ -67,8 +68,10 @@ export interface ProgressQueueInfo {
    * 指摘なく健康になり順番を待つだけの PR の待ち順位で、更新があった PR は順位が後ろへ動く。
    */
   activeAheadCount: number;
-  /** 作成順で自 PR より前の健康な PR の総数 */
+  /** 作成順で自 PR より前の全オープン PR の総数（阻害ラベル・CI 状態無関係） */
   aheadCount: number;
+  /** aheadCount の母集団を起票日（JST）別に集計した分布 */
+  distribution: QueueDistribution;
   totalCount: number;
   behindCount: number;
   rivals: ProgressRivalPr[];
@@ -225,6 +228,8 @@ export interface ProgressSnapshot {
   ActiveAhead: number;
   TotalAhead: number;
   Behind: number;
+  /** TotalAhead の母集団の起票日（JST）別分布 */
+  QueueDistribution: QueueDistribution;
   TotalLifetimeDays: number;
   TurnLatencyDays: number;
   WaitDays: number;
@@ -289,4 +294,9 @@ export interface GitHubDetailedSearchResult {
   totalCount: number;
   items: GitHubDetailedSearchItem[];
   pageInfo?: SearchPageInfo;
+}
+
+export interface OpenQueuePage {
+  totalCount: number;
+  items: OpenQueuePr[];
 }

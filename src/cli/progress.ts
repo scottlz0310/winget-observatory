@@ -166,6 +166,10 @@ function logQueueSummary(
   log(
     `作成順の待ちPR（全オープン）: 約 ${queueInfo.aheadCount} 件${deltaOf(queueInfo.aheadCount, prev?.TotalAhead)} （作成順であなたより前の全オープンPR。阻害ラベル・CI状態無関係）`,
   );
+  const healthyInQueue = queueInfo.distribution.Days.reduce((sum, d) => sum + d.Healthy, 0);
+  log(
+    `  内訳                      : 健康 ${healthyInQueue} 件・非健康 ${queueInfo.aheadCount - healthyInQueue} 件`,
+  );
   log(
     `更新順の順位（参考・健康PR）: 約 ${queueInfo.activeAheadCount} 件${deltaOf(queueInfo.activeAheadCount, prev?.ActiveAhead)} （あなたのPRより更新が古い健康なPR）`,
   );
@@ -356,6 +360,7 @@ export async function runProgressCli(
     activeAhead: queueInfo.activeAheadCount,
     totalAhead: queueInfo.aheadCount,
     behind: queueInfo.behindCount,
+    queueDistribution: queueInfo.distribution,
     totalLifetimeDays,
     turnLatencyDays,
     waitDays,

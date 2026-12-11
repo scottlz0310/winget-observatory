@@ -52,6 +52,25 @@ query SearchIssuesDetailed($query: String!, $first: Int!, $after: String) {
 }
 `;
 
+export const SEARCH_OPEN_QUEUE_QUERY = `
+query SearchOpenQueue($query: String!, $first: Int!) {
+  search(query: $query, type: ISSUE, first: $first) {
+    issueCount
+    nodes {
+      ... on PullRequest {
+        number
+        createdAt
+        labels(first: 100) {
+          nodes {
+            name
+          }
+        }
+      }
+    }
+  }
+}
+`;
+
 export const GET_RATE_LIMIT_QUERY = `
 query GetRateLimit {
   rateLimit {

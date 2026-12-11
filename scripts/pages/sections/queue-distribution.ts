@@ -1,0 +1,119 @@
+// 作成順の待ち件数を起票日（JST）ごとの健康・非健康の積み上げ横棒で描画するセクション
+
+import { formatJstDateTime, formatMonthDay } from "../../../src/domain/formatters";
+import { buildQueueHistogram } from "../../../src/domain/queue-distribution";
+import type { QueueDistribution, QueueHistogram } from "../../../src/models/queue-distribution";
+import { escapeHtml, formatNumber } from "../formatters";
+
+const HEADING = '<h2 class="section-title">🧱 起票日ごとの待ち件数分布</h2>';
+const WEEKDAYS = ["日", "月", "火", "水", "木", "金", "土"];
+
+/** "YYYY-MM-DD"（JST の日付）を "MM/DD(曜)" にする */
+function formatDayLabel(date: string): string {
+  const [, month, day] = date.split("-");
+  return `${month}/${day}(${WEEKDAYS[new Date(`${date}T00:00:00Z`).getUTCDay()]})`;
+}
+
+function renderBarRow(params: {
+  label: string;
+  tooltipLabel: string;
+  healthy: number;
+  unhealthy: number;
+  max: number;
+  markers: string[];
+}): string {
+  const { label, tooltipLabel, healthy, unhealthy, max, markers } = params;
+  const total = healthy + unhealthy;
+  const width = (count: number): string => `${((count / max) * 100).toFixed(2)}%`;
+  const tooltip = `${tooltipLabel}: 合計 ${total} 件（健康 ${healthy} 件・非健康 ${unhealthy} 件）`;
+
+  return `<li class="queue-dist-row" title="${escapeHtml(tooltip)}">
+        <span class="queue-dist-label">${escapeHtml(label)}</span>
+        <span class="queue-dist-track" aria-hidden="true"><span class="queue-dist-healthy" style="width: ${width(healthy)}"></span><span class="queue-dist-unhealthy" style="width: ${width(unhealthy)}"></span></span>
+        <span class="queue-dist-count"><strong>${formatNumber(total)}</strong> <small>${formatNumber(healthy)} / ${formatNumber(unhealthy)}</small></span>
+        ${markers.map((m) => `<span class="queue-dist-marker">${m}</span>`).join("")}
+      </li>`;
+}
+
+function renderRows(
+  histogram: QueueHistogram,
+  distribution: QueueDistribution,
+  repo: string,
+  targetPrNum: number | string,
+): string {
+  const { older, days, front } = histogram;
+  const max = Math.max(
+    1,
+    older ? older.healthy + older.unhealthy : 0,
+    ...days.map((d) => d.Healthy + d.Unhealthy),
+  );
+  const prLink = (num: number | string): string =>
+    `<a href="https://github.com/${escapeHtml(repo)}/pull/${escapeHtml(num)}" target="_blank" rel="noopener noreferrer">#${escapeHtml(num)}</a>`;
+  const frontMarker = `⚓ 健康的大底 ${prLink(distribution.FrontNumber)}（${escapeHtml(formatJstDateTime(distribution.FrontCreatedAt))} 起票）`;
+
+  const rows: string[] = [];
+  if (older) {
+    const label = `〜${formatMonthDay(Date.parse(`${older.endDate}T00:00:00+09:00`))} 以前`;
+    rows.push(
+      renderBarRow({
+        label,
+        tooltipLabel: label,
+        healthy: older.healthy,
+        unhealthy: older.unhealthy,
+        max,
+        markers: front?.bucket === "older" ? [frontMarker] : [],
+      }),
+    );
+  }
+
+  days.forEach((day, index) => {
+    const markers: string[] = [];
+    if (front?.bucket === "day" && front.date === day.Date) markers.push(frontMarker);
+    if (index === days.length - 1) {
+      markers.push(
+        `🎯 基準 PR ${prLink(targetPrNum)}（${escapeHtml(formatJstDateTime(distribution.BaseCreatedAt))} 起票・この時刻より前まで）`,
+      );
+    }
+    rows.push(
+      renderBarRow({
+        label: formatDayLabel(day.Date),
+        tooltipLabel: day.Date,
+        healthy: day.Healthy,
+        unhealthy: day.Unhealthy,
+        max,
+        markers,
+      }),
+    );
+  });
+  return rows.join("\n      ");
+}
+
+/** 分布が未収集の旧スナップショットでは、その旨だけを表示する */
+export function renderQueueDistributionSection(params: {
+  distribution: QueueDistribution | undefined;
+  smoothedFrontMs: number | null;
+  repo: string;
+  targetPrNum: number | string;
+}): string {
+  const { distribution, smoothedFrontMs, repo, targetPrNum } = params;
+  if (!distribution) {
+    return `<section>${HEADING}
+    <p class="section-note">起票日別の分布は、次回の観測から表示します。</p></section>`;
+  }
+
+  const histogram = buildQueueHistogram(distribution, smoothedFrontMs);
+  const { total, healthy, unhealthySinceFront, unhealthyOlderThanFront } = histogram.totals;
+  const frontNote = histogram.front
+    ? ""
+    : '<p class="section-note">健康的大底は基準 PR の起票日時を通過しています。</p>';
+
+  return `<section>${HEADING}
+    <p class="section-note">作成順の待ち件数（基準 PR より前の全オープン PR）を起票日（JST）ごとに積み上げています。非健康は阻害ラベル付き・検証未完了の PR で、解消すると待ち行列に戻ります。</p>
+    <p class="queue-dist-summary"><span class="queue-dist-key queue-dist-healthy"></span>健康 <strong>${formatNumber(healthy)}</strong> 件 ＋ <span class="queue-dist-key queue-dist-unhealthy"></span>非健康（大底以降） <strong>${formatNumber(unhealthySinceFront)}</strong> 件 ＋ 非健康（大底より古い） <strong>${formatNumber(unhealthyOlderThanFront)}</strong> 件 ＝ 合計 <strong>${formatNumber(total)}</strong> 件</p>
+    ${frontNote}<div class="card">
+      <ol class="queue-dist">
+      ${renderRows(histogram, distribution, repo, targetPrNum)}
+      </ol>
+      <p class="queue-dist-legend">右の数値は「合計　健康 / 非健康」です。</p>
+    </div></section>`;
+}
