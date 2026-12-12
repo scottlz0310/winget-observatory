@@ -1,9 +1,16 @@
 // 作成順の待ち件数を起票日（JST）ごとの健康・非健康の積み上げ横棒で描画するセクション
 
-import { formatJstDateTime, formatMonthDay } from "../../../src/domain/formatters";
+import { formatJstDateTime, formatMonthDay, HOUR_MS, round1 } from "../../../src/domain/formatters";
 import { buildQueueHistogram } from "../../../src/domain/queue-distribution";
-import type { QueueDistribution, QueueHistogram } from "../../../src/models/queue-distribution";
+import type { VelocityMetrics } from "../../../src/models/dashboard";
+import type { ExitBreakdownResult } from "../../../src/models/exit-breakdown";
+import type {
+  QueueDistribution,
+  QueueHistogram,
+  QueueWallDensity,
+} from "../../../src/models/queue-distribution";
 import { escapeHtml, formatNumber } from "../formatters";
+import { isMatchingExitBreakdown } from "./pace";
 
 const HEADING = '<h2 class="section-title">🧱 起票日ごとの待ち件数分布</h2>';
 const WEEKDAYS = ["日", "月", "火", "水", "木", "金", "土"];
@@ -88,14 +95,57 @@ function renderRows(
   return rows.join("\n      ");
 }
 
+/** 短い正の区間が丸めで実測ペースと大きく食い違わないよう、正の分母を整形する */
+function formatDensitySpan(density: QueueWallDensity): string {
+  if (density.spanDays >= 1) {
+    return `${density.spanDays} 日`;
+  }
+  if (density.spanMs >= HOUR_MS) {
+    return `${round1(density.spanMs / HOUR_MS)} 時間`;
+  }
+  const totalSeconds = Math.max(1, Math.round(density.spanMs / 1000));
+  if (totalSeconds >= 3600) {
+    return "1 時間";
+  }
+  if (totalSeconds >= 60) {
+    const minutes = Math.floor(totalSeconds / 60);
+    const seconds = totalSeconds % 60;
+    return seconds === 0 ? `${minutes} 分` : `${minutes} 分 ${seconds} 秒`;
+  }
+  return `${totalSeconds} 秒`;
+}
+
+function renderWallVsPaceSummary(
+  histogram: QueueHistogram,
+  velocity?: VelocityMetrics,
+  exitBreakdown?: ExitBreakdownResult,
+): string {
+  const { density, totals } = histogram;
+  const wallText = density
+    ? `大底〜基準 PR の平均壁の厚み: <strong>約 ${density.healthyPerDay.toFixed(1)} 件/日</strong>（健康 ${formatNumber(totals.healthy)} 件 ÷ ${formatDensitySpan(density)}）`
+    : "健康的大底は基準 PR の起票日時を通過済み";
+
+  let paceText = "現在の消化ペース: —";
+  if (velocity && velocity.velocityPerDay !== null) {
+    const mergedText = isMatchingExitBreakdown(velocity, exitBreakdown)
+      ? `（うちマージ ${exitBreakdown.perDay.merged.toFixed(1)} 件/日）`
+      : "";
+    paceText = `現在の消化ペース: <strong>${velocity.velocityPerDay} 件/日</strong>${mergedText}`;
+  }
+
+  return `${wallText} <span class="queue-dist-vs">vs</span> ${paceText}`;
+}
+
 /** 分布が未収集の旧スナップショットでは、その旨だけを表示する */
 export function renderQueueDistributionSection(params: {
   distribution: QueueDistribution | undefined;
   smoothedFrontMs: number | null;
   repo: string;
   targetPrNum: number | string;
+  velocity?: VelocityMetrics;
+  exitBreakdown?: ExitBreakdownResult;
 }): string {
-  const { distribution, smoothedFrontMs, repo, targetPrNum } = params;
+  const { distribution, smoothedFrontMs, repo, targetPrNum, velocity, exitBreakdown } = params;
   if (!distribution) {
     return `<section>${HEADING}
     <p class="section-note">起票日別の分布は、次回の観測から表示します。</p></section>`;
@@ -105,15 +155,24 @@ export function renderQueueDistributionSection(params: {
   const { total, healthy, unhealthySinceFront, unhealthyOlderThanFront } = histogram.totals;
   const frontNote = histogram.front
     ? ""
-    : '<p class="section-note">健康的大底は基準 PR の起票日時を通過しています。</p>';
+    : '<p class="section-note queue-dist-note">健康的大底は基準 PR の起票日時を通過しています。</p>';
+  const wallVsPace = renderWallVsPaceSummary(histogram, velocity, exitBreakdown);
 
-  return `<section>${HEADING}
-    <p class="section-note">作成順の待ち件数（基準 PR より前の全オープン PR）を起票日（JST）ごとに積み上げています。非健康は阻害ラベル付き・検証未完了の PR で、解消すると待ち行列に戻ります。</p>
-    <p class="queue-dist-summary"><span class="queue-dist-key queue-dist-healthy"></span>健康 <strong>${formatNumber(healthy)}</strong> 件 ＋ <span class="queue-dist-key queue-dist-unhealthy"></span>非健康（大底以降） <strong>${formatNumber(unhealthySinceFront)}</strong> 件 ＋ 非健康（大底より古い） <strong>${formatNumber(unhealthyOlderThanFront)}</strong> 件 ＝ 合計 <strong>${formatNumber(total)}</strong> 件</p>
-    ${frontNote}<div class="card">
-      <ol class="queue-dist">
-      ${renderRows(histogram, distribution, repo, targetPrNum)}
-      </ol>
-      <p class="queue-dist-legend">右の数値は「合計　健康 / 非健康」です。</p>
-    </div></section>`;
+  return `<section class="queue-dist-section">${HEADING}
+    <details class="card queue-dist-details">
+      <summary class="queue-dist-summary-header">
+        <div class="queue-dist-summary-main">
+          <div class="queue-dist-asymmetry">${wallVsPace}</div>
+          <div class="queue-dist-summary"><span class="queue-dist-key queue-dist-healthy"></span>健康 <strong>${formatNumber(healthy)}</strong> 件 ＋ <span class="queue-dist-key queue-dist-unhealthy"></span>非健康（大底以降） <strong>${formatNumber(unhealthySinceFront)}</strong> 件 ＋ 非健康（大底より古い） <strong>${formatNumber(unhealthyOlderThanFront)}</strong> 件 ＝ 合計 <strong>${formatNumber(total)}</strong> 件</div>
+        </div>
+        <span class="queue-dist-toggle-hint" aria-hidden="true">日別グラフを開閉</span>
+      </summary>
+      <div class="queue-dist-body">
+        <p class="section-note queue-dist-note">作成順の待ち件数（基準 PR より前の全オープン PR）を起票日（JST）ごとに積み上げています。非健康は阻害ラベル付き・検証未完了の PR で、解消すると待ち行列に戻ります。</p>
+        ${frontNote}<ol class="queue-dist">
+        ${renderRows(histogram, distribution, repo, targetPrNum)}
+        </ol>
+        <p class="queue-dist-legend">右の数値は「合計　健康 / 非健康」です。</p>
+      </div>
+    </details></section>`;
 }

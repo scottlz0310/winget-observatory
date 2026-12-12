@@ -1,5 +1,8 @@
 import { describe, expect, test } from "bun:test";
 import { renderQueueDistributionSection } from "../../scripts/pages/sections/queue-distribution";
+import { HOUR_MS } from "../../src/domain/formatters";
+import type { VelocityMetrics } from "../../src/models/dashboard";
+import type { ExitBreakdownResult } from "../../src/models/exit-breakdown";
 import type { QueueDistribution } from "../../src/models/queue-distribution";
 
 const distribution: QueueDistribution = {
@@ -14,12 +17,38 @@ const distribution: QueueDistribution = {
   ],
 };
 
-const render = (overrides: Partial<QueueDistribution> = {}): string =>
+const NOW = Date.parse("2026-12-12T00:00:00Z");
+
+const velocity = (overrides: Partial<VelocityMetrics> = {}): VelocityMetrics => ({
+  velocityPerDay: 18.9,
+  velocityPerHour: 0.79,
+  etaDays: 72.1,
+  etaDateJst: "2027-02-21",
+  sampleHours: 168,
+  consumedCount: 132,
+  ...overrides,
+});
+
+const exit = (hours = 168, created = 132): ExitBreakdownResult => ({
+  available: true,
+  hours,
+  baseMs: NOW - hours * HOUR_MS,
+  latestMs: NOW,
+  counts: { created, merged: 111, closed: 15, other: 6 },
+  perDay: { created: 18.9, merged: 15.8, closed: 2.1, other: 0.9 },
+  mergeShare: 0.84,
+});
+
+const render = (
+  overrides: Partial<QueueDistribution> = {},
+  extra: { velocity?: VelocityMetrics; exitBreakdown?: ExitBreakdownResult } = {},
+): string =>
   renderQueueDistributionSection({
     distribution: { ...distribution, ...overrides },
     smoothedFrontMs: null,
     repo: "o/r",
     targetPrNum: 464302,
+    ...extra,
   });
 
 describe("renderQueueDistributionSection", () => {
@@ -48,6 +77,107 @@ describe("renderQueueDistributionSection", () => {
     expect(html).toContain("健康的大底は基準 PR の起票日時を通過しています。");
     expect(html).not.toContain("⚓");
   });
+
+  test("初期状態が閉じたアコーディオンで、サマリヘッダーに壁の厚み vs 消化ペースと内訳を常時表示する", () => {
+    const html = render({}, { velocity: velocity(), exitBreakdown: exit() });
+
+    expect(html).toContain('<details class="card queue-dist-details">');
+    expect(html).not.toContain('<details class="card queue-dist-details" open');
+    const summaryHtml = html.split("<summary")[1].split("</summary>")[0];
+    // 2026-10-10T12:51:00Z -> 2026-10-12T03:00:00Z = 約 1.6 日、健康 39 件 -> 約 24.5 件/日
+    expect(summaryHtml).toContain("大底〜基準 PR の平均壁の厚み: <strong>約 24.5 件/日</strong>");
+    expect(summaryHtml).toContain("現在の消化ペース: <strong>18.9 件/日</strong>");
+    expect(summaryHtml).toContain("（うちマージ 15.8 件/日）");
+    expect(summaryHtml).toContain("健康 <strong>39</strong> 件");
+    expect(summaryHtml).toContain("合計 <strong>48</strong> 件");
+  });
+
+  test.each<
+    [
+      string,
+      { velocity?: VelocityMetrics; exitBreakdown?: ExitBreakdownResult },
+      string,
+      string | null,
+    ]
+  >([
+    [
+      "消化ペース未算出",
+      { velocity: velocity({ velocityPerDay: null, etaDays: null }), exitBreakdown: exit() },
+      "現在の消化ペース: —",
+      "うちマージ",
+    ],
+    [
+      "内訳の比較期間が不一致",
+      { velocity: velocity(), exitBreakdown: exit(100, 132) },
+      "現在の消化ペース: <strong>18.9 件/日</strong>",
+      "うちマージ",
+    ],
+    [
+      "内訳が利用不可",
+      { velocity: velocity(), exitBreakdown: { available: false, reason: "short-window" } },
+      "現在の消化ペース: <strong>18.9 件/日</strong>",
+      "うちマージ",
+    ],
+  ])("サマリヘッダーのフォールバック（%s）", (_label, extra, expected, notExpected) => {
+    const html = render({}, extra);
+    const summaryHtml = html.split("<summary")[1].split("</summary>")[0];
+    expect(summaryHtml).toContain(expected);
+    if (notExpected) {
+      expect(summaryHtml).not.toContain(notExpected);
+    }
+  });
+
+  test.each<[string, string, string, string, string]>([
+    [
+      "同日中 30 分差",
+      "2026-10-12T02:30:00Z",
+      "2026-10-12T03:00:00Z",
+      "約 48.0 件/日",
+      "健康 1 件 ÷ 30 分",
+    ],
+    [
+      "同日中 2.5 時間差",
+      "2026-10-12T00:30:00Z",
+      "2026-10-12T03:00:00Z",
+      "約 9.6 件/日",
+      "健康 1 件 ÷ 2.5 時間",
+    ],
+    [
+      "同日中 89 秒差",
+      "2026-10-12T02:58:31Z",
+      "2026-10-12T03:00:00Z",
+      "約 970.8 件/日",
+      "健康 1 件 ÷ 1 分 29 秒",
+    ],
+    [
+      "同日中 90 秒差",
+      "2026-10-12T02:58:30Z",
+      "2026-10-12T03:00:00Z",
+      "約 960.0 件/日",
+      "健康 1 件 ÷ 1 分 30 秒",
+    ],
+    [
+      "同日中 30 秒差",
+      "2026-10-12T02:59:30Z",
+      "2026-10-12T03:00:00Z",
+      "約 2880.0 件/日",
+      "健康 1 件 ÷ 30 秒",
+    ],
+  ])(
+    "短い正の区間（%s）は 0 日に丸めず正の分母で表示する",
+    (_label, frontAt, baseAt, expectedRate, expectedDenom) => {
+      const html = render({
+        FrontCreatedAt: frontAt,
+        BaseCreatedAt: baseAt,
+        UnhealthyOlderThanFront: 0,
+        Days: [{ Date: "2026-10-12", Healthy: 1, Unhealthy: 0 }],
+      });
+      const summaryHtml = html.split("<summary")[1].split("</summary>")[0];
+      expect(summaryHtml).toContain(expectedRate);
+      expect(summaryHtml).toContain(expectedDenom);
+      expect(summaryHtml).not.toContain("÷ 0 日");
+    },
+  );
 
   test("分布の無い旧スナップショットでは次回の観測から表示すると示す", () => {
     const html = renderQueueDistributionSection({

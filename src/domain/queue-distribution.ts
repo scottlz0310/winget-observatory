@@ -8,7 +8,7 @@ import type {
   QueueDistribution,
   QueueHistogram,
 } from "../models/queue-distribution";
-import { DAY_MS, formatJstDate, toJstEpochDay } from "./formatters";
+import { DAY_MS, formatJstDate, round1, toJstEpochDay } from "./formatters";
 import { isEligibleLabels } from "./labels";
 
 /** 大底の起票日より何日前までを日別に表示するか */
@@ -97,6 +97,16 @@ export function buildQueueHistogram(
         ? { bucket: "older" }
         : { bucket: "day", date: frontDate };
 
+  const spanMs = frontMs < baseMs ? baseMs - frontMs : null;
+  const density =
+    spanMs !== null && spanMs > 0
+      ? {
+          spanMs,
+          spanDays: round1(spanMs / DAY_MS),
+          healthyPerDay: round1(healthy / (spanMs / DAY_MS)),
+        }
+      : null;
+
   return {
     older:
       olderDays.length > 0
@@ -108,6 +118,7 @@ export function buildQueueHistogram(
         : null,
     days,
     front,
+    density,
     totals: {
       total: healthy + unhealthy,
       healthy,
