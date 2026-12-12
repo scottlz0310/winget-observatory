@@ -159,14 +159,32 @@ describe("buildQueueHistogram", () => {
   test("大底〜基準 PR 区間の平均壁の厚み（健康件数 ÷ 日数）を算出する", () => {
     // 2026-10-10 〜 2026-10-29（19.0 日）、健康合計 87 件 -> 87 / 19 = 4.6 件/日
     const result = buildQueueHistogram(distribution("2026-10-10", days), null);
-    expect(result.density).toEqual({ spanDays: 19, healthyPerDay: 4.6 });
+    expect(result.density).toEqual({ spanMs: 19 * 86_400_000, spanDays: 19, healthyPerDay: 4.6 });
 
     // 健康 0 件のときは 0 件/日
     const zeroHealthy = buildQueueHistogram(
       distribution("2026-10-10", [day("2026-10-10", 0, 5)]),
       null,
     );
-    expect(zeroHealthy.density).toEqual({ spanDays: 19, healthyPerDay: 0 });
+    expect(zeroHealthy.density).toEqual({
+      spanMs: 19 * 86_400_000,
+      spanDays: 19,
+      healthyPerDay: 0,
+    });
+
+    // 同日中の 30 分差でも spanMs を保持し、丸め前の時間差で件/日を算出する
+    const halfHour = buildQueueHistogram(
+      distribution("2026-10-29", [day("2026-10-29", 1, 0)], {
+        FrontCreatedAt: "2026-10-29T02:30:00Z",
+        BaseCreatedAt: "2026-10-29T03:00:00Z",
+      }),
+      null,
+    );
+    expect(halfHour.density).toEqual({
+      spanMs: 30 * 60_000,
+      spanDays: 0,
+      healthyPerDay: 48,
+    });
   });
 
   test("古い PR が無ければ、まとめの行を作らない", () => {

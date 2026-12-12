@@ -213,9 +213,14 @@ function renderAsymmetryComparison(params: {
   let timeDistanceHtml = "時間距離ベース（1.0 日分/日換算）: —";
   if (band.bottom) {
     const bottomMd = escapeHtml(formatMonthDay(band.bottom.dateMs));
-    const etaPart =
-      band.bottom.etaDays <= 0
-        ? `到達済み → ${bottomMd}`
+    const isReached =
+      Number.isFinite(band.nowMs) && Number.isFinite(band.bottom.dateMs)
+        ? band.bottom.dateMs <= band.nowMs
+        : band.bottom.etaDays <= 0;
+    const etaPart = isReached
+      ? `到達済み → ${bottomMd}`
+      : band.bottom.etaDays <= 0
+        ? `1 日未満 → ${bottomMd}`
         : `約 ${band.bottom.etaDays} 日 → ${bottomMd}`;
     timeDistanceHtml = `時間距離ベース（1.0 日分/日換算）: <strong>${etaPart}</strong>`;
   } else if (metrics?.calendarGap.gapDays !== null && metrics?.calendarGap.gapDays !== undefined) {

@@ -37,7 +37,9 @@ export interface QueueOlderBucket {
 
 /** 大底〜基準 PR 区間の 1 日あたりの平均壁の厚み */
 export interface QueueWallDensity {
-  /** 大底から基準 PR までの起票日差（日数） */
+  /** 大底から基準 PR までの起票時刻差（ミリ秒、常に正） */
+  spanMs: number;
+  /** 大底から基準 PR までの起票日差（日数、小数第 1 位丸め） */
   spanDays: number;
   /** 1 日あたりの平均壁の厚み（健康件数 ÷ 日数） */
   healthyPerDay: number;

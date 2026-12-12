@@ -926,6 +926,148 @@ describe("generateDashboardHtml", () => {
     expect(chartIdx).toBeGreaterThan(distIdx);
   });
 
+  test("ヒーローの非対称性対比は、30 分後の正常底を「1 日未満」とし、過去到達時は「到達済み」、停滞時は停滞表示にする", () => {
+    const nowMs = Date.parse("2026-12-12T00:00:00Z");
+    const shortBand = calculateForecastBand(
+      buildForecastBandSource({
+        progress: {
+          Timestamp: new Date(nowMs).toISOString(),
+          TargetPr: 464302,
+          FrontNumber: 464300,
+          FrontCreatedAt: "2026-10-29 06:17",
+          TotalAhead: 1,
+        },
+        depths: {
+          DepthsVersion: 9,
+          Timestamp: new Date(nowMs).toISOString(),
+          TargetPr: {
+            Number: 464302,
+            Title: "Target",
+            Url: "https://github.com/o/r/pull/464302",
+            CreatedAt: "2026-10-28T21:47:00Z",
+            CreatedAtJst: "2026-10-29 06:47",
+            UpdatedAt: new Date(nowMs).toISOString(),
+          },
+          HealthyBottom: [
+            {
+              PR: "#464300",
+              Number: 464300,
+              作成日時: "2026-10-29 06:17",
+              更新日時: "2026-10-29 06:20",
+              CreatedAt: "2026-10-28T21:17:00Z",
+              UpdatedAt: "2026-10-28T21:20:00Z",
+              タイトル: "Front",
+              Title: "Front",
+              Url: "https://github.com/o/r/pull/464300",
+            },
+          ],
+        },
+        history: [],
+      }),
+    );
+
+    const shortHtml = renderIntegratedForecastHero({
+      targetPrNum: 464302,
+      repo: "o/r",
+      progress: { TotalAhead: 1 },
+      band: shortBand,
+      timelineSvg: null,
+      frontAdvance: { today: null, weeklyDaysPerDay: null },
+      metrics: {
+        latestDelta: {
+          activeAheadDelta: null,
+          totalAheadDelta: null,
+          frontNumberDelta: null,
+          behindDelta: null,
+          waitDaysDelta: null,
+        },
+        velocity: {
+          velocityPerDay: -2,
+          velocityPerHour: -0.08,
+          etaDays: null,
+          etaDateJst: null,
+          sampleHours: 24,
+          consumedCount: -2,
+        },
+        calendarGap: { gapDays: 0, frontCreatedAt: null, targetCreatedAt: null },
+        historyWithDeltas: [],
+      },
+    });
+    expect(shortHtml).toContain(
+      "時間距離ベース（1.0 日分/日換算）: <strong>1 日未満 → 12/12</strong>",
+    );
+    expect(shortHtml).not.toContain("時間距離ベース（1.0 日分/日換算）: <strong>到達済み");
+    expect(shortHtml).toContain("件数消化ベース: —（停滞・後退中）");
+
+    // すでに通過済み（dateMs <= nowMs）の場合は「到達済み」
+    const reachedBand = {
+      ...shortBand,
+      bottom: shortBand.bottom ? { ...shortBand.bottom, dateMs: nowMs, etaDays: 0 } : null,
+    };
+    const reachedHtml = renderIntegratedForecastHero({
+      targetPrNum: 464302,
+      repo: "o/r",
+      progress: { TotalAhead: 0 },
+      band: reachedBand,
+      timelineSvg: null,
+      frontAdvance: { today: null, weeklyDaysPerDay: null },
+      metrics: {
+        latestDelta: {
+          activeAheadDelta: null,
+          totalAheadDelta: null,
+          frontNumberDelta: null,
+          behindDelta: null,
+          waitDaysDelta: null,
+        },
+        velocity: {
+          velocityPerDay: null,
+          velocityPerHour: null,
+          etaDays: null,
+          etaDateJst: null,
+          sampleHours: 0,
+          consumedCount: 0,
+        },
+        calendarGap: { gapDays: 0, frontCreatedAt: null, targetCreatedAt: null },
+        historyWithDeltas: [],
+      },
+    });
+    expect(reachedHtml).toContain(
+      "時間距離ベース（1.0 日分/日換算）: <strong>到達済み → 12/12</strong>",
+    );
+
+    // band.bottom が無い場合は calendarGap にフォールバックする
+    const fallbackHtml = renderIntegratedForecastHero({
+      targetPrNum: 464302,
+      repo: "o/r",
+      progress: { TotalAhead: 10 },
+      band: { ...shortBand, bottom: null },
+      timelineSvg: null,
+      frontAdvance: { today: null, weeklyDaysPerDay: null },
+      metrics: {
+        latestDelta: {
+          activeAheadDelta: null,
+          totalAheadDelta: null,
+          frontNumberDelta: null,
+          behindDelta: null,
+          waitDaysDelta: null,
+        },
+        velocity: {
+          velocityPerDay: null,
+          velocityPerHour: null,
+          etaDays: null,
+          etaDateJst: null,
+          sampleHours: 0,
+          consumedCount: 0,
+        },
+        calendarGap: { gapDays: 18.4, frontCreatedAt: null, targetCreatedAt: null },
+        historyWithDeltas: [],
+      },
+    });
+    expect(fallbackHtml).toContain(
+      "時間距離ベース（1.0 日分/日換算）: <strong>差 18.4 日</strong>",
+    );
+  });
+
   test("scripts/pages/sections 分割モジュールの直接エクスポートと互換 re-export が同一参照・同一出力である", () => {
     expect(renderWaitlineMatrixSectionCompat).toBe(renderWaitlineMatrixSection);
     expect(formatCreatedToMergedRangeCompat).toBe(formatCreatedToMergedRange);

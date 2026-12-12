@@ -1,10 +1,14 @@
 // 作成順の待ち件数を起票日（JST）ごとの健康・非健康の積み上げ横棒で描画するセクション
 
-import { formatJstDateTime, formatMonthDay } from "../../../src/domain/formatters";
+import { formatJstDateTime, formatMonthDay, HOUR_MS, round1 } from "../../../src/domain/formatters";
 import { buildQueueHistogram } from "../../../src/domain/queue-distribution";
 import type { VelocityMetrics } from "../../../src/models/dashboard";
 import type { ExitBreakdownResult } from "../../../src/models/exit-breakdown";
-import type { QueueDistribution, QueueHistogram } from "../../../src/models/queue-distribution";
+import type {
+  QueueDistribution,
+  QueueHistogram,
+  QueueWallDensity,
+} from "../../../src/models/queue-distribution";
 import { escapeHtml, formatNumber } from "../formatters";
 import { isMatchingExitBreakdown } from "./pace";
 
@@ -91,6 +95,22 @@ function renderRows(
   return rows.join("\n      ");
 }
 
+const MINUTE_MS = 60_000;
+
+/** 短い正の区間が「0 日」に丸まらないよう、実際の時間差に応じた正の分母を返す */
+function formatDensitySpan(density: QueueWallDensity): string {
+  if (density.spanDays >= 1) {
+    return `${density.spanDays} 日`;
+  }
+  if (density.spanMs >= HOUR_MS) {
+    return `${round1(density.spanMs / HOUR_MS)} 時間`;
+  }
+  if (density.spanMs >= MINUTE_MS) {
+    return `${Math.round(density.spanMs / MINUTE_MS)} 分`;
+  }
+  return `${Math.max(1, Math.round(density.spanMs / 1000))} 秒`;
+}
+
 function renderWallVsPaceSummary(
   histogram: QueueHistogram,
   velocity?: VelocityMetrics,
@@ -98,7 +118,7 @@ function renderWallVsPaceSummary(
 ): string {
   const { density, totals } = histogram;
   const wallText = density
-    ? `大底〜基準 PR の平均壁の厚み: <strong>約 ${density.healthyPerDay.toFixed(1)} 件/日</strong>（健康 ${formatNumber(totals.healthy)} 件 ÷ ${density.spanDays} 日）`
+    ? `大底〜基準 PR の平均壁の厚み: <strong>約 ${density.healthyPerDay.toFixed(1)} 件/日</strong>（健康 ${formatNumber(totals.healthy)} 件 ÷ ${formatDensitySpan(density)}）`
     : "健康的大底は基準 PR の起票日時を通過済み";
 
   let paceText = "現在の消化ペース: —";

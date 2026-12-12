@@ -97,10 +97,14 @@ export function buildQueueHistogram(
         ? { bucket: "older" }
         : { bucket: "day", date: frontDate };
 
-  const spanDays = frontMs < baseMs ? (baseMs - frontMs) / DAY_MS : null;
+  const spanMs = frontMs < baseMs ? baseMs - frontMs : null;
   const density =
-    spanDays !== null && spanDays > 0
-      ? { spanDays: round1(spanDays), healthyPerDay: round1(healthy / spanDays) }
+    spanMs !== null && spanMs > 0
+      ? {
+          spanMs,
+          spanDays: round1(spanMs / DAY_MS),
+          healthyPerDay: round1(healthy / (spanMs / DAY_MS)),
+        }
       : null;
 
   return {

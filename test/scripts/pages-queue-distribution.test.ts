@@ -127,6 +127,44 @@ describe("renderQueueDistributionSection", () => {
     }
   });
 
+  test.each<[string, string, string, string, string]>([
+    [
+      "同日中 30 分差",
+      "2026-10-12T02:30:00Z",
+      "2026-10-12T03:00:00Z",
+      "約 48.0 件/日",
+      "健康 1 件 ÷ 30 分",
+    ],
+    [
+      "同日中 2.5 時間差",
+      "2026-10-12T00:30:00Z",
+      "2026-10-12T03:00:00Z",
+      "約 9.6 件/日",
+      "健康 1 件 ÷ 2.5 時間",
+    ],
+    [
+      "同日中 30 秒差",
+      "2026-10-12T02:59:30Z",
+      "2026-10-12T03:00:00Z",
+      "約 2880.0 件/日",
+      "健康 1 件 ÷ 30 秒",
+    ],
+  ])(
+    "短い正の区間（%s）は 0 日に丸めず正の分母で表示する",
+    (_label, frontAt, baseAt, expectedRate, expectedDenom) => {
+      const html = render({
+        FrontCreatedAt: frontAt,
+        BaseCreatedAt: baseAt,
+        UnhealthyOlderThanFront: 0,
+        Days: [{ Date: "2026-10-12", Healthy: 1, Unhealthy: 0 }],
+      });
+      const summaryHtml = html.split("<summary")[1].split("</summary>")[0];
+      expect(summaryHtml).toContain(expectedRate);
+      expect(summaryHtml).toContain(expectedDenom);
+      expect(summaryHtml).not.toContain("÷ 0 日");
+    },
+  );
+
   test("分布の無い旧スナップショットでは次回の観測から表示すると示す", () => {
     const html = renderQueueDistributionSection({
       distribution: undefined,
