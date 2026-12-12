@@ -95,9 +95,7 @@ function renderRows(
   return rows.join("\n      ");
 }
 
-const MINUTE_MS = 60_000;
-
-/** 短い正の区間が「0 日」に丸まらないよう、実際の時間差に応じた正の分母を返す */
+/** 短い正の区間が丸めで実測ペースと大きく食い違わないよう、正の分母を整形する */
 function formatDensitySpan(density: QueueWallDensity): string {
   if (density.spanDays >= 1) {
     return `${density.spanDays} 日`;
@@ -105,10 +103,16 @@ function formatDensitySpan(density: QueueWallDensity): string {
   if (density.spanMs >= HOUR_MS) {
     return `${round1(density.spanMs / HOUR_MS)} 時間`;
   }
-  if (density.spanMs >= MINUTE_MS) {
-    return `${Math.round(density.spanMs / MINUTE_MS)} 分`;
+  const totalSeconds = Math.max(1, Math.round(density.spanMs / 1000));
+  if (totalSeconds >= 3600) {
+    return "1 時間";
   }
-  return `${Math.max(1, Math.round(density.spanMs / 1000))} 秒`;
+  if (totalSeconds >= 60) {
+    const minutes = Math.floor(totalSeconds / 60);
+    const seconds = totalSeconds % 60;
+    return seconds === 0 ? `${minutes} 分` : `${minutes} 分 ${seconds} 秒`;
+  }
+  return `${totalSeconds} 秒`;
 }
 
 function renderWallVsPaceSummary(
