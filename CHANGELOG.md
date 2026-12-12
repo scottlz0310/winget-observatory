@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.13.0] - 2026-12-12
+
 ### Changed
 
 - ダッシュボードのヒーローカード全体レンジ内に「時間距離ベース（1.0 日分/日換算）」と「件数消化ベース」の非対称性対比を追加し、主要 KPI カードを非対称性に関わる 4 枚へ整理（「後続の準備完了 PR」の件数・前回比は「トリアージキュー構造」へ統合） (#206)
@@ -472,7 +474,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - Renovate 設定（`renovate.json`）
   - リポジトリドキュメント（`README.md`）
 
-[Unreleased]: https://github.com/scottlz0310/winget-observatory/compare/v0.12.0...HEAD
+[Unreleased]: https://github.com/scottlz0310/winget-observatory/compare/v0.13.0...HEAD
+[0.13.0]: https://github.com/scottlz0310/winget-observatory/compare/v0.12.0...v0.13.0
 [0.12.0]: https://github.com/scottlz0310/winget-observatory/compare/v0.11.0...v0.12.0
 [0.11.0]: https://github.com/scottlz0310/winget-observatory/compare/v0.10.0...v0.11.0
 [0.10.0]: https://github.com/scottlz0310/winget-observatory/compare/v0.9.0...v0.10.0
