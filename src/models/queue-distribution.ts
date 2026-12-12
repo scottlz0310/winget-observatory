@@ -35,12 +35,22 @@ export interface QueueOlderBucket {
   unhealthy: number;
 }
 
+/** 大底〜基準 PR 区間の 1 日あたりの平均壁の厚み */
+export interface QueueWallDensity {
+  /** 大底から基準 PR までの起票日差（日数） */
+  spanDays: number;
+  /** 1 日あたりの平均壁の厚み（健康件数 ÷ 日数） */
+  healthyPerDay: number;
+}
+
 export interface QueueHistogram {
   older: QueueOlderBucket | null;
   /** 表示下限から基準 PR の起票日までの連続した日付（0 件の日を含む） */
   days: QueueDayCount[];
   /** 健康的大底を置く行。大底が基準 PR より新しい場合は null */
   front: { bucket: "older" } | { bucket: "day"; date: string } | null;
+  /** 大底〜基準 PR 区間の平均壁の厚み。大底が基準 PR を通過済みの場合は null */
+  density: QueueWallDensity | null;
   totals: {
     total: number;
     healthy: number;

@@ -202,6 +202,45 @@ function renderHeroStatusGrid(params: {
     </div>`;
 }
 
+function renderAsymmetryComparison(params: {
+  band: ForecastBandSnapshot;
+  metrics?: DashboardCalculatedMetrics;
+  currentTotalAhead: number;
+}): string {
+  const { band, metrics, currentTotalAhead } = params;
+  if (!metrics && !band.bottom) return "";
+
+  let timeDistanceHtml = "時間距離ベース（1.0 日分/日換算）: —";
+  if (band.bottom) {
+    const bottomMd = escapeHtml(formatMonthDay(band.bottom.dateMs));
+    const etaPart =
+      band.bottom.etaDays <= 0
+        ? `到達済み → ${bottomMd}`
+        : `約 ${band.bottom.etaDays} 日 → ${bottomMd}`;
+    timeDistanceHtml = `時間距離ベース（1.0 日分/日換算）: <strong>${etaPart}</strong>`;
+  } else if (metrics?.calendarGap.gapDays !== null && metrics?.calendarGap.gapDays !== undefined) {
+    timeDistanceHtml = `時間距離ベース（1.0 日分/日換算）: <strong>差 ${metrics.calendarGap.gapDays} 日</strong>`;
+  }
+
+  let paceHtml = "件数消化ベース: —";
+  const velocity = metrics?.velocity;
+  if (velocity && velocity.velocityPerDay !== null) {
+    if (velocity.velocityPerDay <= 0) {
+      paceHtml = "件数消化ベース: —（停滞・後退中）";
+    } else if (velocity.etaDays !== null) {
+      const etaDateMd = velocity.etaDateJst
+        ? escapeHtml(formatMonthDay(Date.parse(`${velocity.etaDateJst}T00:00:00+09:00`)))
+        : null;
+      paceHtml = `件数消化ベース（${formatNumber(currentTotalAhead)} 件 ÷ ${velocity.velocityPerDay} 件/日）: <strong>約 ${velocity.etaDays} 日${etaDateMd ? ` → ${etaDateMd}` : ""}</strong>`;
+    }
+  }
+
+  return `<div class="hero-asymmetry" aria-label="時間距離と件数消化の非対称性">
+            <div class="hero-asymmetry-row">${timeDistanceHtml}</div>
+            <div class="hero-asymmetry-row">${paceHtml}</div>
+          </div>`;
+}
+
 /**
  * ページ最上部に置く「統合処理バンド」ヒーローカード
  * 本命中央値予想・全体レンジ（前線〜大底）・タイムライン SVG・現在の処理帯スナップショットを 1 枚に統合表示する
@@ -213,8 +252,9 @@ export function renderIntegratedForecastHero(params: {
   band: ForecastBandSnapshot;
   timelineSvg: string | null;
   frontAdvance: FrontAdvance;
+  metrics?: DashboardCalculatedMetrics;
 }): string {
-  const { targetPrNum, repo, progress, band, timelineSvg, frontAdvance } = params;
+  const { targetPrNum, repo, progress, band, timelineSvg, frontAdvance, metrics } = params;
   const { front, mainstream, bottom, overallRange, comparison } = band;
   const { firstReview } = band.snapshot;
 
@@ -288,6 +328,11 @@ export function renderIntegratedForecastHero(params: {
           <div style="font-size: 1.25rem; font-weight: 700;">${overallHeadline}</div>
           <div style="font-size: 0.9rem; color: var(--text-muted); margin-top: 0.15rem;">${escapeHtml(overallEta)}</div>
           <div class="card-subtext">${frontSummaryText} / ${bottomSummaryText}</div>
+          ${renderAsymmetryComparison({
+            band,
+            metrics,
+            currentTotalAhead: Number(progress?.TotalAhead) || 0,
+          })}
           ${renderFrontAdvance(frontAdvance, repo)}
         </div>
       </div>
@@ -312,18 +357,16 @@ export function renderIntegratedForecastHero(params: {
     </section>`;
 }
 
-/** 主要 KPI 5 カードグリッドを描画する */
+/** 主要 KPI 4 カードグリッドを描画する */
 export function renderKpiGridSection(params: {
   progress: LatestProgress | null;
   repo: string;
   metrics: DashboardCalculatedMetrics;
   totalAheadDeltaBadge: DeltaBadge;
   frontDeltaBadge: DeltaBadge;
-  behindDeltaBadge: DeltaBadge;
   exitBreakdown: ExitBreakdownResult;
 }): string {
-  const { progress, repo, metrics, totalAheadDeltaBadge, frontDeltaBadge, behindDeltaBadge } =
-    params;
+  const { progress, repo, metrics, totalAheadDeltaBadge, frontDeltaBadge } = params;
   return `<div class="grid kpi-grid">
       <div class="card">
         <div class="card-title">作成順の待ち件数 (累積)</div>
@@ -362,15 +405,6 @@ export function renderKpiGridSection(params: {
         <div class="card-value">${escapeHtml(progress?.WaitDays)} <span style="font-size: 1rem; font-weight: normal;">日</span></div>
         <div class="card-subtext">通算待機: ${escapeHtml(progress?.TotalLifetimeDays)} 日 / 修正手番: ${escapeHtml(progress?.TurnLatencyDays)} 日</div>
       </div>
-
-      <div class="card">
-        <div class="card-title">後続の準備完了 PR</div>
-        <div class="card-value">${formatNumber(progress?.Behind)} <span style="font-size: 1rem; font-weight: normal;">件</span></div>
-        <div class="card-subtext">
-          <span>自 PR 以降のキュー待機数</span>
-          <span>(前回比: ${renderBadgeHtml(behindDeltaBadge)})</span>
-        </div>
-      </div>
     </div>`;
 }
 
@@ -381,8 +415,9 @@ export function renderTriageFlowSection(params: {
   targetUrl: string;
   targetPrNum: number | string;
   metrics: DashboardCalculatedMetrics;
+  behindDeltaBadge?: DeltaBadge;
 }): string {
-  const { progress, repo, targetUrl, targetPrNum, metrics } = params;
+  const { progress, repo, targetUrl, targetPrNum, metrics, behindDeltaBadge } = params;
   return `<h2 class="section-title">📊 トリアージキュー構造</h2>
     <div class="flow-container">
       <div class="flow-node">
@@ -401,6 +436,8 @@ export function renderTriageFlowSection(params: {
       <div class="flow-node">
         <div style="font-size: 0.75rem; color: var(--text-muted);">最新起票</div>
         <strong>後続の準備完了 PR</strong>
+        <div style="font-size: 0.95rem; font-weight: 700; margin-top: 0.15rem;">${formatNumber(progress?.Behind)} <span style="font-size: 0.75rem; font-weight: normal;">件</span></div>
+        ${behindDeltaBadge ? `<div style="font-size: 0.7rem; color: var(--text-muted); margin-top: 0.15rem;">前回比: ${renderBadgeHtml(behindDeltaBadge)}</div>` : ""}
         <div style="font-size: 0.7rem; color: var(--text-muted);">CI・検証通過済みの健康体</div>
       </div>
     </div>`;

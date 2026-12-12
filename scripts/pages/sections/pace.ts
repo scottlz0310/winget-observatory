@@ -9,13 +9,22 @@ import { escapeHtml, formatNumber } from "../formatters";
 
 const subtext = (html: string): string => `<div class="card-subtext"><span>${html}</span></div>`;
 
+/** 内訳がペースと同じ 2 観測を比較しているかを判定する（合計が食い違う内訳を出さないための SSoT） */
+export function isMatchingExitBreakdown(
+  velocity: VelocityMetrics,
+  exit: ExitBreakdownResult | undefined,
+): exit is Extract<ExitBreakdownResult, { available: true }> {
+  return (
+    !!exit &&
+    exit.available &&
+    exit.hours === velocity.sampleHours &&
+    exit.counts.created === velocity.consumedCount
+  );
+}
+
 /** 内訳は、ペースと同じ 2 観測を比較している場合に限って表示する（合計が食い違う内訳を出さない） */
 function formatPaceBreakdown(velocity: VelocityMetrics, exit: ExitBreakdownResult): string {
-  if (
-    !exit.available ||
-    exit.hours !== velocity.sampleHours ||
-    exit.counts.created !== velocity.consumedCount
-  ) {
+  if (!isMatchingExitBreakdown(velocity, exit)) {
     return "内訳: —";
   }
   const { merged, closed, other } = exit.perDay;

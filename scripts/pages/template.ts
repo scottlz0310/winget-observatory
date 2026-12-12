@@ -163,6 +163,7 @@ ${DASHBOARD_CSS}
         band: bandSnapshot,
         timelineSvg,
         frontAdvance,
+        metrics,
       })}
 
       ${renderKpiGridSection({
@@ -171,10 +172,18 @@ ${DASHBOARD_CSS}
         metrics,
         totalAheadDeltaBadge,
         frontDeltaBadge,
-        behindDeltaBadge,
         exitBreakdown,
       })}
     </div>
+
+    ${renderQueueDistributionSection({
+      distribution: progress?.QueueDistribution,
+      smoothedFrontMs: smoothedFront?.createdMs ?? null,
+      repo,
+      targetPrNum,
+      velocity: metrics.velocity,
+      exitBreakdown,
+    })}
 
     <div class="dashboard-split dashboard-split--chart-exit">
       ${queueChartSectionHtml}
@@ -194,18 +203,12 @@ ${DASHBOARD_CSS}
           targetUrl,
           targetPrNum,
           metrics,
+          behindDeltaBadge,
         })}
 
         ${renderRivalsSection(progress)}
       </div>
     </div>
-
-    ${renderQueueDistributionSection({
-      distribution: progress?.QueueDistribution,
-      smoothedFrontMs: smoothedFront?.createdMs ?? null,
-      repo,
-      targetPrNum,
-    })}
 
     ${renderWaitlineMatrixSection(depths, progress, repo)}
 

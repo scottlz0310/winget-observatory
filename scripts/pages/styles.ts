@@ -320,6 +320,21 @@ export const DASHBOARD_CSS = `    :root {
     .hero-band-box.is-mainstream {
       border-left: 4px solid var(--primary);
     }
+    .hero-asymmetry {
+      margin-top: 0.45rem;
+      padding: 0.4rem 0.6rem;
+      background-color: var(--code-bg);
+      border-radius: 0.375rem;
+      border-left: 3px solid var(--warning);
+      font-size: 0.75rem;
+      color: var(--text-color);
+      display: flex;
+      flex-direction: column;
+      gap: 0.2rem;
+    }
+    .hero-asymmetry-row {
+      line-height: 1.45;
+    }
     .hero-status-grid {
       display: grid;
       grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
@@ -397,9 +412,6 @@ export const DASHBOARD_CSS = `    :root {
       .dashboard-hero-split .kpi-grid {
         grid-template-columns: repeat(2, minmax(0, 1fr));
       }
-      .dashboard-hero-split .kpi-grid > .card:last-child:nth-child(odd) {
-        grid-column: 1 / -1;
-      }
       .dashboard-split--chart-exit {
         grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr);
         align-items: start;
@@ -476,7 +488,66 @@ export const DASHBOARD_CSS = `    :root {
         white-space: normal;
       }
     }
-    .queue-dist-summary { font-size: 0.875rem; margin-bottom: 0.75rem; }
+    .queue-dist-section { margin-bottom: 1.5rem; }
+    .queue-dist-section > .section-title { margin-top: 0; }
+    .queue-dist-details { padding: 0; }
+    .queue-dist-summary-header {
+      cursor: pointer;
+      list-style: none;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.75rem 1rem;
+      padding: 1rem 1.25rem;
+    }
+    .queue-dist-summary-header::-webkit-details-marker { display: none; }
+    .queue-dist-summary-main {
+      display: flex;
+      flex-direction: column;
+      gap: 0.35rem;
+      min-width: 0;
+    }
+    .queue-dist-asymmetry {
+      font-size: 0.875rem;
+      color: var(--text-color);
+      line-height: 1.5;
+    }
+    .queue-dist-vs {
+      display: inline-block;
+      margin: 0 0.35rem;
+      padding: 0.05rem 0.4rem;
+      border-radius: 9999px;
+      background-color: var(--code-bg);
+      color: var(--text-muted);
+      font-size: 0.75rem;
+      font-weight: 600;
+    }
+    .queue-dist-summary {
+      font-size: 0.8125rem;
+      color: var(--text-muted);
+      margin-bottom: 0;
+    }
+    .queue-dist-toggle-hint {
+      flex-shrink: 0;
+      font-size: 0.75rem;
+      font-weight: 600;
+      color: var(--primary);
+      white-space: nowrap;
+    }
+    .queue-dist-toggle-hint::before {
+      content: "▶ ";
+      display: inline-block;
+    }
+    .queue-dist-details[open] .queue-dist-toggle-hint::before {
+      content: "▼ ";
+    }
+    .queue-dist-body {
+      padding: 0.75rem 1.25rem 1.25rem;
+      border-top: 1px solid var(--border-color);
+    }
+    .queue-dist-note {
+      margin: 0 0 0.75rem;
+    }
     .queue-dist {
       list-style: none;
       padding: 0;
@@ -519,6 +590,14 @@ export const DASHBOARD_CSS = `    :root {
     }
     .queue-dist-legend { font-size: 0.75rem; text-align: right; margin-top: 0.5rem; }
     @media (max-width: 640px) {
+      .queue-dist-summary-header {
+        flex-direction: column;
+        align-items: flex-start;
+        padding: 0.85rem 1rem;
+      }
+      .queue-dist-body {
+        padding: 0.75rem 1rem 1rem;
+      }
       .queue-dist-row {
         grid-template-columns: 6.25em minmax(0, 1fr) 6.5em;
         column-gap: 0.35rem;
