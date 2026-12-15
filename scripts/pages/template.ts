@@ -62,17 +62,23 @@ export function generateDashboardHtml(input: DashboardRenderInput): string {
 
   const updatedJst = progress?.TimestampJst || depths?.TimestampJst || "未観測";
   const repo = progress?.Repository || depths?.Repository || DEFAULT_REPOSITORY;
-  const targetPrNum = progress?.TargetPr || depths?.TargetPr?.Number || DEFAULT_TARGET_PR;
-  const targetTitle = progress?.PrTitle || depths?.TargetPr?.Title || "";
+  const isGlobalMode = progress?.TargetPr === null;
+  const targetPrNum: number | null = isGlobalMode
+    ? null
+    : (progress?.TargetPr ?? depths?.TargetPr?.Number ?? DEFAULT_TARGET_PR);
+  const targetTitle = isGlobalMode ? "" : progress?.PrTitle || depths?.TargetPr?.Title || "";
   const targetUrl =
-    progress?.PrUrl || depths?.TargetPr?.Url || `https://github.com/${repo}/pull/${targetPrNum}`;
+    targetPrNum !== null
+      ? progress?.PrUrl || depths?.TargetPr?.Url || `https://github.com/${repo}/pull/${targetPrNum}`
+      : `https://github.com/${repo}/pulls`;
 
-  const targetCreatedAt =
-    depths?.TargetPr?.CreatedAtJst || depths?.TargetPr?.CreatedAt || undefined;
+  const targetCreatedAt = isGlobalMode
+    ? undefined
+    : depths?.TargetPr?.CreatedAtJst || depths?.TargetPr?.CreatedAt || undefined;
   const frontCreatedAt = progress?.FrontCreatedAt || undefined;
   const currentTotalAhead = Number(progress?.TotalAhead) || 0;
 
-  const historyRecords = selectComparableHistory(csvRows, Number(targetPrNum));
+  const historyRecords = selectComparableHistory(csvRows, targetPrNum);
   const metrics = calculateDashboardMetrics(
     historyRecords,
     currentTotalAhead,
@@ -94,23 +100,28 @@ export function generateDashboardHtml(input: DashboardRenderInput): string {
     mainstreamFrontierSamples,
   });
 
-  const parsedTargetCreatedMs = depths?.TargetPr?.CreatedAt
-    ? Date.parse(depths.TargetPr.CreatedAt)
-    : depths?.TargetPr?.CreatedAtJst
-      ? parseTimestampToMs(depths.TargetPr.CreatedAtJst)
-      : Number.NaN;
-  const targetCreatedMsForSamples = !Number.isNaN(parsedTargetCreatedMs)
-    ? parsedTargetCreatedMs
-    : progress?.Timestamp && typeof progress.TotalLifetimeDays === "number"
-      ? Date.parse(progress.Timestamp) - progress.TotalLifetimeDays * DAY_MS
-      : null;
+  const parsedTargetCreatedMs = isGlobalMode
+    ? Number.NaN
+    : depths?.TargetPr?.CreatedAt
+      ? Date.parse(depths.TargetPr.CreatedAt)
+      : depths?.TargetPr?.CreatedAtJst
+        ? parseTimestampToMs(depths.TargetPr.CreatedAtJst)
+        : Number.NaN;
+  const targetCreatedMsForSamples = isGlobalMode
+    ? null
+    : !Number.isNaN(parsedTargetCreatedMs)
+      ? parsedTargetCreatedMs
+      : progress?.Timestamp && typeof progress.TotalLifetimeDays === "number"
+        ? Date.parse(progress.Timestamp) - progress.TotalLifetimeDays * DAY_MS
+        : null;
   const isLatestCohortEmpty =
     depths?.FirstReviewFrontier?.Mode === "cohort-median-7d" &&
     depths.FirstReviewFrontier.CohortCount === 0;
+  const depthsForBand = isGlobalMode && depths ? { ...depths, TargetPr: null } : depths;
   const bandSnapshot = calculateForecastBand(
     buildForecastBandSource({
       progress,
-      depths,
+      depths: depthsForBand,
       history: historyRecords,
       mainstreamFrontierSamples: isLatestCohortEmpty ? [] : mainstreamFrontierSamples,
       progressHistory: csvRows,
@@ -150,14 +161,18 @@ ${DASHBOARD_CSS}
       <h1>🔭 Winget Observatory Dashboard</h1>
       <div class="meta-bar">
         <span>観測対象: <a href="https://github.com/${escapeHtml(repo)}" target="_blank" class="badge">${escapeHtml(repo)}</a></span>
-        <span>基準PR: <a href="${escapeHtml(targetUrl)}" target="_blank" class="badge">#${escapeHtml(targetPrNum)}</a> ${escapeHtml(targetTitle)}</span>
+        ${
+          targetPrNum !== null
+            ? `<span>基準PR: <a href="${escapeHtml(targetUrl)}" target="_blank" class="badge">#${escapeHtml(targetPrNum)}</a> ${escapeHtml(targetTitle)}</span>`
+            : `<span>観測モード: <span class="badge">全キュー観測</span></span>`
+        }
         <span>最終観測 (JST): <strong>${escapeHtml(updatedJst)}</strong></span>
       </div>
     </header>
 
     <div class="dashboard-hero-split">
       ${renderIntegratedForecastHero({
-        targetPrNum,
+        targetPrNum: targetPrNum ?? "全キュー",
         repo,
         progress,
         band: bandSnapshot,
@@ -201,7 +216,7 @@ ${DASHBOARD_CSS}
           progress,
           repo,
           targetUrl,
-          targetPrNum,
+          targetPrNum: targetPrNum ?? "全体",
           metrics,
           behindDeltaBadge,
         })}

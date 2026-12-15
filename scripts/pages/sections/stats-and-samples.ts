@@ -81,10 +81,14 @@ export function renderFirstTimerCohortBlock(progress: LatestProgress | null): st
           <span style="font-size: 0.8rem; color: var(--text-muted); display: block;">最終コミット後 P75</span>
           <span style="font-size: 1.5rem; font-weight: 700;">${formatDaysStat(progress.FirstTimerTurnP75Days)}</span>
         </div>
-        <div style="margin-left: auto; align-self: center;">
+        ${
+          progress.TotalLifetimeDays != null || progress.TurnLatencyDays != null
+            ? `<div style="margin-left: auto; align-self: center;">
           <div class="card-subtext">基準 PR 通算: <strong>${escapeHtml(progress.TotalLifetimeDays)}</strong> 日</div>
           <div class="card-subtext">基準 PR Turn: <strong>${escapeHtml(progress.TurnLatencyDays)}</strong> 日</div>
-        </div>
+        </div>`
+            : ""
+        }
       </div>
     </div>`;
 }
@@ -107,7 +111,7 @@ export function renderDurationStatsSection(
     <div class="grid" style="grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); margin-bottom: 2rem;">${renderStatCard(
       "手番所要日数 (Turn Latency)",
       { median: progress?.TurnMedianDays, p75: progress?.TurnP75Days, max: progress?.TurnMaxDays },
-      progress?.TurnLatencyDays,
+      progress?.TurnLatencyDays ?? undefined,
       progress?.Guidance?.Turn,
       "最新コミットからマージされるまでの日数（修正後の再レビュー待ち）",
       formatHumanDays,
@@ -118,7 +122,7 @@ export function renderDurationStatsSection(
         p75: progress?.ReadyP75Days,
         max: progress?.ReadyMaxDays,
       },
-      progress?.WaitDays,
+      progress?.WaitDays ?? undefined,
       progress?.Guidance?.Ready,
       "CI 通過および必須ラベル成立からマージされるまでの日数",
       formatHumanDays,
@@ -129,7 +133,7 @@ export function renderDurationStatsSection(
         p75: progress?.TotalP75Days,
         max: progress?.TotalMaxDays,
       },
-      progress?.TotalLifetimeDays,
+      progress?.TotalLifetimeDays ?? undefined,
       progress?.Guidance?.Total,
       "PR 起票からマージ完了までの全期間の所要日数",
       formatHumanDays,

@@ -33,6 +33,8 @@ export { resolveDefaultDataDir };
 
 export interface RecordForecastOptions {
   targetPr: number;
+  /** true の場合は全体観測モードとして予想記録をスキップする */
+  noTargetPr?: boolean;
   repository: string;
   /** メトリクスファイル（latest-*.json、履歴 CSV / JSONL、予想履歴）の置き場 */
   dataDir: string;
@@ -45,6 +47,7 @@ export type RecordForecastResult =
 
 export function parseArgs(argv: string[]): RecordForecastOptions {
   let targetPr = resolveDefaultTargetPr();
+  let noTargetPr = false;
   let repository = process.env.WINGET_REPOSITORY ?? DEFAULT_REPOSITORY;
   let dataDir = resolveDefaultDataDir();
 
@@ -52,6 +55,8 @@ export function parseArgs(argv: string[]): RecordForecastOptions {
     const arg = argv[i];
     if (arg === "--target-pr") {
       targetPr = parseTargetPrArg(readOptionValue(argv, i++, "正の整数の値"));
+    } else if (arg === "--no-target-pr") {
+      noTargetPr = true;
     } else if (arg === "--repository" || arg === "--repo") {
       repository = readOptionValue(argv, i++, "リポジトリ名 (owner/repo) の値");
     } else if (arg === "--data-dir") {
@@ -60,7 +65,7 @@ export function parseArgs(argv: string[]): RecordForecastOptions {
       throw new Error(`未知のオプションです: ${arg}`);
     }
   }
-  return { targetPr, repository, dataDir };
+  return { targetPr, noTargetPr, repository, dataDir };
 }
 
 function readJson<T>(label: string, path: string): T | null {
@@ -96,7 +101,12 @@ export async function runRecordForecast(
   client: Pick<GitHubApiClient, "getPullRequestState"> = new GitHubApiClient(),
   log: (msg: string) => void = console.log,
 ): Promise<RecordForecastResult> {
-  const { targetPr, repository, dataDir } = options;
+  const { targetPr, noTargetPr, repository, dataDir } = options;
+  if (noTargetPr || targetPr <= 0) {
+    const reason = "全体観測モード（基準 PR なし）のため、予想を記録しません";
+    log(`[Forecast] ${reason}`);
+    return { action: "skipped", reason };
+  }
   const historyPath = join(dataDir, "forecast-history.jsonl");
   const history = readText("予想履歴", historyPath, parseForecastHistory, []);
 

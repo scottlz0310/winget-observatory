@@ -25,6 +25,8 @@ import { collectOpenQueue } from "./progress-queue";
 
 export interface ProgressCliOptions {
   targetPr: number;
+  /** true の場合は基準 PR を参照せず、全キュー観測モードとして実行する */
+  noTargetPr?: boolean;
   repository: string;
   lookbackDays: number;
   /** 初回提出者コホートの集計窓（日。省略時は 90） */
@@ -167,11 +169,11 @@ export async function fetchAndValidateTargetPr(
 }
 
 /**
- * 履歴 CSV から対象 PR の直近レコードを読み込む。
+ * 履歴 CSV から対象 PR（または全体観測モードなら TargetPr === ""）の直近レコードを読み込む。
  */
 export function loadTargetHistory(
   historyCsvPath: string,
-  targetPr: number,
+  targetPr: number | null,
 ): ProgressHistoryRow | null {
   if (!existsSync(historyCsvPath)) {
     return null;
@@ -181,7 +183,11 @@ export function loadTargetHistory(
     const rows = parseCsvRows(csvText);
     let prevRecord: ProgressHistoryRow | null = null;
     for (const rec of rows) {
-      if (Number(rec.TargetPr) === targetPr) {
+      if (targetPr === null) {
+        if (String(rec.TargetPr).trim() === "") {
+          prevRecord = rec;
+        }
+      } else if (String(rec.TargetPr).trim() !== "" && Number(rec.TargetPr) === targetPr) {
         prevRecord = rec;
       }
     }
@@ -196,13 +202,15 @@ export function loadTargetHistory(
 
 /**
  * 現在の Open レビュー待ち行列（健康的大底・作成順の全オープン待ち・健康な後続/ライバル・更新順順位）を集計する。
+ * targetPr が null の場合（全体観測モード）は全オープン New-Package PR を母集団として分布を集計する。
  */
 export async function collectOpenQueueInfo(
   client: GitHubApiClient,
   repository: string,
-  targetPr: number,
-  created: Date,
-  prUpdatedAt: string,
+  targetPr: number | null,
+  created: Date | null,
+  prUpdatedAt: string | null,
+  now: Date = new Date(),
 ): Promise<ProgressQueueInfo> {
   const baseParts = buildHealthyQueryParts(repository);
   const eligibleQuery = baseParts.join(" ");
@@ -216,6 +224,23 @@ export async function collectOpenQueueInfo(
     );
   }
   const allTotal = frontRes.totalCount;
+
+  if (targetPr === null || created === null || prUpdatedAt === null) {
+    const openAll = await collectOpenQueue(client, repository);
+    return {
+      front: { number: frontItem.number, createdAt: frontItem.created_at },
+      activeAheadCount: null,
+      aheadCount: openAll.length,
+      distribution: buildQueueDistribution({
+        prs: openAll,
+        baseCreatedAt: now,
+        front: { number: frontItem.number, createdAt: frontItem.created_at },
+      }),
+      totalCount: allTotal,
+      behindCount: null,
+      rivals: [],
+    };
+  }
 
   // 2. 直前ライバル PR 抽出および健康な後続 PR 数算出用の健康 ahead 件数（阻害ラベルはクエリ側で除外済み）
   const healthyAheadQuery = `${eligibleQuery} created:<${created.toISOString()}`;

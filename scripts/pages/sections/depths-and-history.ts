@@ -223,14 +223,14 @@ export function renderRecentHistorySection(
               return `
           <tr>
             <td>${escapeHtml(row.timestamp)}</td>
-            <td>#${escapeHtml(row.targetPr)}</td>
+            <td>${row.targetPr === null ? "全体観測" : `#${escapeHtml(row.targetPr)}`}</td>
             <td><a href="https://github.com/${escapeHtml(repo)}/pull/${escapeHtml(row.frontNumber)}" target="_blank">#${escapeHtml(row.frontNumber)}</a></td>
             <td><strong>${formatNumber(row.totalAhead)}</strong></td>
             <td>${renderBadgeHtml(badge)}</td>
             <td>${row.rollingPacePerDay === null ? "—" : row.rollingPacePerDay.toFixed(1)}</td>
-            <td>${formatNumber(row.activeAhead)}</td>
-            <td>${formatNumber(row.behind)}</td>
-            <td>${escapeHtml(row.waitDays)} 日</td>
+            <td>${Number.isNaN(row.activeAhead) ? "-" : formatNumber(row.activeAhead)}</td>
+            <td>${Number.isNaN(row.behind) ? "-" : formatNumber(row.behind)}</td>
+            <td>${Number.isNaN(row.waitDays) ? "-" : `${escapeHtml(row.waitDays)} 日`}</td>
           </tr>
           `;
             })

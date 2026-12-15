@@ -10,7 +10,7 @@ import {
   parseTimestampToMs,
   selectComparableHistory,
 } from "../../src/domain/dashboard";
-import { QUEUE_BASIS } from "../../src/domain/progress-csv";
+import { QUEUE_BASIS, QUEUE_BASIS_GLOBAL } from "../../src/domain/progress-csv";
 import type { HistoryRecord } from "../../src/models/dashboard";
 import type { ProgressHistoryRow } from "../../src/models/progress";
 
@@ -488,5 +488,45 @@ describe("selectComparableHistory", () => {
     // 旧定義の 2000 件が混ざらないので、12 時間で 12 件消化 = 24 件/日
     const velocity = calculateVelocityMetrics(records, 108);
     expect(velocity.velocityPerDay).toBe(24);
+  });
+
+  test("全体観測モード（targetPr: null）は TargetPr 空欄かつ QUEUE_BASIS_GLOBAL の行だけを選別し、基準 PR 行と混ぜない", () => {
+    const globalRow1: ProgressHistoryRow = {
+      ...baseRow,
+      Timestamp: "2026-12-15(火) 09:00",
+      TargetPr: "",
+      ActiveAhead: "",
+      TotalAhead: "1400",
+      Behind: "",
+      TotalLifetimeDays: "",
+      TurnLatencyDays: "",
+      WaitDays: "",
+      CommitCount: "",
+      QueueBasis: QUEUE_BASIS_GLOBAL,
+    };
+    const globalRow2: ProgressHistoryRow = {
+      ...globalRow1,
+      Timestamp: "2026-12-15(火) 13:00",
+      FrontNumber: "55",
+      TotalAhead: "1380",
+    };
+
+    const globalRecords = selectComparableHistory([baseRow, globalRow1, globalRow2], null);
+    expect(globalRecords).toHaveLength(2);
+    expect(globalRecords.map((r) => r.totalAhead)).toEqual([1400, 1380]);
+    expect(globalRecords[0].targetPr).toBeNull();
+
+    // 基準 PR 選別側にも全体観測行は混ざらない
+    const targetRecords = selectComparableHistory([baseRow, globalRow1, globalRow2], 100);
+    expect(targetRecords).toHaveLength(1);
+    expect(targetRecords[0].targetPr).toBe(100);
+
+    // 全体観測行同士のデルタ計算では空欄（NaN）列が null になる
+    const delta = calculateDeltaMetrics(globalRecords);
+    expect(delta.totalAheadDelta).toBe(-20);
+    expect(delta.frontNumberDelta).toBe(5);
+    expect(delta.activeAheadDelta).toBeNull();
+    expect(delta.behindDelta).toBeNull();
+    expect(delta.waitDaysDelta).toBeNull();
   });
 });

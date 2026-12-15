@@ -66,14 +66,16 @@ export interface ProgressQueueInfo {
   /**
    * 実質待ち: 更新順で自 PR より前に並ぶ健康な PR の数。
    * 指摘なく健康になり順番を待つだけの PR の待ち順位で、更新があった PR は順位が後ろへ動く。
+   * 全体観測モード（基準 PR なし）では null。
    */
-  activeAheadCount: number;
-  /** 作成順で自 PR より前の全オープン PR の総数（阻害ラベル・CI 状態無関係） */
+  activeAheadCount: number | null;
+  /** 作成順で自 PR より前の全オープン PR の総数（全体観測モードでは全オープン PR 総数） */
   aheadCount: number;
   /** aheadCount の母集団を起票日（JST）別に集計した分布 */
   distribution: QueueDistribution;
   totalCount: number;
-  behindCount: number;
+  /** 基準 PR より後に起票された健康な PR 数（全体観測モードでは null） */
+  behindCount: number | null;
   rivals: ProgressRivalPr[];
 }
 
@@ -140,7 +142,8 @@ export type SampleRelation = "older" | "newer";
 export interface ProgressSnapshotSample {
   Number: number;
   Title: string;
-  Relation: SampleRelation;
+  /** 基準 PR との作成順の関係（全体観測モードでは省略） */
+  Relation?: SampleRelation;
   CommitCount: number;
   CreatedAt: string;
   LatestCommittedDate: string;
@@ -219,21 +222,24 @@ export interface ProgressSnapshot {
   Timestamp: string;
   TimestampJst: string;
   Repository: string;
-  TargetPr: number;
-  PrTitle: string;
-  PrUrl: string;
-  PrState: string;
+  /** 基準 PR 番号（全体観測モードでは null） */
+  TargetPr: number | null;
+  PrTitle: string | null;
+  PrUrl: string | null;
+  PrState: string | null;
   FrontNumber: number;
   FrontCreatedAt: string;
-  ActiveAhead: number;
+  ActiveAhead: number | null;
   TotalAhead: number;
-  Behind: number;
+  /** 健康なオープン PR の総数（必須ラベルあり・阻害ラベルなし・非 Draft） */
+  HealthyOpenCount?: number;
+  Behind: number | null;
   /** TotalAhead の母集団の起票日（JST）別分布 */
   QueueDistribution: QueueDistribution;
-  TotalLifetimeDays: number;
-  TurnLatencyDays: number;
-  WaitDays: number;
-  CommitCount: number;
+  TotalLifetimeDays: number | null;
+  TurnLatencyDays: number | null;
+  WaitDays: number | null;
+  CommitCount: number | null;
   TotalMedianDays: number | null;
   TotalP75Days: number | null;
   TurnMedianDays: number | null;

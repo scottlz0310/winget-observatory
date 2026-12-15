@@ -238,8 +238,7 @@ export function buildForecastSource(input: {
   const lookbackDays = positiveDays(progress?.LookbackDays);
   const firstTimerLookbackDays = positiveDays(progress?.FirstTimerLookbackDays) ?? lookbackDays;
   const parsedDepthsTimestampMs = depths?.Timestamp ? Date.parse(depths.Timestamp) : Number.NaN;
-  const rawActiveAhead =
-    progress?.ActiveAhead !== undefined ? Number(progress.ActiveAhead) : Number.NaN;
+  const rawActiveAhead = progress?.ActiveAhead != null ? Number(progress.ActiveAhead) : Number.NaN;
   return {
     nowMs:
       Date.parse(progress?.Timestamp ?? "") ||

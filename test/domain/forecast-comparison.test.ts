@@ -311,4 +311,23 @@ describe("Domain: buildForecastSource", () => {
     expect(creation.premise).toContain("直近（21日間）の全体マージ実績");
     expect(creation.note).toContain("初回提出者21日コホート統計");
   });
+
+  test("全体観測モードで ActiveAhead が null の場合は 0 に変換せず activeAhead を undefined にする", () => {
+    const source = buildForecastSource({
+      progress: {
+        Timestamp: "2026-12-15T00:00:00Z",
+        TargetPr: null,
+        ActiveAhead: null,
+        TotalAhead: 1380,
+      },
+      depths: {
+        Timestamp: "2026-12-15T00:00:00Z",
+        TargetPr: null,
+      },
+      history: [],
+    });
+    expect(source.activeAhead).toBeUndefined();
+    expect(source.totalAhead).toBe(1380);
+    expect(source.targetCreatedMs).toBeNaN();
+  });
 });

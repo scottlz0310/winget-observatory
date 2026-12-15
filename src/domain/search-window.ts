@@ -36,7 +36,7 @@ export interface CollectMergedCandidatesParams {
   repository: string;
   since: Date;
   until: Date;
-  targetPr: number;
+  targetPr?: number | null;
   requiredLabels: readonly string[];
   fetchLimit?: number;
   pageSize?: number;
@@ -155,7 +155,7 @@ export async function collectMergedCandidatesWithStatus(
           incomplete = true;
           return false;
         }
-        if (item.number !== targetPr && item.pull_request?.merged_at) {
+        if ((targetPr == null || item.number !== targetPr) && item.pull_request?.merged_at) {
           if (!seenPrNumbers.has(item.number)) {
             seenPrNumbers.add(item.number);
             candidates.push(item);
@@ -324,7 +324,7 @@ export function mergeIncrementalCandidatesWithCache(params: {
   cacheEntries: readonly SampleCacheEntry[];
   sinceDate: Date;
   untilDate: Date;
-  targetPr: number;
+  targetPr?: number | null;
 }): GitHubDetailedSearchItem[] {
   const { scannedCandidates, cacheEntries, sinceDate, untilDate, targetPr } = params;
   const sinceMs = sinceDate.getTime();
@@ -333,13 +333,13 @@ export function mergeIncrementalCandidatesWithCache(params: {
 
   // 差分 Search の最新結果を優先して登録
   for (const item of scannedCandidates) {
-    if (item.number === targetPr) continue;
+    if (targetPr != null && item.number === targetPr) continue;
     byNumber.set(item.number, item);
   }
 
   // キャッシュ内の期間内エントリを後勝ち（indexSampleCache）で最新化してから仮想候補として補完する
   for (const entry of indexSampleCache(cacheEntries).values()) {
-    if (entry.Number === targetPr || byNumber.has(entry.Number)) continue;
+    if ((targetPr != null && entry.Number === targetPr) || byNumber.has(entry.Number)) continue;
     const mergedMs = Date.parse(entry.MergedAt);
     if (!Number.isFinite(mergedMs) || mergedMs < sinceMs || mergedMs > untilMs) continue;
 

@@ -254,7 +254,7 @@ export function calculateForecastBand(source: ForecastBandSource): ForecastBandS
   const createdVelocity = comparison.hypotheses
     .find((h) => h.id === "rank-velocity")
     ?.estimates.find((e) => e.key === "created-velocity");
-  if (createdVelocity) {
+  if (hasTarget && createdVelocity) {
     mainstreamEstimates.push(
       clampEstimate(
         nowMs,
