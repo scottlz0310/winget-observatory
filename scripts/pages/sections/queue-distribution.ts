@@ -24,17 +24,19 @@ function formatDayLabel(date: string): string {
 function renderBarRow(params: {
   label: string;
   tooltipLabel: string;
+  dateAttr?: string;
   healthy: number;
   unhealthy: number;
   max: number;
   markers: string[];
 }): string {
-  const { label, tooltipLabel, healthy, unhealthy, max, markers } = params;
+  const { label, tooltipLabel, dateAttr, healthy, unhealthy, max, markers } = params;
   const total = healthy + unhealthy;
   const width = (count: number): string => `${((count / max) * 100).toFixed(2)}%`;
   const tooltip = `${tooltipLabel}: 合計 ${total} 件（健康 ${healthy} 件・非健康 ${unhealthy} 件）`;
+  const dateDataAttr = dateAttr ? ` data-queue-date="${escapeHtml(dateAttr)}"` : "";
 
-  return `<li class="queue-dist-row" title="${escapeHtml(tooltip)}">
+  return `<li class="queue-dist-row"${dateDataAttr} title="${escapeHtml(tooltip)}">
         <span class="queue-dist-label">${escapeHtml(label)}</span>
         <span class="queue-dist-track" aria-hidden="true"><span class="queue-dist-healthy" style="width: ${width(healthy)}"></span><span class="queue-dist-unhealthy" style="width: ${width(unhealthy)}"></span></span>
         <span class="queue-dist-count"><strong>${formatNumber(total)}</strong> <small>${formatNumber(healthy)} / ${formatNumber(unhealthy)}</small></span>
@@ -87,6 +89,7 @@ function renderRows(
       renderBarRow({
         label: formatDayLabel(day.Date),
         tooltipLabel: day.Date,
+        dateAttr: day.Date,
         healthy: day.Healthy,
         unhealthy: day.Unhealthy,
         max,
@@ -119,12 +122,14 @@ function formatDensitySpan(density: QueueWallDensity): string {
 
 function renderWallVsPaceSummary(
   histogram: QueueHistogram,
+  isGlobalMode: boolean,
   velocity?: VelocityMetrics,
   exitBreakdown?: ExitBreakdownResult,
 ): string {
   const { density, totals } = histogram;
+  const spanTitle = isGlobalMode ? "大底〜観測時点の平均壁の厚み" : "大底〜基準 PR の平均壁の厚み";
   const wallText = density
-    ? `大底〜基準 PR の平均壁の厚み: <strong>約 ${density.healthyPerDay.toFixed(1)} 件/日</strong>（健康 ${formatNumber(totals.healthy)} 件 ÷ ${formatDensitySpan(density)}）`
+    ? `${spanTitle}: <strong>約 ${density.healthyPerDay.toFixed(1)} 件/日</strong>（健康 ${formatNumber(totals.healthy)} 件 ÷ ${formatDensitySpan(density)}）`
     : "健康的大底は基準 PR の起票日時を通過済み";
 
   let paceText = "現在の消化ペース: —";
@@ -153,28 +158,31 @@ export function renderQueueDistributionSection(params: {
     <p class="section-note">起票日別の分布は、次回の観測から表示します。</p></section>`;
   }
 
+  const isGlobalMode = targetPrNum === null;
   const histogram = buildQueueHistogram(distribution, smoothedFrontMs);
   const { total, healthy, unhealthySinceFront, unhealthyOlderThanFront } = histogram.totals;
   const frontNote = histogram.front
     ? ""
     : '<p class="section-note queue-dist-note">健康的大底は基準 PR の起票日時を通過しています。</p>';
-  const wallVsPace = renderWallVsPaceSummary(histogram, velocity, exitBreakdown);
+  const wallVsPace = renderWallVsPaceSummary(histogram, isGlobalMode, velocity, exitBreakdown);
+  const scopeNote = isGlobalMode
+    ? "現在の全オープン New-Package PR を起票日（JST）ごとに積み上げています（常時展開）。非健康は阻害ラベル付き・検証未完了の PR で、解消すると待ち行列に戻ります。"
+    : "作成順の待ち件数（基準 PR より前の全オープン PR）を起票日（JST）ごとに積み上げています。非健康は阻害ラベル付き・検証未完了の PR で、解消すると待ち行列に戻ります。";
 
   return `<section class="queue-dist-section">${HEADING}
-    <details class="card queue-dist-details">
-      <summary class="queue-dist-summary-header">
+    <div class="card queue-dist-card">
+      <div class="queue-dist-summary-header">
         <div class="queue-dist-summary-main">
           <div class="queue-dist-asymmetry">${wallVsPace}</div>
           <div class="queue-dist-summary"><span class="queue-dist-key queue-dist-healthy"></span>健康 <strong>${formatNumber(healthy)}</strong> 件 ＋ <span class="queue-dist-key queue-dist-unhealthy"></span>非健康（大底以降） <strong>${formatNumber(unhealthySinceFront)}</strong> 件 ＋ 非健康（大底より古い） <strong>${formatNumber(unhealthyOlderThanFront)}</strong> 件 ＝ 合計 <strong>${formatNumber(total)}</strong> 件</div>
         </div>
-        <span class="queue-dist-toggle-hint" aria-hidden="true">日別グラフを開閉</span>
-      </summary>
+      </div>
       <div class="queue-dist-body">
-        <p class="section-note queue-dist-note">作成順の待ち件数（基準 PR より前の全オープン PR）を起票日（JST）ごとに積み上げています。非健康は阻害ラベル付き・検証未完了の PR で、解消すると待ち行列に戻ります。</p>
+        <p class="section-note queue-dist-note">${scopeNote}</p>
         ${frontNote}<ol class="queue-dist">
         ${renderRows(histogram, distribution, repo, targetPrNum)}
         </ol>
         <p class="queue-dist-legend">右の数値は「合計　健康 / 非健康」です。</p>
       </div>
-    </details></section>`;
+    </div></section>`;
 }
