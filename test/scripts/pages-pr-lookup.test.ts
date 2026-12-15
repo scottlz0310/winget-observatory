@@ -1,5 +1,8 @@
 import { describe, expect, test } from "bun:test";
-import { renderPrLookupSection } from "../../scripts/pages/sections/pr-lookup";
+import {
+  buildLookupClientScriptBody,
+  renderPrLookupSection,
+} from "../../scripts/pages/sections/pr-lookup";
 import { generateDashboardHtml } from "../../scripts/pages/template";
 import type { ObservatoryLookupContext } from "../../src/domain/pr-lookup";
 
@@ -31,10 +34,8 @@ describe("renderPrLookupSection", () => {
     expect(html).toContain("Validation-Completed");
     expect(html).not.toMatch(/NaN|Infinity/);
 
-    // 埋め込みクライアントスクリプトが構文エラーなくパースできることを検証
-    const scripts = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)];
-    expect(scripts).toHaveLength(1);
-    expect(() => new Function(scripts[0][1])).not.toThrow();
+    // 埋め込みクライアントスクリプトが構文エラーなくパースできることを直接検証（HTML 正規表現は使わない）
+    expect(() => new Function(buildLookupClientScriptBody())).not.toThrow();
   });
 
   test("埋め込み JSON 内の </script> 相当文字を安全にエスケープする", () => {

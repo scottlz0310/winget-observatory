@@ -22,7 +22,8 @@ function safeJsonForScript(value: unknown): string {
     .replaceAll("\u2029", "\\u2029");
 }
 
-function buildLookupClientScript(): string {
+/** クライアント側 PR 照会スクリプトの本体（テストからの構文検証用にも export） */
+export function buildLookupClientScriptBody(): string {
   const labelRulesJson = safeJsonForScript({
     required: REQUIRED_LABELS,
     blocked: [
@@ -35,8 +36,7 @@ function buildLookupClientScript(): string {
     blockedPatterns: BLOCKED_PATTERNS.map((r) => r.source),
   });
 
-  return `<script>
-(() => {
+  return `(() => {
   const ctxEl = document.getElementById("observatory-lookup-context");
   const form = document.getElementById("pr-lookup-form");
   const input = document.getElementById("pr-lookup-input");
@@ -181,7 +181,10 @@ function buildLookupClientScript(): string {
     feedbackEl.hidden = false;
   }
 
+  let activeRequestId = 0;
+
   function resetLookup() {
+    activeRequestId++;
     input.value = "";
     panelEl.hidden = true;
     panelEl.innerHTML = "";
@@ -404,8 +407,6 @@ function buildLookupClientScript(): string {
     }
   }
 
-  let activeRequestId = 0;
-
   async function lookupPr(prNum) {
     const reqId = ++activeRequestId;
     input.value = String(prNum);
@@ -482,8 +483,11 @@ function buildLookupClientScript(): string {
   } catch {
     // URLSearchParams 非対応環境は無視
   }
-})();
-</script>`;
+})();`;
+}
+
+function buildLookupClientScript(): string {
+  return `<script>\n${buildLookupClientScriptBody()}\n</script>`;
 }
 
 /** 任意 PR 照会バー・結果パネル・埋め込み統計コンテキスト・クライアントスクリプトを描画する */

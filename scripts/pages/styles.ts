@@ -492,8 +492,6 @@ export const DASHBOARD_CSS = `    :root {
     .queue-dist-section > .section-title { margin-top: 0; }
     .queue-dist-details { padding: 0; }
     .queue-dist-summary-header {
-      cursor: pointer;
-      list-style: none;
       display: flex;
       align-items: center;
       justify-content: space-between;
