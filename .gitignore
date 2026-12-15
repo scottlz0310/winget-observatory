@@ -27,3 +27,13 @@ Thumbs.db
 
 # 観測データ（正は Dropbox。sync-dropbox の取得先・計測の出力先として使うローカル作業領域）
 data/
+
+# 環境変数・秘密情報（テンプレートだけ追跡する）
+.env
+.env.*
+!.env.example
+# Cloudflare Workers（wrangler dev）のローカル用 Secret
+.dev.vars
+.dev.vars.*
+# GitHub App の秘密鍵（sync:secrets の入力）
+*.pem
