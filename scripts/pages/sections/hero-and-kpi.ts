@@ -103,8 +103,9 @@ function renderHeroStatusGrid(params: {
   progress: LatestProgress | null;
   band: ForecastBandSnapshot;
   repo: string;
+  isGlobalMode?: boolean;
 }): string {
-  const { progress, band, repo } = params;
+  const { progress, band, repo, isGlobalMode = false } = params;
   const { firstReview } = band.snapshot;
 
   // 1. メンテナー作業前線（7日初回介入中央値）
@@ -113,7 +114,9 @@ function renderHeroStatusGrid(params: {
   if (firstReview.frontier) {
     mainstreamHeadHtml = `${escapeHtml(formatJstDate(firstReview.frontier.createdMs))} <span style="font-size: 0.85rem; font-weight: normal; color: var(--text-muted);">（経過 ${firstReview.lagDays ?? "-"} 日）</span>`;
     const cohortSummary = `7日初回介入 ${firstReview.frontier.cohortCount}件 [Open ${firstReview.frontier.openCount} / Merged ${firstReview.frontier.mergedCount}]`;
-    if (firstReview.status === "target-intervened") {
+    if (isGlobalMode) {
+      mainstreamSubHtml = `直近 7 日間の初回人間介入から算出 / ${cohortSummary}`;
+    } else if (firstReview.status === "target-intervened") {
       mainstreamSubHtml = `到達済み（${escapeHtml(formatTargetInterventionLabel(firstReview))}） / ${cohortSummary}`;
     } else if (firstReview.status === "reached") {
       mainstreamSubHtml = `基準 PR の起票日ラインに到達済み / ${cohortSummary}`;
@@ -122,7 +125,7 @@ function renderHeroStatusGrid(params: {
     } else {
       mainstreamSubHtml = `基準 PR の起票日時が不明 / ${cohortSummary}`;
     }
-  } else if (firstReview.status === "target-intervened") {
+  } else if (!isGlobalMode && firstReview.status === "target-intervened") {
     mainstreamHeadHtml = `<span style="color: var(--success);">介入済み</span>`;
     mainstreamSubHtml = `${escapeHtml(formatTargetInterventionLabel(firstReview))}（主戦場ラインは未観測）`;
   }
@@ -155,11 +158,17 @@ function renderHeroStatusGrid(params: {
     mergeFrontSubHtml = `最新マージ（所要 ${latestMerged.TotalDays.toFixed(1)} 日 / 採用 ${escapeHtml(totalSampleCount)} 件）`;
   }
 
-  // 3. 作成順の待ち件数 / マージ正常底（健康的大底・全体）差
-  const healthyPr = band.snapshot.healthyBottomPr;
+  // 3. 作成順の待ち件数 / マージ正常底（健康的大底・全体）
+  const healthyPr = band.snapshot.healthyBottomPr ?? progress?.FrontNumber ?? null;
   const healthyGap = band.snapshot.healthyBottomGapDays;
-  const queueSubHtml =
-    healthyGap !== null
+  const queueTitleHtml = isGlobalMode
+    ? "⚓ 全オープン待ち件数 / マージ正常底（健康的大底・全体）"
+    : "⚓ 作成順の待ち件数 / マージ正常底（健康的大底・全体）差";
+  const queueSubHtml = isGlobalMode
+    ? healthyPr
+      ? `健康的大底: #${escapeHtml(healthyPr)}${progress?.FrontCreatedAt ? `（起票 ${escapeHtml(progress.FrontCreatedAt)}）` : ""}`
+      : "健康的大底は未観測"
+    : healthyGap !== null
       ? `マージ正常底（${healthyPr ? `#${escapeHtml(healthyPr)}` : "-"}）と差 ${healthyGap} 日`
       : "マージ正常底との日差は未算出";
 
@@ -171,6 +180,9 @@ function renderHeroStatusGrid(params: {
   const ftSampleCount = progress?.FirstTimerSampleCount ?? 0;
   const p50 = progress?.FirstTimerMedianDays;
   const p75 = progress?.FirstTimerP75Days;
+  const ftCohortSubHtml = isGlobalMode
+    ? "生涯マージ 1 件の初回提出者（手直し込み）"
+    : `基準 PR 現在: ${escapeHtml(currentLifetime)} 日（生涯マージ1件・手直し込み）`;
   const turnLine =
     progress?.FirstTimerTurnMedianDays !== undefined && progress?.FirstTimerTurnMedianDays !== null
       ? `<div class="card-subtext">最終コミット後 (Turn): <strong>${progress.FirstTimerTurnMedianDays}</strong> 日${progress.FirstTimerTurnP75Days !== undefined && progress.FirstTimerTurnP75Days !== null ? ` / P75: <strong>${progress.FirstTimerTurnP75Days}</strong> 日` : ""}</div>`
@@ -189,14 +201,14 @@ function renderHeroStatusGrid(params: {
         <div class="card-subtext">${mergeFrontSubHtml}</div>
       </div>
       <div class="hero-status-item">
-        <div style="font-size: 0.75rem; color: var(--text-muted);">⚓ 作成順の待ち件数 / マージ正常底（健康的大底・全体）差</div>
+        <div style="font-size: 0.75rem; color: var(--text-muted);">${queueTitleHtml}</div>
         <div style="font-size: 1.05rem; font-weight: 700; margin-top: 0.15rem;">${formatNumber(progress?.TotalAhead)} <span style="font-size: 0.85rem; font-weight: normal;">件</span></div>
         <div class="card-subtext">${escapeHtml(queueSubHtml)}</div>
       </div>
       <div class="hero-status-item">
         <div style="font-size: 0.75rem; color: var(--text-muted);">🌱 初回提出者コホート実績（過去 ${escapeHtml(firstTimerDays)} 日・${escapeHtml(ftSampleCount)} 件）</div>
         <div style="font-size: 1.05rem; font-weight: 700; margin-top: 0.15rem;">P50: ${p50 ?? "-"} 日 / P75: ${p75 ?? "-"} 日</div>
-        <div class="card-subtext">基準 PR 現在: ${escapeHtml(currentLifetime)} 日（生涯マージ1件・手直し込み）</div>
+        <div class="card-subtext">${ftCohortSubHtml}</div>
         ${turnLine}
       </div>
     </div>`;
@@ -506,7 +518,7 @@ export function renderGlobalQueueHero(params: {
         </div>
       </div>
 
-      ${renderHeroStatusGrid({ progress, band, repo })}
+      ${renderHeroStatusGrid({ progress, band, repo, isGlobalMode: true })}
 
       <div class="card-subtext" style="margin-top: 0.75rem;">
         ※ 上部の照会フォームに自分の PR 番号または URL を貼り付けると、健康状態チェックと現在の統計に基づく着地目安を確認できます。

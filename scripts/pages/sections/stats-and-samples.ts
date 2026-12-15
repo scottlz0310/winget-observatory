@@ -39,7 +39,7 @@ export function renderStatCard(
           <span style="white-space: nowrap;">最大: ${formatDaysStat(stats.max)}</span>
         </div>
         <div class="card-subtext">${description}</div>
-        <div class="card-subtext">基準 PR の現在: <strong>${escapeHtml(currentDays)}</strong> 日</div>
+        ${currentDays !== undefined && currentDays !== null ? `<div class="card-subtext">基準 PR の現在: <strong>${escapeHtml(currentDays)}</strong> 日</div>` : ""}
         ${position}
       </div>`;
 }
