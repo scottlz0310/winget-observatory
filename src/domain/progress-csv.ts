@@ -12,6 +12,12 @@ import type { ProgressHistoryRow } from "../models/progress";
 export const QUEUE_BASIS = "created-new-package-open";
 
 /**
+ * 全体観測モード（基準 PR なし・全オープン New-Package PR 総数）の算出基準。
+ * 基準 PR 付きの行（QUEUE_BASIS）と混ざらないよう別値で分離する。
+ */
+export const QUEUE_BASIS_GLOBAL = "created-new-package-open-all";
+
+/**
  * 簡易 CSV 行パース処理。
  */
 export function parseCsvRows(csvContent: string): ProgressHistoryRow[] {

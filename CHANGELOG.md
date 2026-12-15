@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- `progress` / `record-forecast` CLI に `--no-target-pr`（全キュー観測モード）を追加し、特定の基準 PR に依存せずリポジトリ全体のオープン `New-Package` PR 分布・健康的大底・マージ済み統計を常時収集・保存できるようにした。全体観測行は `progress-history.csv` 上で `TargetPr` 空欄・`QueueBasis = "created-new-package-open-all"` として既存の基準 PR 履歴と分離して記録する (#141)
+
+### Changed
+
+- `observe.yml` の `target_pr` 入力既定値を空（全キュー観測モード）へ変更し、基準 PR がマージ・クローズされた後も定期観測と Dropbox 保存・Pages ビルドが継続するようにした（`target_pr` 明示指定時は従来どおり個別 PR 観測＋予想記録を実行） (#141)
+
 ## [0.13.0] - 2026-12-12
 
 ### Changed

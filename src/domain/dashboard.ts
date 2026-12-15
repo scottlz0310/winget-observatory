@@ -10,7 +10,7 @@ import type {
 } from "../models/dashboard";
 import type { ProgressHistoryRow } from "../models/progress";
 import { DAY_MS, formatJstDate, HOUR_MS, round1 } from "./formatters";
-import { QUEUE_BASIS } from "./progress-csv";
+import { QUEUE_BASIS, QUEUE_BASIS_GLOBAL } from "./progress-csv";
 
 export { formatJstDate };
 
@@ -49,18 +49,24 @@ function toNullableNumber(value: number | string | undefined): number | null {
 
 /**
  * 履歴 CSV の行から、速度・前回比の計算に使える履歴を選別する。
- * - 基準 PR が異なる行は混ぜない（別 PR を観測した履歴との差分は意味を持たない）
- * - 待ち件数の算出基準（QueueBasis）が現行と異なる、または空欄の旧定義の行は除く
+ * - targetPr が数値のとき: 該当基準 PR かつ queueBasis（既定 QUEUE_BASIS）の行のみ
+ * - targetPr が null のとき: 全体観測モード（TargetPr === ""）かつ queueBasis（既定 QUEUE_BASIS_GLOBAL）の行のみ
  * - 必須の数値が欠けた行・時刻が不正な行は除く
  */
 export function selectComparableHistory(
   rows: ProgressHistoryRow[],
-  targetPr: number,
-  queueBasis: string = QUEUE_BASIS,
+  targetPr: number | null,
+  queueBasis?: string,
 ): HistoryRecord[] {
+  const expectedBasis = queueBasis ?? (targetPr === null ? QUEUE_BASIS_GLOBAL : QUEUE_BASIS);
   const records: HistoryRecord[] = [];
   for (const row of rows) {
-    if (Number(row.TargetPr) !== targetPr || row.QueueBasis !== queueBasis) continue;
+    if (row.QueueBasis !== expectedBasis) continue;
+    if (targetPr === null) {
+      if (String(row.TargetPr).trim() !== "") continue;
+    } else {
+      if (String(row.TargetPr).trim() === "" || Number(row.TargetPr) !== targetPr) continue;
+    }
 
     const timestampMs = parseTimestampToMs(row.Timestamp);
     const frontNumber = toNumber(row.FrontNumber);
@@ -68,7 +74,11 @@ export function selectComparableHistory(
     const totalAhead = toNumber(row.TotalAhead);
     const behind = toNumber(row.Behind);
     const waitDays = toNumber(row.WaitDays);
-    if ([timestampMs, frontNumber, activeAhead, totalAhead, behind].some(Number.isNaN)) continue;
+    if (targetPr === null) {
+      if ([timestampMs, frontNumber, totalAhead].some(Number.isNaN)) continue;
+    } else {
+      if ([timestampMs, frontNumber, activeAhead, totalAhead, behind].some(Number.isNaN)) continue;
+    }
 
     records.push({
       timestamp: row.Timestamp,
@@ -103,12 +113,14 @@ export function calculateDeltaMetrics(records: HistoryRecord[]): DeltaMetrics {
 
   const latest = records[records.length - 1];
   const previous = records[records.length - 2];
+  const safeDiff = (a: number, b: number): number | null =>
+    Number.isNaN(a) || Number.isNaN(b) ? null : a - b;
 
   return {
-    activeAheadDelta: latest.activeAhead - previous.activeAhead,
-    totalAheadDelta: latest.totalAhead - previous.totalAhead,
-    frontNumberDelta: latest.frontNumber - previous.frontNumber,
-    behindDelta: latest.behind - previous.behind,
+    activeAheadDelta: safeDiff(latest.activeAhead, previous.activeAhead),
+    totalAheadDelta: safeDiff(latest.totalAhead, previous.totalAhead),
+    frontNumberDelta: safeDiff(latest.frontNumber, previous.frontNumber),
+    behindDelta: safeDiff(latest.behind, previous.behind),
     waitDaysDelta:
       Number.isNaN(latest.waitDays) || Number.isNaN(previous.waitDays)
         ? null
@@ -125,8 +137,14 @@ export function calculateHistoryWithDeltas(records: HistoryRecord[]): HistoryRow
     let totalAheadDelta: number | null = null;
     if (index > 0) {
       const prev = records[index - 1];
-      activeAheadDelta = record.activeAhead - prev.activeAhead;
-      totalAheadDelta = record.totalAhead - prev.totalAhead;
+      activeAheadDelta =
+        Number.isNaN(record.activeAhead) || Number.isNaN(prev.activeAhead)
+          ? null
+          : record.activeAhead - prev.activeAhead;
+      totalAheadDelta =
+        Number.isNaN(record.totalAhead) || Number.isNaN(prev.totalAhead)
+          ? null
+          : record.totalAhead - prev.totalAhead;
     }
     const base = findRollingBase(records, index);
     const rollingPacePerDay = base

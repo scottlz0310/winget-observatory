@@ -24,14 +24,14 @@ export const SNAPSHOT_SAMPLE_LIMIT = 30;
  */
 export function toSnapshotSamples(
   samples: MergedCandidateSample[],
-  targetPr: number,
+  targetPr: number | null,
   limit: number = SNAPSHOT_SAMPLE_LIMIT,
 ): ProgressSnapshotSample[] {
   const newestFirst = [...samples].sort((a, b) => Date.parse(b.mergedAt) - Date.parse(a.mergedAt));
   return newestFirst.slice(0, limit).map((s) => ({
     Number: s.number,
     Title: s.title,
-    Relation: s.number < targetPr ? "older" : "newer",
+    ...(targetPr !== null ? { Relation: s.number < targetPr ? "older" : "newer" } : {}),
     CommitCount: s.commitCount,
     CreatedAt: s.createdAt,
     LatestCommittedDate: s.latestCommittedDate,

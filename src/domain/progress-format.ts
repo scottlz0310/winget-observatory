@@ -10,7 +10,7 @@ import { formatDateTimeWithDay, formatHumanDays } from "./formatters";
 export interface BenchmarkLogOptions {
   lookbackDays: number;
   firstTimerLookbackDays?: number;
-  targetPr: number;
+  targetPr: number | null;
 }
 
 export interface CurrentDaysMetrics {
@@ -51,7 +51,7 @@ export function logRivals(rivals: ProgressRivalPr[], log: (msg: string) => void)
 export function logBenchmark(
   snapshot: ProgressSnapshot,
   options: BenchmarkLogOptions,
-  current: CurrentDaysMetrics,
+  current: CurrentDaysMetrics | null,
   log: (msg: string) => void,
 ): void {
   log("----------------------------------------");
@@ -59,35 +59,38 @@ export function logBenchmark(
   log(`採用サンプル     : ${snapshot.SampleCount} 件`);
   log(`条件不成立で除外 : ${snapshot.SkippedCount} 件`);
 
-  const { Guidance: guidance, Comparison: comparison } = snapshot;
-  if (snapshot.SampleCount === 0 || !guidance || !comparison) {
+  if (snapshot.SampleCount === 0) {
     log("比較可能なサンプルがありませんでした。");
     return;
   }
+
+  const { Guidance: guidance, Comparison: comparison } = snapshot;
 
   const block = (
     title: string,
     median: number | null,
     p75: number | null,
     max: number | null,
-    currentDays: number,
+    currentDays: number | null,
     note = "",
   ): void => {
     log(title);
     log(
       `   中央値: ${formatHumanDays(median ?? 0)} | 75%点: ${formatHumanDays(p75 ?? 0)} | 最大: ${formatHumanDays(max ?? 0)}`,
     );
-    log(`   あなたの待機 : ${formatHumanDays(currentDays)}${note}`);
+    if (currentDays !== null) {
+      log(`   あなたの待機 : ${formatHumanDays(currentDays)}${note}`);
+    }
   };
 
   log("");
-  log("【過去実績との統計比較】");
+  log(current ? "【過去実績との統計比較】" : "【過去実績の統計サマリ（全キュー観測）】");
   block(
     "1. 通算日数 (Total Lifetime: 作成→マージ)",
     snapshot.TotalMedianDays,
     snapshot.TotalP75Days,
     snapshot.TotalMaxDays,
-    current.totalLifetimeDays,
+    current?.totalLifetimeDays ?? null,
   );
   if (snapshot.FirstTimerMedianDays !== null && snapshot.FirstTimerMedianDays !== undefined) {
     const ftDays = snapshot.FirstTimerLookbackDays ?? options.firstTimerLookbackDays;
@@ -112,8 +115,8 @@ export function logBenchmark(
     snapshot.TurnMedianDays,
     snapshot.TurnP75Days,
     snapshot.TurnMaxDays,
-    current.turnLatencyDays,
-    snapshot.CommitCount <= 1 ? " [初手から手直しなし]" : "",
+    current?.turnLatencyDays ?? null,
+    snapshot.CommitCount !== null && snapshot.CommitCount <= 1 ? " [初手から手直しなし]" : "",
   );
   log("");
   block(
@@ -121,51 +124,53 @@ export function logBenchmark(
     snapshot.ReadyMedianDays,
     snapshot.ReadyP75Days,
     snapshot.ReadyMaxDays,
-    current.waitDays,
+    current?.waitDays ?? null,
   );
 
   if (snapshot.SampleCount < 10) {
     log("※ サンプルが少ないため、数値は変動しやすくなっています。");
   }
 
-  log("----------------------------------------");
-  log("参考目安:");
-  const guide = (label: string, g: ReferenceGuidance): void =>
-    log(
-      `  [${label}] ${describeGuidance(g, formatHumanDays)} （サンプルの ${g.ShorterSharePct}% はこれより短い期間でマージ済み）`,
-    );
-  guide("レビュー待ち", guidance.Turn);
-  guide("通算日数    ", guidance.Total);
-  guide("条件成立後  ", guidance.Ready);
+  if (guidance && comparison && options.targetPr !== null) {
+    log("----------------------------------------");
+    log("参考目安:");
+    const guide = (label: string, g: ReferenceGuidance): void =>
+      log(
+        `  [${label}] ${describeGuidance(g, formatHumanDays)} （サンプルの ${g.ShorterSharePct}% はこれより短い期間でマージ済み）`,
+      );
+    guide("レビュー待ち", guidance.Turn);
+    guide("通算日数    ", guidance.Total);
+    guide("条件成立後  ", guidance.Ready);
 
-  log("");
-  log("【条件成立日時の比較（ReadyAt）】");
-  log(`  採用サンプル内で、自分より後に条件が整いマージ済み : ${comparison.LaterReady} 件`);
-  log("");
-  log("【作成日・PR番号の比較（CreatedAt / PR番号）】");
-  log(`  自分より後に作成されマージ済み   : ${comparison.LaterCreated} 件`);
-  if (
-    comparison.FirstTimerLaterCreated !== undefined &&
-    comparison.RepeatOrExpressLaterCreated !== undefined
-  ) {
-    log(`    うち初回提出者による追い越し   : ${comparison.FirstTimerLaterCreated} 件`);
-    log(`    うち常連・特急レーンによる追い越し: ${comparison.RepeatOrExpressLaterCreated} 件`);
-    if (comparison.UnknownLaterCreated !== undefined && comparison.UnknownLaterCreated > 0) {
-      log(`    うち未判定による追い越し       : ${comparison.UnknownLaterCreated} 件`);
+    log("");
+    log("【条件成立日時の比較（ReadyAt）】");
+    log(`  採用サンプル内で、自分より後に条件が整いマージ済み : ${comparison.LaterReady} 件`);
+    log("");
+    log("【作成日・PR番号の比較（CreatedAt / PR番号）】");
+    log(`  自分より後に作成されマージ済み   : ${comparison.LaterCreated} 件`);
+    if (
+      comparison.FirstTimerLaterCreated !== undefined &&
+      comparison.RepeatOrExpressLaterCreated !== undefined
+    ) {
+      log(`    うち初回提出者による追い越し   : ${comparison.FirstTimerLaterCreated} 件`);
+      log(`    うち常連・特急レーンによる追い越し: ${comparison.RepeatOrExpressLaterCreated} 件`);
+      if (comparison.UnknownLaterCreated !== undefined && comparison.UnknownLaterCreated > 0) {
+        log(`    うち未判定による追い越し       : ${comparison.UnknownLaterCreated} 件`);
+      }
     }
+    log(`  自分より前に作成されマージ済み   : ${comparison.EarlierCreated} 件`);
+    log(`  自分より新しいPR番号 (>${options.targetPr}) : ${comparison.NewerNumber} 件`);
+    log(`  自分より古いPR番号   (<${options.targetPr}) : ${comparison.OlderNumber} 件`);
+    log(`  ※ ${describeOvertake(comparison)}`);
   }
-  log(`  自分より前に作成されマージ済み   : ${comparison.EarlierCreated} 件`);
-  log(`  自分より新しいPR番号 (>${options.targetPr}) : ${comparison.NewerNumber} 件`);
-  log(`  自分より古いPR番号   (<${options.targetPr}) : ${comparison.OlderNumber} 件`);
-  log(`  ※ ${describeOvertake(comparison)}`);
 
   log("");
   log("参考サンプル（マージ日時順）:");
   for (const s of snapshot.Samples) {
-    const relation = s.Relation === "older" ? "古い  " : "新しい";
+    const relation = s.Relation === "older" ? " 古い  " : s.Relation === "newer" ? " 新しい" : "";
     const cohort = s.IsFirstTimer === true ? "初回" : s.IsFirstTimer === false ? "常連" : "    ";
     log(
-      `  #${s.Number} ${relation} [${cohort}] ${s.CommitCount}コミット  レビュー待ち ${s.TurnDays.toFixed(1)}日 / 通算 ${s.TotalDays.toFixed(1)}日 / 成立後 ${s.ReadyDays.toFixed(1)}日  最新コミット ${formatDateTimeWithDay(s.LatestCommittedDate)}  マージ ${formatDateTimeWithDay(s.MergedAt)}`,
+      `  #${s.Number}${relation} [${cohort}] ${s.CommitCount}コミット  レビュー待ち ${s.TurnDays.toFixed(1)}日 / 通算 ${s.TotalDays.toFixed(1)}日 / 成立後 ${s.ReadyDays.toFixed(1)}日  最新コミット ${formatDateTimeWithDay(s.LatestCommittedDate)}  マージ ${formatDateTimeWithDay(s.MergedAt)}`,
     );
   }
   log("※ 待機はラベルとDraftの履歴に基づきます。レビュー本文・チェック履歴は解析しません。");

@@ -3,7 +3,8 @@
 export interface HistoryRecord {
   timestamp: string;
   timestampMs: number;
-  targetPr: number;
+  /** 基準 PR 番号（全体観測モードでは null） */
+  targetPr: number | null;
   frontNumber: number;
   frontCreatedAt?: string;
   activeAhead: number;
@@ -26,7 +27,8 @@ export interface DeltaMetrics {
 
 export interface HistoryRowWithDelta {
   timestamp: string;
-  targetPr: number;
+  /** 基準 PR 番号（全体観測モードでは null） */
+  targetPr: number | null;
   frontNumber: number;
   frontCreatedAt?: string;
   activeAhead: number;

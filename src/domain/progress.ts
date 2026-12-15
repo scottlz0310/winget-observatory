@@ -30,7 +30,13 @@ export {
   SPECIAL_LANE_LABELS,
   WAIVED_LABEL_PREFIX,
 } from "./labels";
-export { parseCsvRows, QUEUE_BASIS, serializeCsvRows, toHistoryRow } from "./progress-csv";
+export {
+  parseCsvRows,
+  QUEUE_BASIS,
+  QUEUE_BASIS_GLOBAL,
+  serializeCsvRows,
+  toHistoryRow,
+} from "./progress-csv";
 export { simulateReadySince } from "./timeline";
 
 /**
@@ -158,20 +164,22 @@ export function partitionSamplesByWindow(
 export interface CreateProgressSnapshotParams {
   now: Date;
   repository: string;
-  targetPr: number;
-  prTitle: string;
-  prUrl: string;
-  prState: string;
+  targetPr: number | null;
+  prTitle: string | null;
+  prUrl: string | null;
+  prState: string | null;
   frontNumber: number;
   frontCreatedAt: string;
-  activeAhead: number;
+  activeAhead: number | null;
   totalAhead: number;
-  behind: number;
+  /** 健康なオープン PR 総数（任意） */
+  healthyOpenCount?: number;
+  behind: number | null;
   queueDistribution: QueueDistribution;
-  totalLifetimeDays: number;
-  turnLatencyDays: number;
-  waitDays: number;
-  commitCount: number;
+  totalLifetimeDays: number | null;
+  turnLatencyDays: number | null;
+  waitDays: number | null;
+  commitCount: number | null;
   stats: ProgressStatsSummary | null;
   lookbackDays: number;
   /** 条件不成立などで比較から除いた候補数（サンプルが 0 件でも記録する） */
@@ -179,9 +187,9 @@ export interface CreateProgressSnapshotParams {
   rivals: ProgressRivalPr[];
   /** 統計に採用したサンプル（stats が null のときは空） */
   samples: MergedCandidateSample[];
-  targetCreatedAt: Date;
+  targetCreatedAt: Date | null;
   /** 基準 PR の条件成立日時（ReadyAt） */
-  targetReadyAt: Date;
+  targetReadyAt: Date | null;
   /** 初回提出者コホートの統計サマリ（任意） */
   firstTimerStats?: ProgressStatsSummary | null;
   /** 初回提出者コホートの採用サンプル件数（任意） */
@@ -197,6 +205,8 @@ export interface CreateProgressSnapshotParams {
  */
 export function createProgressSnapshot(params: CreateProgressSnapshotParams): ProgressSnapshot {
   const { stats, samples, targetPr, lookbackDays, firstTimerStats } = params;
+  const hasTarget =
+    targetPr !== null && params.targetCreatedAt !== null && params.targetReadyAt !== null;
 
   return {
     Timestamp: params.now.toISOString(),
@@ -210,11 +220,14 @@ export function createProgressSnapshot(params: CreateProgressSnapshotParams): Pr
     FrontCreatedAt: params.frontCreatedAt,
     ActiveAhead: params.activeAhead,
     TotalAhead: params.totalAhead,
+    ...(params.healthyOpenCount !== undefined ? { HealthyOpenCount: params.healthyOpenCount } : {}),
     Behind: params.behind,
     QueueDistribution: params.queueDistribution,
-    TotalLifetimeDays: Number(params.totalLifetimeDays.toFixed(2)),
-    TurnLatencyDays: Number(params.turnLatencyDays.toFixed(2)),
-    WaitDays: Number(params.waitDays.toFixed(2)),
+    TotalLifetimeDays:
+      params.totalLifetimeDays !== null ? Number(params.totalLifetimeDays.toFixed(2)) : null,
+    TurnLatencyDays:
+      params.turnLatencyDays !== null ? Number(params.turnLatencyDays.toFixed(2)) : null,
+    WaitDays: params.waitDays !== null ? Number(params.waitDays.toFixed(2)) : null,
     CommitCount: params.commitCount,
     TotalMedianDays: stats ? stats.total.median : null,
     TotalP75Days: stats ? stats.total.p75 : null,
@@ -237,20 +250,26 @@ export function createProgressSnapshot(params: CreateProgressSnapshotParams): Pr
       UpdatedAt: r.updatedAt,
     })),
     Samples: stats ? toSnapshotSamples(samples, targetPr) : [],
-    Comparison: stats
-      ? compareWithSamples(samples, {
-          number: targetPr,
-          createdAt: params.targetCreatedAt,
-          readyAt: params.targetReadyAt,
-        })
-      : null,
-    Guidance: stats
-      ? buildGuidance(stats, samples, {
-          totalDays: params.totalLifetimeDays,
-          turnDays: params.turnLatencyDays,
-          readyDays: params.waitDays,
-        })
-      : null,
+    Comparison:
+      stats && hasTarget && params.targetCreatedAt && params.targetReadyAt
+        ? compareWithSamples(samples, {
+            number: targetPr,
+            createdAt: params.targetCreatedAt,
+            readyAt: params.targetReadyAt,
+          })
+        : null,
+    Guidance:
+      stats &&
+      hasTarget &&
+      params.totalLifetimeDays !== null &&
+      params.turnLatencyDays !== null &&
+      params.waitDays !== null
+        ? buildGuidance(stats, samples, {
+            totalDays: params.totalLifetimeDays,
+            turnDays: params.turnLatencyDays,
+            readyDays: params.waitDays,
+          })
+        : null,
     FirstTimerMedianDays: firstTimerStats ? firstTimerStats.total.median : null,
     FirstTimerP75Days: firstTimerStats ? firstTimerStats.total.p75 : null,
     FirstTimerTurnMedianDays: firstTimerStats ? firstTimerStats.turn.median : null,

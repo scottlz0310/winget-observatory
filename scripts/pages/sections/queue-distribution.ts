@@ -46,7 +46,7 @@ function renderRows(
   histogram: QueueHistogram,
   distribution: QueueDistribution,
   repo: string,
-  targetPrNum: number | string,
+  targetPrNum: number | string | null,
 ): string {
   const { older, days, front } = histogram;
   const max = Math.max(
@@ -78,7 +78,9 @@ function renderRows(
     if (front?.bucket === "day" && front.date === day.Date) markers.push(frontMarker);
     if (index === days.length - 1) {
       markers.push(
-        `🎯 基準 PR ${prLink(targetPrNum)}（${escapeHtml(formatJstDateTime(distribution.BaseCreatedAt))} 起票・この時刻より前まで）`,
+        targetPrNum !== null
+          ? `🎯 基準 PR ${prLink(targetPrNum)}（${escapeHtml(formatJstDateTime(distribution.BaseCreatedAt))} 起票・この時刻より前まで）`
+          : `📍 観測時点（${escapeHtml(formatJstDateTime(distribution.BaseCreatedAt))} までの全オープン PR）`,
       );
     }
     rows.push(
@@ -141,7 +143,7 @@ export function renderQueueDistributionSection(params: {
   distribution: QueueDistribution | undefined;
   smoothedFrontMs: number | null;
   repo: string;
-  targetPrNum: number | string;
+  targetPrNum: number | string | null;
   velocity?: VelocityMetrics;
   exitBreakdown?: ExitBreakdownResult;
 }): string {

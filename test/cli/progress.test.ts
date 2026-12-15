@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { buildDashboard } from "../../scripts/build-pages";
 import type { GitHubApiClient, GitHubDetailedSearchResult } from "../../src/api/github";
 import { parseArgs, resolveDefaultDataDir, runProgressCli } from "../../src/cli/progress";
-import { QUEUE_BASIS } from "../../src/domain/progress-csv";
+import { QUEUE_BASIS, QUEUE_BASIS_GLOBAL } from "../../src/domain/progress-csv";
 import { reportSkippedObservation } from "../../src/domain/progress-format";
 import { emptyOpenQueuePage, openQueuePage } from "../helpers/open-queue";
 
@@ -85,6 +85,11 @@ describe("CLI: progress parseArgs", () => {
     expect(opts.snapshotPath).toBe("custom.json");
     expect(opts.noLog).toBeTrue();
     expect(opts.asJson).toBeTrue();
+  });
+
+  test("--no-target-pr を解釈する", () => {
+    const opts = parseArgs(["--no-target-pr"]);
+    expect(opts.noTargetPr).toBeTrue();
   });
 
   test.each([
@@ -816,6 +821,105 @@ describe("CLI: progress の保全とスキップ通知", () => {
         ),
       ).rejects.toThrow(/履歴ファイルの読み込みに失敗しました/);
       expect(searched).toBeFalse();
+    } finally {
+      rmSync(tmpDir, { recursive: true, force: true });
+    }
+  });
+
+  test("全体観測モード（noTargetPr: true）は基準 PR API を呼ばず全オープンキューと統計を保存し、buildDashboard も成功する", async () => {
+    const tmpDir = mkdtempSync(join(tmpdir(), "winget-obs-global-"));
+    try {
+      const logPath = join(tmpDir, "progress-history.csv");
+      const snapshotPath = join(tmpDir, "latest-progress.json");
+      const siteDir = join(tmpDir, "site");
+      let targetFetched = false;
+      const now = new Date("2026-12-15T00:00:00Z");
+
+      const mockClient = {
+        getPullRequestDetails: async () => {
+          targetFetched = true;
+          throw new Error("should not be called in global mode");
+        },
+        getIssueTimeline: async () => {
+          targetFetched = true;
+          throw new Error("should not be called in global mode");
+        },
+        searchOpenQueuePage: async () => ({
+          totalCount: 2,
+          items: [
+            {
+              number: 460000,
+              createdAt: "2026-11-20T00:00:00Z",
+              labels: ["New-Package", "Validation-Completed"],
+            },
+            {
+              number: 460001,
+              createdAt: "2026-12-10T00:00:00Z",
+              labels: ["New-Package", "Needs-Author-Feedback"],
+            },
+          ],
+        }),
+        searchIssuesDetailed: async (query: string): Promise<GitHubDetailedSearchResult> => {
+          if (query.includes("is:open")) {
+            return {
+              totalCount: 1,
+              items: [
+                {
+                  number: 460000,
+                  title: "Oldest Healthy PR",
+                  html_url: "https://github.com/test/repo/pull/460000",
+                  created_at: "2026-11-20T00:00:00Z",
+                  updated_at: "2026-11-21T00:00:00Z",
+                },
+              ],
+            };
+          }
+          return { totalCount: 0, items: [] };
+        },
+      } as unknown as GitHubApiClient;
+
+      const { snapshot } = await runProgressCli(
+        {
+          targetPr: 464302,
+          noTargetPr: true,
+          repository: "test/repo",
+          lookbackDays: 30,
+          fetchBudget: 30,
+          fetchLimit: 1000,
+          logPath,
+          snapshotPath,
+          noLog: false,
+          asJson: false,
+          now,
+        },
+        mockClient,
+        () => {},
+      );
+
+      expect(targetFetched).toBeFalse();
+      expect(snapshot).not.toBeNull();
+      expect(snapshot?.TargetPr).toBeNull();
+      expect(snapshot?.PrTitle).toBeNull();
+      expect(snapshot?.ActiveAhead).toBeNull();
+      expect(snapshot?.Behind).toBeNull();
+      expect(snapshot?.TotalAhead).toBe(2);
+      expect(snapshot?.HealthyOpenCount).toBe(1);
+      expect(snapshot?.FrontNumber).toBe(460000);
+      expect(snapshot?.Comparison).toBeNull();
+      expect(snapshot?.Guidance).toBeNull();
+      expect(snapshot?.QueueDistribution.Days).toHaveLength(2);
+
+      expect(existsSync(logPath)).toBeTrue();
+      expect(existsSync(snapshotPath)).toBeTrue();
+      const csvText = readFileSync(logPath, "utf-8");
+      expect(csvText).toContain(`"","460000"`);
+      expect(csvText).toContain(`"${QUEUE_BASIS_GLOBAL}"`);
+
+      // 全体観測スナップショットから Pages ビルドがクラッシュしないことを確認
+      const { htmlPath } = buildDashboard({ dataDir: tmpDir, outputDir: siteDir });
+      const html = readFileSync(htmlPath, "utf-8");
+      expect(html).toContain("全キュー観測");
+      expect(html).toContain("#460000");
     } finally {
       rmSync(tmpDir, { recursive: true, force: true });
     }

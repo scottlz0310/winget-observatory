@@ -44,9 +44,15 @@ describe("CLI: record-forecast parseArgs", () => {
     const options = parseArgs(["--target-pr", "99", "--repo", "o/r", "--data-dir", "rel/data"]);
     expect(options).toEqual({
       targetPr: 99,
+      noTargetPr: false,
       repository: "o/r",
       dataDir: resolve(process.cwd(), "rel/data"),
     });
+  });
+
+  test("--no-target-pr を解釈する", () => {
+    const options = parseArgs(["--no-target-pr"]);
+    expect(options.noTargetPr).toBe(true);
   });
 
   test.each([
@@ -337,6 +343,21 @@ describe("CLI: runRecordForecast", () => {
     mkdirSync(dir, { recursive: true });
     setup();
     await expect(runRecordForecast(options, clientOf(pr({})), () => {})).rejects.toThrow(message);
+  });
+
+  test("全体観測モード（noTargetPr: true）では GitHub へ問い合わせずスキップする", async () => {
+    let called = false;
+    const client = {
+      getPullRequestState: async () => {
+        called = true;
+        return pr({});
+      },
+    } as Pick<GitHubApiClient, "getPullRequestState">;
+
+    const result = await runRecordForecast({ ...options, noTargetPr: true }, client, () => {});
+    expect(result.action).toBe("skipped");
+    expect(called).toBe(false);
+    expect(existsSync(historyPath())).toBe(false);
   });
 
   test("予想履歴が壊れていればパスつきで中断し、GitHub へ問い合わせない", async () => {

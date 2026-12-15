@@ -10,9 +10,9 @@ on:
   workflow_dispatch:
     inputs:
       target_pr:
-        description: "ターゲットPR番号（空欄時はスクリプト既定値）"
+        description: "ターゲットPR番号（空欄時は全キュー観測モード）"
         required: false
-        default: "464302"
+        default: ""
       repository:
         description: "対象リポジトリ"
         required: false
@@ -59,20 +59,24 @@ jobs:
       - name: Run progress CLI
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          WINGET_TARGET_PR: ${{ inputs.target_pr || '464302' }}
+          WINGET_TARGET_PR: ${{ inputs.target_pr }}
           WINGET_REPOSITORY: ${{ inputs.repository || 'microsoft/winget-pkgs' }}
           WINGET_FULL_SYNC: ${{ inputs.full_sync == true && 'true' || 'false' }}
         run: |
-          echo "Target PR: $WINGET_TARGET_PR"
+          echo "Target PR: ${WINGET_TARGET_PR:-<none (global observation mode)>}"
           echo "Repository: $WINGET_REPOSITORY"
 
           echo "=== Running progress CLI (full_sync=$WINGET_FULL_SYNC) ==="
           EXTRA_ARGS=()
+          if [ -n "$WINGET_TARGET_PR" ]; then
+            EXTRA_ARGS+=(--target-pr "$WINGET_TARGET_PR")
+          else
+            EXTRA_ARGS+=(--no-target-pr)
+          fi
           if [ "$WINGET_FULL_SYNC" = "true" ]; then
             EXTRA_ARGS+=(--full-sync)
           fi
           bun run src/cli/progress.ts \
-            --target-pr "$WINGET_TARGET_PR" \
             --repo "$WINGET_REPOSITORY" \
             --log-path "data/progress-history.csv" \
             --snapshot-path "data/latest-progress.json" \
@@ -91,17 +95,21 @@ jobs:
       - name: Run explore-depths CLI
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          WINGET_TARGET_PR: ${{ inputs.target_pr || '464302' }}
+          WINGET_TARGET_PR: ${{ inputs.target_pr }}
           WINGET_REPOSITORY: ${{ inputs.repository || 'microsoft/winget-pkgs' }}
           WINGET_FULL_SYNC: ${{ inputs.full_sync == true && 'true' || 'false' }}
         run: |
           echo "=== Running explore-depths CLI (full_sync=$WINGET_FULL_SYNC) ==="
           EXTRA_ARGS=()
+          if [ -n "$WINGET_TARGET_PR" ]; then
+            EXTRA_ARGS+=(--target-pr "$WINGET_TARGET_PR")
+          else
+            EXTRA_ARGS+=(--no-target-pr)
+          fi
           if [ "$WINGET_FULL_SYNC" = "true" ]; then
             EXTRA_ARGS+=(--full-sync)
           fi
           bun run src/cli/explore-depths.ts \
-            --target-pr "$WINGET_TARGET_PR" \
             --repository "$WINGET_REPOSITORY" \
             --history-path "data/depths-history.jsonl" \
             --output-path "data/latest-depths.json" \
@@ -119,14 +127,17 @@ jobs:
         run: bun run scripts/sync-dropbox.ts --direction upload
 
       # 計測結果を先に保存してから予想日を記録する（予想の記録が失敗しても計測は失われない）
+      # 全キュー観測モード（target_pr 空）ではスキップする
       - name: Record forecast history
+        if: inputs.target_pr != ''
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          WINGET_TARGET_PR: ${{ inputs.target_pr || '464302' }}
+          WINGET_TARGET_PR: ${{ inputs.target_pr }}
           WINGET_REPOSITORY: ${{ inputs.repository || 'microsoft/winget-pkgs' }}
         run: bun run src/cli/record-forecast.ts --target-pr "$WINGET_TARGET_PR" --repo "$WINGET_REPOSITORY"
 
       - name: Save forecast history to Dropbox
+        if: inputs.target_pr != ''
         env:
           DROPBOX_APP_KEY: ${{ secrets.DROPBOX_APP_KEY }}
           DROPBOX_APP_SECRET: ${{ secrets.DROPBOX_APP_SECRET }}

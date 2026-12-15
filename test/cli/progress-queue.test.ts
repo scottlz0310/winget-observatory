@@ -17,7 +17,8 @@ function fakeSearch(open: () => OpenQueuePr[], queries: string[] = []) {
   return {
     searchOpenQueuePage: async (query: string, first: number): Promise<OpenQueuePage> => {
       queries.push(query);
-      const from = query.match(/created:([^<\s]+?)\.\./)?.[1];
+      const from =
+        query.match(/created:([^<\s]+?)\.\./)?.[1] ?? query.match(/created:>=([^\s]+)/)?.[1];
       const matched = from ? open().filter((p) => p.createdAt >= from) : open();
       return { totalCount: matched.length, items: matched.slice(0, first) };
     },
@@ -25,6 +26,20 @@ function fakeSearch(open: () => OpenQueuePr[], queries: string[] = []) {
 }
 
 describe("collectOpenQueue", () => {
+  test("createdBefore 省略時（全体観測モード）は範囲上限なしで全オープン PR を取得する", async () => {
+    const queries: string[] = [];
+    const result = await collectOpenQueue(
+      fakeSearch(() => allPrs, queries),
+      "o/r",
+    );
+
+    expect(result.map((p) => p.number)).toEqual(allPrs.map((p) => p.number));
+    expect(queries).toHaveLength(13);
+    expect(queries[0]).toBe(
+      'repo:o/r is:pr is:open draft:false label:"New-Package" sort:created-asc',
+    );
+    expect(queries[1]).toContain(`created:>=${allPrs[99].createdAt} `);
+  });
   test("最後の起票日時以降を検索し直して、Search の 1,000 件上限を超える全件を重複なく取得する", async () => {
     const queries: string[] = [];
     const result = await collectOpenQueue(

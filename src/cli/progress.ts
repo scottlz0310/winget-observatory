@@ -7,7 +7,7 @@ import {
   createProgressSnapshot,
   partitionSamplesByWindow,
 } from "../domain/progress";
-import { QUEUE_BASIS } from "../domain/progress-csv";
+import { QUEUE_BASIS, QUEUE_BASIS_GLOBAL } from "../domain/progress-csv";
 import {
   formatFrontDeltaText,
   logBenchmark,
@@ -67,6 +67,7 @@ export function parseArgs(argv: string[]): ProgressCliOptions {
   let snapshotPath: string | undefined = process.env.WINGET_SNAPSHOT_PATH;
   let cachePath: string | undefined = process.env.WINGET_CACHE_PATH;
   let fullSync = false;
+  let noTargetPr = false;
   let noLog = false;
   let asJson = false;
 
@@ -74,6 +75,8 @@ export function parseArgs(argv: string[]): ProgressCliOptions {
     const arg = argv[i];
     if (arg === "--target-pr") {
       targetPr = parseTargetPrArg(readOptionValue(argv, i++, "正の整数の値"));
+    } else if (arg === "--no-target-pr") {
+      noTargetPr = true;
     } else if (arg === "--repository" || arg === "--repo") {
       repository = readOptionValue(argv, i++, "リポジトリ名 (owner/repo) の値");
     } else if (arg === "--lookback-days") {
@@ -122,6 +125,7 @@ export function parseArgs(argv: string[]): ProgressCliOptions {
 
   return {
     targetPr,
+    noTargetPr,
     repository,
     lookbackDays,
     firstTimerLookbackDays,
@@ -144,14 +148,20 @@ export function parseArgs(argv: string[]): ProgressCliOptions {
 function logQueueSummary(
   queueInfo: ProgressQueueInfo,
   prevRecord: ProgressHistoryRow | null,
+  hasTarget: boolean,
   log: (msg: string) => void,
 ): void {
   log("");
   log("----------------------------------------");
-  log("【現在のレビュー待ち行列（実質的な待ち人数）】");
+  log(
+    hasTarget
+      ? "【現在のレビュー待ち行列（実質的な待ち人数）】"
+      : "【現在のレビュー待ち行列（全キュー観測モード）】",
+  );
 
   // 算出基準が異なる履歴との前回比は出さない。
-  const prev = prevRecord && prevRecord.QueueBasis === QUEUE_BASIS ? prevRecord : null;
+  const expectedBasis = hasTarget ? QUEUE_BASIS : QUEUE_BASIS_GLOBAL;
+  const prev = prevRecord && prevRecord.QueueBasis === expectedBasis ? prevRecord : null;
   const front = queueInfo.front;
   const prevFrontNum = prev && prev.FrontNumber !== "" ? Number(prev.FrontNumber) : undefined;
   const frontDeltaText = formatFrontDeltaText(front.number, prevFrontNum);
@@ -163,19 +173,32 @@ function logQueueSummary(
   log(
     `健康的大底（最古の健康なPR）: #${front.number} (作成: ${formatDateTimeWithDay(front.createdAt)})${frontDeltaText}`,
   );
-  log(
-    `作成順の待ちPR（全オープン）: 約 ${queueInfo.aheadCount} 件${deltaOf(queueInfo.aheadCount, prev?.TotalAhead)} （作成順であなたより前の全オープンPR。阻害ラベル・CI状態無関係）`,
-  );
   const healthyInQueue = queueInfo.distribution.Days.reduce((sum, d) => sum + d.Healthy, 0);
-  log(
-    `  内訳                      : 健康 ${healthyInQueue} 件・非健康 ${queueInfo.aheadCount - healthyInQueue} 件`,
-  );
-  log(
-    `更新順の順位（参考・健康PR）: 約 ${queueInfo.activeAheadCount} 件${deltaOf(queueInfo.activeAheadCount, prev?.ActiveAhead)} （あなたのPRより更新が古い健康なPR）`,
-  );
-  log(
-    `あなたの後ろに並ぶ準備完了PR: 約 ${queueInfo.behindCount} 件${deltaOf(queueInfo.behindCount, prev?.Behind)}`,
-  );
+  if (hasTarget) {
+    log(
+      `作成順の待ちPR（全オープン）: 約 ${queueInfo.aheadCount} 件${deltaOf(queueInfo.aheadCount, prev?.TotalAhead)} （作成順であなたより前の全オープンPR。阻害ラベル・CI状態無関係）`,
+    );
+    log(
+      `  内訳                      : 健康 ${healthyInQueue} 件・非健康 ${queueInfo.aheadCount - healthyInQueue} 件`,
+    );
+    if (queueInfo.activeAheadCount !== null) {
+      log(
+        `更新順の順位（参考・健康PR）: 約 ${queueInfo.activeAheadCount} 件${deltaOf(queueInfo.activeAheadCount, prev?.ActiveAhead)} （あなたのPRより更新が古い健康なPR）`,
+      );
+    }
+    if (queueInfo.behindCount !== null) {
+      log(
+        `あなたの後ろに並ぶ準備完了PR: 約 ${queueInfo.behindCount} 件${deltaOf(queueInfo.behindCount, prev?.Behind)}`,
+      );
+    }
+  } else {
+    log(
+      `全オープン New-Package PR   : ${queueInfo.aheadCount} 件${deltaOf(queueInfo.aheadCount, prev?.TotalAhead)} （阻害ラベル・CI状態無関係）`,
+    );
+    log(
+      `  内訳                      : 健康 ${healthyInQueue} 件・非健康 ${queueInfo.aheadCount - healthyInQueue} 件`,
+    );
+  }
   log("----------------------------------------");
 }
 
@@ -185,28 +208,35 @@ export async function runProgressCli(
   log: (msg: string) => void = console.log,
 ): Promise<{ snapshot: ProgressSnapshot | null }> {
   const now = options.now ?? new Date();
-  log(`=== ${options.repository} PR #${options.targetPr} ===`);
+  const hasTarget = options.targetPr > 0 && !options.noTargetPr;
+  const activeTargetPr = hasTarget ? options.targetPr : null;
 
-  const targetContext = await fetchAndValidateTargetPr(options, client, now, log);
-  if (!targetContext) {
+  log(
+    hasTarget
+      ? `=== ${options.repository} PR #${options.targetPr} ===`
+      : `=== ${options.repository} 全キュー観測モード ===`,
+  );
+
+  const targetContext = hasTarget
+    ? await fetchAndValidateTargetPr(options, client, now, log)
+    : null;
+  if (hasTarget && !targetContext) {
     return { snapshot: null };
   }
-
-  const { pr, created, commitCount, totalLifetimeDays, turnLatencyDays, targetReady, waitDays } =
-    targetContext;
 
   const defaultDataDir = resolveDefaultDataDir();
   const historyCsvPath = options.logPath
     ? resolve(process.cwd(), options.logPath)
     : resolve(defaultDataDir, "progress-history.csv");
-  const prevRecord = loadTargetHistory(historyCsvPath, options.targetPr);
+  const prevRecord = loadTargetHistory(historyCsvPath, activeTargetPr);
 
   const queueInfo = await collectOpenQueueInfo(
     client,
     options.repository,
-    options.targetPr,
-    created,
-    pr.updatedAt,
+    activeTargetPr,
+    targetContext ? targetContext.created : null,
+    targetContext ? targetContext.pr.updatedAt : null,
+    now,
   );
 
   // 過去マージ済み PR のサンプリング（全体用と初回提出者用で探索窓が異なるため、大きい方を基準に広めに取得する）
@@ -228,7 +258,7 @@ export async function runProgressCli(
     repository: options.repository,
     since: scanPlan.scanSince,
     until: now,
-    targetPr: options.targetPr,
+    targetPr: activeTargetPr,
     requiredLabels: REQUIRED_LABELS,
     fetchLimit: options.fetchLimit,
   });
@@ -239,7 +269,7 @@ export async function runProgressCli(
           cacheEntries: rawCache,
           sinceDate,
           untilDate: now,
-          targetPr: options.targetPr,
+          targetPr: activeTargetPr,
         })
       : candidateScan.items;
 
@@ -325,14 +355,11 @@ export async function runProgressCli(
     );
   }
 
-  logQueueSummary(queueInfo, prevRecord, log);
+  logQueueSummary(queueInfo, prevRecord, hasTarget, log);
 
-  const { mergedOlder, closedOlder } = await fetchExitCounts(
-    client,
-    options.repository,
-    created,
-    log,
-  );
+  const exitCounts = targetContext
+    ? await fetchExitCounts(client, options.repository, targetContext.created, log)
+    : null;
 
   // 全体実績（既定 30 日窓）と初回提出者コホート（既定 90 日窓）でサンプルを分離して統計計算
   const { overallSamples, overallSkippedCount, firstTimerSamples } = partitionSamplesByWindow({
@@ -351,27 +378,28 @@ export async function runProgressCli(
   const snapshot = createProgressSnapshot({
     now,
     repository: options.repository,
-    targetPr: options.targetPr,
-    prTitle: pr.title,
-    prUrl: pr.url,
-    prState: pr.state,
+    targetPr: activeTargetPr,
+    prTitle: targetContext ? targetContext.pr.title : null,
+    prUrl: targetContext ? targetContext.pr.url : null,
+    prState: targetContext ? targetContext.pr.state : null,
     frontNumber: queueInfo.front.number,
     frontCreatedAt: frontCreatedVal,
     activeAhead: queueInfo.activeAheadCount,
     totalAhead: queueInfo.aheadCount,
+    healthyOpenCount: queueInfo.totalCount,
     behind: queueInfo.behindCount,
     queueDistribution: queueInfo.distribution,
-    totalLifetimeDays,
-    turnLatencyDays,
-    waitDays,
-    commitCount,
+    totalLifetimeDays: targetContext ? targetContext.totalLifetimeDays : null,
+    turnLatencyDays: targetContext ? targetContext.turnLatencyDays : null,
+    waitDays: targetContext ? targetContext.waitDays : null,
+    commitCount: targetContext ? targetContext.commitCount : null,
     stats,
     lookbackDays: options.lookbackDays,
     skippedCount: overallSkippedCount,
     rivals: queueInfo.rivals,
     samples: overallSamples,
-    targetCreatedAt: created,
-    targetReadyAt: targetReady,
+    targetCreatedAt: targetContext ? targetContext.created : null,
+    targetReadyAt: targetContext ? targetContext.targetReady : null,
     firstTimerStats,
     firstTimerSampleCount: firstTimerSamples.length,
     firstTimerSamples,
@@ -379,7 +407,22 @@ export async function runProgressCli(
   });
 
   logRivals(queueInfo.rivals, log);
-  logBenchmark(snapshot, options, { totalLifetimeDays, turnLatencyDays, waitDays }, log);
+  logBenchmark(
+    snapshot,
+    {
+      lookbackDays: options.lookbackDays,
+      firstTimerLookbackDays: options.firstTimerLookbackDays,
+      targetPr: activeTargetPr,
+    },
+    targetContext
+      ? {
+          totalLifetimeDays: targetContext.totalLifetimeDays,
+          turnLatencyDays: targetContext.turnLatencyDays,
+          waitDays: targetContext.waitDays,
+        }
+      : null,
+    log,
+  );
 
   if (options.asJson) {
     log(JSON.stringify(snapshot, null, 2));
@@ -392,19 +435,19 @@ export async function runProgressCli(
       snapshotPath: options.snapshotPath,
       logRow: {
         Timestamp: formatDateTimeWithDay(now),
-        TargetPr: options.targetPr,
+        TargetPr: activeTargetPr ?? "",
         FrontNumber: queueInfo.front.number,
         FrontCreatedAt: frontCreatedVal,
-        ActiveAhead: queueInfo.activeAheadCount,
+        ActiveAhead: queueInfo.activeAheadCount ?? "",
         TotalAhead: queueInfo.aheadCount,
-        QueueBasis: QUEUE_BASIS,
-        Behind: queueInfo.behindCount,
-        TotalLifetimeDays: round2(totalLifetimeDays),
-        TurnLatencyDays: round2(turnLatencyDays),
-        WaitDays: round2(waitDays),
-        CommitCount: commitCount,
-        MergedOlder: mergedOlder,
-        ClosedOlder: closedOlder,
+        QueueBasis: hasTarget ? QUEUE_BASIS : QUEUE_BASIS_GLOBAL,
+        Behind: queueInfo.behindCount ?? "",
+        TotalLifetimeDays: targetContext ? round2(targetContext.totalLifetimeDays) : "",
+        TurnLatencyDays: targetContext ? round2(targetContext.turnLatencyDays) : "",
+        WaitDays: targetContext ? round2(targetContext.waitDays) : "",
+        CommitCount: targetContext ? targetContext.commitCount : "",
+        MergedOlder: exitCounts ? exitCounts.mergedOlder : "",
+        ClosedOlder: exitCounts ? exitCounts.closedOlder : "",
       },
       snapshot,
     });
