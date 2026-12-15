@@ -22,6 +22,7 @@ export interface QueueChartSectionInput {
   healthyFrontierSamples: HealthyFrontierSample[];
   firstTimerFrontierSamples: FirstTimerFrontierSample[];
   mainstreamFrontierSamples: MainstreamFrontierSample[];
+  isGlobalMode?: boolean;
 }
 
 const CHART_FILTER_INLINE_SCRIPT = `<script>
@@ -303,10 +304,14 @@ export function renderQueueChartSection(input: QueueChartSectionInput): string {
       ? renderWindowedViews(fallbackByWindow, defaultWindow)
       : renderChartCard(null, "観測が 2 件以上たまると推移を表示します");
 
+  const leftAxisDesc = input.isGlobalMode
+    ? "左軸は全オープン New-Package PR 総数"
+    : "左軸は基準 PR より前の待ち件数（作成順の待ち件数・更新順の順位）";
+
   return `<section data-chart-section>
         <h2 class="section-title">📉 待ち件数の推移（キュー推移と正常底の進行の統合時系列）</h2>
         <p class="section-note">
-          左軸は基準 PR より前の待ち件数（作成順の待ち件数・更新順の順位）、右軸は各待機ラインの起票経過日数（⚓ マージ正常底・全体 ／ 🌱 マージ正常底・初回提出者のみ、👀 初動前線・初回提出者 7日介入中央値）です。横軸は観測時刻の実時間比例で、右軸の単発スパイクは上端クリップ（▲）で保護しています（点のホバーで実測値・PR 番号を確認可能）。
+          ${leftAxisDesc}、右軸は各待機ラインの起票経過日数（⚓ マージ正常底・全体 ／ 🌱 マージ正常底・初回提出者のみ、👀 初動前線・初回提出者 7日介入中央値）です。横軸は観測時刻の実時間比例で、右軸の単発スパイクは上端クリップ（▲）で保護しています（点のホバーで実測値・PR 番号を確認可能）。
         </p>
         ${controlsHtml}
         ${chartBodyHtml}

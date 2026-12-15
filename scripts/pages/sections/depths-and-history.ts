@@ -38,10 +38,29 @@ function renderBoundaryCategoryRows(
 }
 
 /** 例外・特殊境界（真の大底・特急レーン）テーブルセクションを描画する */
-export function renderBoundaryTableSection(depths: LatestDepths | null): string {
-  return `<h2 class="section-title">🚧 例外・特殊境界（真の大底・特急レーン）</h2>
+export function renderBoundaryTableSection(
+  depths: LatestDepths | null,
+  options: { isGlobalMode?: boolean } = {},
+): string {
+  const isGlobalMode = options.isGlobalMode ?? false;
+  const heading = isGlobalMode
+    ? "🚧 例外・特殊境界（真の大底）"
+    : "🚧 例外・特殊境界（真の大底・特急レーン）";
+  const note = isGlobalMode
+    ? "通常待機列（2×2 マトリクス）の枠外にある参照境界です。真の大底＝CI 待ち・阻害ラベルを含む未マージ New-Package PR 全体の最古 3 件"
+    : "通常待機列（2×2 マトリクス）の枠外にある参照境界です。真の大底＝CI 待ち・阻害ラベルを含む未マージ全体の最古 3 件 / ⚡ 特急レーン＝基準 PR 起票後に作成されマージ済みの最新更新 5 件";
+  const expressRows = isGlobalMode
+    ? ""
+    : renderBoundaryCategoryRows(
+        depths?.ExpressLane,
+        5,
+        "background:#fef3c7;color:#b45309;",
+        "⚡ 特急レーン",
+      );
+
+  return `<h2 class="section-title">${heading}</h2>
     <p class="section-note">
-      通常待機列（2×2 マトリクス）の枠外にある参照境界です。真の大底＝CI 待ち・阻害ラベルを含む未マージ全体の最古 3 件 / ⚡ 特急レーン＝基準 PR 起票後に作成されマージ済みの最新更新 5 件
+      ${note}
     </p>
     <div class="table-scroll">
       <table>
@@ -56,7 +75,7 @@ export function renderBoundaryTableSection(depths: LatestDepths | null): string 
         </thead>
         <tbody>
           ${renderBoundaryCategoryRows(depths?.AbsoluteBottom, 3, "background:#fce7f3;color:#9d174d;", "真の大底")}
-          ${renderBoundaryCategoryRows(depths?.ExpressLane, 5, "background:#fef3c7;color:#b45309;", "⚡ 特急レーン")}
+          ${expressRows}
         </tbody>
       </table>
     </div>`;
@@ -196,7 +215,28 @@ export function renderExitBreakdownSection(result: ExitBreakdownResult): string 
 export function renderRecentHistorySection(
   recentHistoryWithDeltas: HistoryRowWithDelta[],
   repo: string,
+  options: { isGlobalMode?: boolean } = {},
 ): string {
+  const isGlobalMode = options.isGlobalMode ?? false;
+  const headerCells = isGlobalMode
+    ? `<th>観測日時 (JST)</th>
+            <th>健康的大底 PR</th>
+            <th>全オープン待ち件数</th>
+            <th>前回比 (Δ)</th>
+            <th>24h ペース (件/日)</th>`
+    : `<th>観測日時 (JST)</th>
+            <th>基準 PR</th>
+            <th>健康的大底 PR</th>
+            <th>作成順の待ち件数</th>
+            <th>前回比 (Δ)</th>
+            <th>24h ペース (件/日)</th>
+            <th>更新順の順位</th>
+            <th>後続件数</th>
+            <th>待機日数</th>`;
+  const paceNote = isGlobalMode
+    ? "24h ペースは、各観測の約 24 時間前（±4h）の観測との全オープン待ち件数の差を、実経過日数で割った値です。正は減少、負は増加。比較できる観測が無い行は — です。"
+    : "24h ペースは、各観測の約 24 時間前（±4h）の観測との作成順の待ち件数の差を、実経過日数で割った値です。正は消化、負は増加。比較できる観測が無い行は — です。";
+
   return `<h2 class="section-title">📈 直近の観測推移ログ (最新 10 件)</h2>
     ${
       recentHistoryWithDeltas.length > 0
@@ -205,21 +245,24 @@ export function renderRecentHistorySection(
       <table>
         <thead>
           <tr>
-            <th>観測日時 (JST)</th>
-            <th>基準 PR</th>
-            <th>健康的大底 PR</th>
-            <th>作成順の待ち件数</th>
-            <th>前回比 (Δ)</th>
-            <th>24h ペース (件/日)</th>
-            <th>更新順の順位</th>
-            <th>後続件数</th>
-            <th>待機日数</th>
+            ${headerCells}
           </tr>
         </thead>
         <tbody>
           ${recentHistoryWithDeltas
             .map((row) => {
               const badge = formatDeltaBadge(row.totalAheadDelta);
+              if (isGlobalMode) {
+                return `
+          <tr>
+            <td>${escapeHtml(row.timestamp)}</td>
+            <td><a href="https://github.com/${escapeHtml(repo)}/pull/${escapeHtml(row.frontNumber)}" target="_blank">#${escapeHtml(row.frontNumber)}</a></td>
+            <td><strong>${formatNumber(row.totalAhead)}</strong></td>
+            <td>${renderBadgeHtml(badge)}</td>
+            <td>${row.rollingPacePerDay === null ? "—" : row.rollingPacePerDay.toFixed(1)}</td>
+          </tr>
+          `;
+              }
               return `
           <tr>
             <td>${escapeHtml(row.timestamp)}</td>
@@ -239,7 +282,7 @@ export function renderRecentHistorySection(
       </table>
     </div>
     <p class="section-note">
-      24h ペースは、各観測の約 24 時間前（±4h）の観測との作成順の待ち件数の差を、実経過日数で割った値です。正は消化、負は増加。比較できる観測が無い行は — です。
+      ${paceNote}
     </p>
     `
         : `<p style="color: var(--text-muted); font-size: 0.875rem;">現在の指標定義の推移データはまだ蓄積されていません。旧定義の履歴は比較できないため表示しません。</p>`

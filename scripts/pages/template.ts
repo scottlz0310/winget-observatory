@@ -101,6 +101,7 @@ export function generateDashboardHtml(input: DashboardRenderInput): string {
     healthyFrontierSamples,
     firstTimerFrontierSamples,
     mainstreamFrontierSamples,
+    isGlobalMode,
   });
 
   const parsedTargetCreatedMs = isGlobalMode
@@ -276,11 +277,11 @@ ${DASHBOARD_CSS}
 
     ${renderWaitlineMatrixSection(depths, progress, repo)}
 
-    ${renderBoundaryTableSection(depths)}
+    ${renderBoundaryTableSection(depths, { isGlobalMode })}
 
     ${renderForecastScoreSection(forecastHistory, forecastScores)}
 
-    ${renderRecentHistorySection(recentHistoryWithDeltas, repo)}
+    ${renderRecentHistorySection(recentHistoryWithDeltas, repo, { isGlobalMode })}
 
     ${renderFirstTimerFastestRankingSection(firstTimerFastestRanking, repo)}
 

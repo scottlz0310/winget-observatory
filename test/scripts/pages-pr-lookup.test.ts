@@ -4,7 +4,9 @@ import {
   renderPrLookupSection,
 } from "../../scripts/pages/sections/pr-lookup";
 import { generateDashboardHtml } from "../../scripts/pages/template";
+import { CURRENT_DEPTHS_VERSION } from "../../src/domain/depths";
 import type { ObservatoryLookupContext } from "../../src/domain/pr-lookup";
+import { QUEUE_BASIS_GLOBAL } from "../../src/domain/progress-csv";
 
 const baseContext: ObservatoryLookupContext = {
   repo: "microsoft/winget-pkgs",
@@ -99,5 +101,117 @@ describe("generateDashboardHtml: 全キュー観測モード (#141)", () => {
     expect(html).not.toContain("トリアージキュー構造");
     expect(html).not.toContain("待ち行列からの離脱の内訳");
     expect(html).not.toMatch(/NaN|Infinity/);
+  });
+
+  test("全キュー観測モードでは旧基準 PR 残存テキスト・特急レーン・空の履歴列を出さない", () => {
+    const html = generateDashboardHtml({
+      progress: {
+        Timestamp: "2026-12-15T00:00:00Z",
+        TimestampJst: "2026-12-15(火) 09:00",
+        Repository: "microsoft/winget-pkgs",
+        TargetPr: null,
+        PrTitle: null,
+        PrUrl: null,
+        PrState: null,
+        FrontNumber: 450000,
+        FrontCreatedAt: "2026-11-01(日) 09:00",
+        ActiveAhead: null,
+        TotalAhead: 1200,
+        HealthyOpenCount: 1050,
+        Behind: null,
+        TotalLifetimeDays: null,
+        TurnLatencyDays: null,
+        WaitDays: null,
+        CommitCount: null,
+        TotalMedianDays: 38,
+        TotalP75Days: 45,
+        FirstTimerMedianDays: 32,
+        FirstTimerP75Days: 42,
+      },
+      depths: {
+        DepthsVersion: CURRENT_DEPTHS_VERSION,
+        Timestamp: "2026-12-15T00:00:00Z",
+        TimestampJst: "2026-12-15(火) 09:00",
+        Repository: "microsoft/winget-pkgs",
+        TargetPr: null,
+        FirstReviewFrontier: {
+          Mode: "cohort-median-7d",
+          WindowDays: 7,
+          CohortCount: 40,
+          OpenCount: 25,
+          MergedCount: 15,
+          MedianCreatedAt: "2026-11-10T00:00:00Z",
+          LagDays: 35,
+        },
+        AbsoluteBottom: [
+          {
+            PR: "#400000",
+            Number: 400000,
+            作成日時: "2026-06-01 09:00",
+            更新日時: "2026-06-02 09:00",
+            CreatedAt: "2026-06-01T00:00:00Z",
+            UpdatedAt: "2026-06-02T00:00:00Z",
+            タイトル: "Oldest PR",
+            Title: "Oldest PR",
+            Url: "https://github.com/microsoft/winget-pkgs/pull/400000",
+          },
+        ],
+        ExpressLane: [
+          {
+            PR: "#490000",
+            Number: 490000,
+            作成日時: "2026-12-01 09:00",
+            更新日時: "2026-12-02 09:00",
+            CreatedAt: "2026-12-01T00:00:00Z",
+            UpdatedAt: "2026-12-02T00:00:00Z",
+            タイトル: "Stale Express PR",
+            Title: "Stale Express PR",
+            Url: "https://github.com/microsoft/winget-pkgs/pull/490000",
+          },
+        ],
+      },
+      csvRows: [
+        {
+          Timestamp: "2026-12-15(火) 09:00",
+          TargetPr: "",
+          FrontNumber: "450000",
+          FrontCreatedAt: "2026-11-01(日) 09:00",
+          ActiveAhead: "",
+          TotalAhead: "1200",
+          QueueBasis: QUEUE_BASIS_GLOBAL,
+          Behind: "",
+          TotalLifetimeDays: "",
+          TurnLatencyDays: "",
+          WaitDays: "",
+          CommitCount: "",
+        },
+      ],
+      forecastHistory: [],
+    });
+
+    // 全キュー脈拍計内の残存テキスト解消
+    expect(html).toContain("直近 7 日間の初回人間介入から算出");
+    expect(html).not.toContain("基準 PR の起票日時が不明");
+    expect(html).not.toContain("基準 PR 現在:");
+    expect(html).not.toContain("マージ正常底との日差は未算出");
+    expect(html).toContain("健康的大底: #450000");
+
+    // 所要日数統計内の基準 PR 現在行を非表示
+    expect(html).not.toContain("基準 PR の現在:");
+
+    // 例外・特殊境界（特急レーン除外・説明文整理）
+    expect(html).toContain("🚧 例外・特殊境界（真の大底）");
+    expect(html).not.toContain("⚡ 特急レーン");
+    expect(html).not.toContain("Stale Express PR");
+
+    // 直近の観測推移ログ（5 列化）
+    expect(html).toContain("<th>全オープン待ち件数</th>");
+    expect(html).not.toContain("<th>更新順の順位</th>");
+    expect(html).not.toContain("<th>後続件数</th>");
+    expect(html).not.toContain("<th>待機日数</th>");
+
+    // 統合時系列チャートの左軸説明
+    expect(html).toContain("左軸は全オープン New-Package PR 総数");
+    expect(html).not.toContain("左軸は基準 PR より前の待ち件数");
   });
 });
