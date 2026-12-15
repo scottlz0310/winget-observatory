@@ -225,11 +225,13 @@ GitHub Actions ワークフロー（[.github/workflows/observe.yml](.github/work
 
 ### 前提ツール
 
-- [Bun](https://bun.sh/)（バージョンは `.bun-version` に従う。スクリプト実行・テスト・Biome / Lefthook 実行用）
+- [mise](https://mise.jdx.dev/)（Bun と Node.js の版を `mise.toml` で管理する。`mise install` で入れ、`mise activate` で有効化するか、コマンドに `mise exec --` を付ける）
+- [Bun](https://bun.sh/)（スクリプト実行・テスト・Biome / Lefthook 実行用。版は `mise.toml` に従う）
 - [GitHub CLI (gh)](https://cli.github.com/)（必要に応じて PR / Issue 操作用）
 
 ```bash
 # 依存ツールのセットアップ
+mise install
 bun install
 
 # 型チェック

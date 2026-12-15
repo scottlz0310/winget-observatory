@@ -146,7 +146,7 @@ jobs:
         uses: actions/checkout@v7
         with:
           sparse-checkout: |
-            .bun-version
+            mise.toml
             packages/verify-gate/scripts/verify-published-package.ts
           sparse-checkout-cone-mode: false
 
@@ -157,17 +157,38 @@ jobs:
           ref: ${{ steps.target.outputs.target_sha }}
           path: target
 
-      - name: Setup Bun
+      # 対象のリリースが作られた時点の Bun で期待する tarball を作るため、Bun の版は対象のコミットから読む。
+      # mise.toml が無い過去のリリースは .bun-version から読む。Node.js の版はこのワークフローの mise.toml に従う。
+      - name: Resolve tool versions
         if: steps.target.outputs.should_verify == 'true'
-        uses: oven-sh/setup-bun@v2
-        with:
-          bun-version-file: target/.bun-version
+        id: tools
+        run: |
+          set -euo pipefail
+          if [ -f target/mise.toml ]; then
+            bun_version="$(sed -n 's/^bun = "\(.*\)"$/\1/p' target/mise.toml)"
+          else
+            bun_version="$(tr -d '[:space:]' < target/.bun-version)"
+          fi
+          node_version="$(sed -n 's/^node = "\(.*\)"$/\1/p' mise.toml)"
+          semver='^[0-9]+\.[0-9]+\.[0-9]+$'
+          [[ "$bun_version" =~ $semver ]] || { echo "::error::Invalid Bun version: ${bun_version}"; exit 1; }
+          [[ "$node_version" =~ $semver ]] || { echo "::error::Invalid Node.js version: ${node_version}"; exit 1; }
+          echo "Resolved: bun=${bun_version} node=${node_version}"
+          {
+            echo "bun=${bun_version}"
+            echo "node=${node_version}"
+          } >> "$GITHUB_OUTPUT"
 
-      - name: Setup Node.js
+      - name: Setup tools (mise)
         if: steps.target.outputs.should_verify == 'true'
-        uses: actions/setup-node@v7
+        uses: jdx/mise-action@ea69a564b0fc6275e517b0f8e00bb1c5cb3cbedd # v5.6.1
         with:
-          node-version: "26.15.0"
+          version: 2026.12.8
+          install: true
+          mise_toml: |
+            [tools]
+            bun = "${{ steps.tools.outputs.bun }}"
+            node = "${{ steps.tools.outputs.node }}"
 
       - name: Install target dependencies
         if: steps.target.outputs.should_verify == 'true'
