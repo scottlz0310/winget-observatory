@@ -185,6 +185,8 @@ jobs:
         with:
           version: 2026.12.8
           install: true
+          # workflow_dispatch で指定された過去のリリースのコミットを取り込んだ後に動くため、キャッシュを使わない（キャッシュ汚染の防止）
+          cache: false
           mise_toml: |
             [tools]
             bun = "${{ steps.tools.outputs.bun }}"
