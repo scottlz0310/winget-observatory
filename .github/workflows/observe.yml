@@ -9,10 +9,6 @@ on:
   # Actions の schedule は間引き・遅延されるため使わない。
   workflow_dispatch:
     inputs:
-      target_pr:
-        description: "ターゲットPR番号（空欄時は全キュー観測モード）"
-        required: false
-        default: ""
       repository:
         description: "対象リポジトリ"
         required: false
@@ -55,24 +51,17 @@ jobs:
           DROPBOX_REFRESH_TOKEN: ${{ secrets.DROPBOX_REFRESH_TOKEN }}
         run: bun run scripts/sync-dropbox.ts --direction download
 
-      # 1. 進捗メトリクス計測（CSVログ追記 & JSONスナップショット生成 & サンプルキャッシュ蓄積）
+      # 1. 進捗メトリクス計測（全キュー観測モード: CSVログ追記 & JSONスナップショット生成 & サンプルキャッシュ蓄積）
       - name: Run progress CLI
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          WINGET_TARGET_PR: ${{ inputs.target_pr }}
           WINGET_REPOSITORY: ${{ inputs.repository || 'microsoft/winget-pkgs' }}
           WINGET_FULL_SYNC: ${{ inputs.full_sync == true && 'true' || 'false' }}
         run: |
-          echo "Target PR: ${WINGET_TARGET_PR:-<none (global observation mode)>}"
           echo "Repository: $WINGET_REPOSITORY"
 
-          echo "=== Running progress CLI (full_sync=$WINGET_FULL_SYNC) ==="
-          EXTRA_ARGS=()
-          if [ -n "$WINGET_TARGET_PR" ]; then
-            EXTRA_ARGS+=(--target-pr "$WINGET_TARGET_PR")
-          else
-            EXTRA_ARGS+=(--no-target-pr)
-          fi
+          echo "=== Running progress CLI (global observation mode, full_sync=$WINGET_FULL_SYNC) ==="
+          EXTRA_ARGS=(--no-target-pr)
           if [ "$WINGET_FULL_SYNC" = "true" ]; then
             EXTRA_ARGS+=(--full-sync)
           fi
@@ -91,21 +80,15 @@ jobs:
           DROPBOX_REFRESH_TOKEN: ${{ secrets.DROPBOX_REFRESH_TOKEN }}
         run: bun run scripts/sync-dropbox.ts --direction upload
 
-      # 2. キュー境界探索（JSONL追記 & 最新JSONスナップショット生成）
+      # 2. キュー境界探索（全キュー観測モード: JSONL追記 & 最新JSONスナップショット生成）
       - name: Run explore-depths CLI
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          WINGET_TARGET_PR: ${{ inputs.target_pr }}
           WINGET_REPOSITORY: ${{ inputs.repository || 'microsoft/winget-pkgs' }}
           WINGET_FULL_SYNC: ${{ inputs.full_sync == true && 'true' || 'false' }}
         run: |
-          echo "=== Running explore-depths CLI (full_sync=$WINGET_FULL_SYNC) ==="
-          EXTRA_ARGS=()
-          if [ -n "$WINGET_TARGET_PR" ]; then
-            EXTRA_ARGS+=(--target-pr "$WINGET_TARGET_PR")
-          else
-            EXTRA_ARGS+=(--no-target-pr)
-          fi
+          echo "=== Running explore-depths CLI (global observation mode, full_sync=$WINGET_FULL_SYNC) ==="
+          EXTRA_ARGS=(--no-target-pr)
           if [ "$WINGET_FULL_SYNC" = "true" ]; then
             EXTRA_ARGS+=(--full-sync)
           fi
@@ -120,24 +103,6 @@ jobs:
       # explore-depths が失敗した場合でも、ダウンロード済み／更新済みのキャッシュ・メトリクスを失わないよう always() で保証する。
       - name: Save updated metrics to Dropbox
         if: always() && steps.download_dropbox.outcome == 'success'
-        env:
-          DROPBOX_APP_KEY: ${{ secrets.DROPBOX_APP_KEY }}
-          DROPBOX_APP_SECRET: ${{ secrets.DROPBOX_APP_SECRET }}
-          DROPBOX_REFRESH_TOKEN: ${{ secrets.DROPBOX_REFRESH_TOKEN }}
-        run: bun run scripts/sync-dropbox.ts --direction upload
-
-      # 計測結果を先に保存してから予想日を記録する（予想の記録が失敗しても計測は失われない）
-      # 全キュー観測モード（target_pr 空）ではスキップする
-      - name: Record forecast history
-        if: inputs.target_pr != ''
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          WINGET_TARGET_PR: ${{ inputs.target_pr }}
-          WINGET_REPOSITORY: ${{ inputs.repository || 'microsoft/winget-pkgs' }}
-        run: bun run src/cli/record-forecast.ts --target-pr "$WINGET_TARGET_PR" --repo "$WINGET_REPOSITORY"
-
-      - name: Save forecast history to Dropbox
-        if: inputs.target_pr != ''
         env:
           DROPBOX_APP_KEY: ${{ secrets.DROPBOX_APP_KEY }}
           DROPBOX_APP_SECRET: ${{ secrets.DROPBOX_APP_SECRET }}

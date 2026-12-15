@@ -14,7 +14,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
-- `observe.yml` の `target_pr` 入力既定値を空（全キュー観測モード）へ変更し、基準 PR がマージ・クローズされた後も定期観測と Dropbox 保存・Pages ビルドが継続するようにした（`target_pr` 明示指定時は従来どおり個別 PR 観測＋予想記録を実行） (#141)
+- `observe.yml` から `target_pr` 入力および `record-forecast` ステップを削除し、常に全キュー観測モード（`--no-target-pr`）で定期観測・Dropbox 保存・Pages ビルドを実行するシンプルな構成へ整理した (#141)
 - 全キュー観測モード時のデフォルト表示を「全キュー脈拍計（地形ビュー）」へ刷新し、「🧱 起票日ごとの待ち件数分布」をアコーディオン格納から常時展開へ変更、「🎯 予想の答え合わせ」を検証アーカイブとして位置づけた (#141)
 
 ## [0.13.0] - 2026-12-12
