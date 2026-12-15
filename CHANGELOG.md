@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.14.0] - 2026-12-15
+
 ### Added
 
 - `progress` / `record-forecast` CLI に `--no-target-pr`（全キュー観測モード）を追加し、特定の基準 PR に依存せずリポジトリ全体のオープン `New-Package` PR 分布・健康的大底・マージ済み統計を常時収集・保存できるようにした。全体観測行は `progress-history.csv` 上で `TargetPr` 空欄・`QueueBasis = "created-new-package-open-all"` として既存の基準 PR 履歴と分離して記録する (#141)
@@ -484,7 +486,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - Renovate 設定（`renovate.json`）
   - リポジトリドキュメント（`README.md`）
 
-[Unreleased]: https://github.com/scottlz0310/winget-observatory/compare/v0.13.0...HEAD
+[Unreleased]: https://github.com/scottlz0310/winget-observatory/compare/v0.14.0...HEAD
+[0.14.0]: https://github.com/scottlz0310/winget-observatory/compare/v0.13.0...v0.14.0
 [0.13.0]: https://github.com/scottlz0310/winget-observatory/compare/v0.12.0...v0.13.0
 [0.12.0]: https://github.com/scottlz0310/winget-observatory/compare/v0.11.0...v0.12.0
 [0.11.0]: https://github.com/scottlz0310/winget-observatory/compare/v0.10.0...v0.11.0
