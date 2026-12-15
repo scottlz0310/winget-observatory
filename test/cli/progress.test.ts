@@ -915,11 +915,34 @@ describe("CLI: progress の保全とスキップ通知", () => {
       expect(csvText).toContain(`"","460000"`);
       expect(csvText).toContain(`"${QUEUE_BASIS_GLOBAL}"`);
 
-      // 全体観測スナップショットから Pages ビルドがクラッシュしないことを確認
+      // 全体観測スナップショット + 旧基準 PR が残った latest-depths.json + 2 行以上の全体観測履歴でも
+      // 架空の着地予測を生成せず Pages ビルドが成功することを確認
+      writeFileSync(
+        join(tmpDir, "latest-depths.json"),
+        JSON.stringify({
+          DepthsVersion: 8,
+          Timestamp: now.toISOString(),
+          TargetPr: {
+            Number: 464302,
+            Title: "Old Merged Target",
+            Url: "https://github.com/test/repo/pull/464302",
+            CreatedAt: "2026-10-29T00:00:00Z",
+            CreatedAtJst: "2026-10-29(木) 09:00",
+            UpdatedAt: "2026-12-14T00:00:00Z",
+          },
+        }),
+        "utf-8",
+      );
+      const prevGlobalCsvLine = `"2026-12-14(月) 09:00","","459990","2026-11-19(木) 09:00","","10","","","","","","${QUEUE_BASIS_GLOBAL}","",""\n`;
+      const [headerLine, ...dataLines] = csvText.split("\n");
+      writeFileSync(logPath, `${headerLine}\n${prevGlobalCsvLine}${dataLines.join("\n")}`, "utf-8");
+
       const { htmlPath } = buildDashboard({ dataDir: tmpDir, outputDir: siteDir });
       const html = readFileSync(htmlPath, "utf-8");
       expect(html).toContain("全キュー観測");
       expect(html).toContain("#460000");
+      expect(html).toContain("予想できません");
+      expect(html).not.toContain("Old Merged Target");
     } finally {
       rmSync(tmpDir, { recursive: true, force: true });
     }

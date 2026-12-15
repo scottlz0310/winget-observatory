@@ -100,23 +100,28 @@ export function generateDashboardHtml(input: DashboardRenderInput): string {
     mainstreamFrontierSamples,
   });
 
-  const parsedTargetCreatedMs = depths?.TargetPr?.CreatedAt
-    ? Date.parse(depths.TargetPr.CreatedAt)
-    : depths?.TargetPr?.CreatedAtJst
-      ? parseTimestampToMs(depths.TargetPr.CreatedAtJst)
-      : Number.NaN;
-  const targetCreatedMsForSamples = !Number.isNaN(parsedTargetCreatedMs)
-    ? parsedTargetCreatedMs
-    : progress?.Timestamp && typeof progress.TotalLifetimeDays === "number"
-      ? Date.parse(progress.Timestamp) - progress.TotalLifetimeDays * DAY_MS
-      : null;
+  const parsedTargetCreatedMs = isGlobalMode
+    ? Number.NaN
+    : depths?.TargetPr?.CreatedAt
+      ? Date.parse(depths.TargetPr.CreatedAt)
+      : depths?.TargetPr?.CreatedAtJst
+        ? parseTimestampToMs(depths.TargetPr.CreatedAtJst)
+        : Number.NaN;
+  const targetCreatedMsForSamples = isGlobalMode
+    ? null
+    : !Number.isNaN(parsedTargetCreatedMs)
+      ? parsedTargetCreatedMs
+      : progress?.Timestamp && typeof progress.TotalLifetimeDays === "number"
+        ? Date.parse(progress.Timestamp) - progress.TotalLifetimeDays * DAY_MS
+        : null;
   const isLatestCohortEmpty =
     depths?.FirstReviewFrontier?.Mode === "cohort-median-7d" &&
     depths.FirstReviewFrontier.CohortCount === 0;
+  const depthsForBand = isGlobalMode && depths ? { ...depths, TargetPr: null } : depths;
   const bandSnapshot = calculateForecastBand(
     buildForecastBandSource({
       progress,
-      depths,
+      depths: depthsForBand,
       history: historyRecords,
       mainstreamFrontierSamples: isLatestCohortEmpty ? [] : mainstreamFrontierSamples,
       progressHistory: csvRows,

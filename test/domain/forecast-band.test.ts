@@ -400,4 +400,62 @@ describe("Domain: buildForecastBandSource & calculateForecastBand", () => {
     expect(band.snapshot.firstReview.status).toBe("no-samples");
     expect(band.snapshot.firstReview.frontier).toBeNull();
   });
+
+  test("全体観測モード（基準 PR なし）では全体履歴の TotalAhead 減少があっても created-velocity による架空の着地バンドを生成しない", () => {
+    const progress: Partial<ProgressSnapshot> = {
+      Timestamp: new Date(T0).toISOString(),
+      TargetPr: null,
+      ActiveAhead: null,
+      TotalAhead: 1380,
+      TotalMedianDays: 38,
+      FirstTimerMedianDays: 31,
+      FirstTimerP75Days: 39,
+    };
+    const depths: Partial<DepthsSnapshot> = {
+      DepthsVersion: 8,
+      Timestamp: new Date(T0).toISOString(),
+      TargetPr: null,
+      HealthyBottom: [
+        {
+          PR: "#450000",
+          Number: 450000,
+          作成日時: "2026-10-10 00:00",
+          更新日時: "2026-10-10 00:00",
+          CreatedAt: new Date(T0 - 40 * DAY_MS).toISOString(),
+          UpdatedAt: new Date(T0 - 40 * DAY_MS).toISOString(),
+          タイトル: "Oldest Healthy",
+          Title: "Oldest Healthy",
+          Url: "https://example.com/450000",
+        },
+      ],
+    };
+    const history = [
+      {
+        timestamp: "2026-11-18(水) 09:00",
+        timestampMs: T0 - DAY_MS,
+        targetPr: null,
+        frontNumber: 449900,
+        activeAhead: Number.NaN,
+        totalAhead: 1400,
+        behind: Number.NaN,
+        waitDays: Number.NaN,
+      },
+      {
+        timestamp: "2026-11-19(木) 09:00",
+        timestampMs: T0,
+        targetPr: null,
+        frontNumber: 450000,
+        activeAhead: Number.NaN,
+        totalAhead: 1380,
+        behind: Number.NaN,
+        waitDays: Number.NaN,
+      },
+    ];
+
+    const band = calculateForecastBand(buildForecastBandSource({ progress, depths, history }));
+    expect(band.front).toBeNull();
+    expect(band.mainstream).toBeNull();
+    expect(band.bottom).toBeNull();
+    expect(band.overallRange).toBeNull();
+  });
 });
