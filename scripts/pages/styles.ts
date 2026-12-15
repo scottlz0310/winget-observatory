@@ -589,6 +589,224 @@ export const DASHBOARD_CSS = `    :root {
       padding: 0.15rem 0 0.35rem;
     }
     .queue-dist-legend { font-size: 0.75rem; text-align: right; margin-top: 0.5rem; }
+    .queue-dist-card {
+      padding: 0;
+      overflow: hidden;
+    }
+    .queue-dist-row.is-lookup-match {
+      background-color: var(--primary-light);
+      border-radius: 0.35rem;
+      padding: 0.15rem 0.35rem;
+      margin: 0.1rem -0.35rem;
+    }
+    .queue-dist-lookup-marker {
+      color: var(--primary);
+    }
+    .pr-lookup-bar {
+      margin-bottom: 1.5rem;
+      border-left: 4px solid var(--primary);
+    }
+    .pr-lookup-form {
+      display: flex;
+      flex-direction: column;
+      gap: 0.6rem;
+    }
+    .pr-lookup-title {
+      font-size: 0.95rem;
+      font-weight: 700;
+      color: var(--text-color);
+    }
+    .pr-lookup-controls {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.5rem;
+      align-items: center;
+    }
+    .pr-lookup-input {
+      flex: 1 1 280px;
+      min-width: 0;
+      padding: 0.55rem 0.75rem;
+      border: 1px solid var(--border-color);
+      border-radius: 0.5rem;
+      background-color: var(--bg-color);
+      color: var(--text-color);
+      font-size: 0.875rem;
+    }
+    .pr-lookup-input:focus {
+      outline: 2px solid var(--primary);
+      outline-offset: 1px;
+    }
+    .pr-lookup-btn {
+      padding: 0.55rem 1rem;
+      border-radius: 0.5rem;
+      border: 1px solid var(--border-color);
+      background-color: var(--card-bg);
+      color: var(--text-color);
+      font-size: 0.875rem;
+      font-weight: 600;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    .pr-lookup-btn.is-primary {
+      background-color: var(--primary);
+      border-color: var(--primary);
+      color: #ffffff;
+    }
+    .pr-lookup-btn:hover {
+      opacity: 0.9;
+    }
+    .pr-lookup-feedback {
+      font-size: 0.8125rem;
+      color: var(--text-muted);
+    }
+    .pr-lookup-feedback.is-error {
+      color: var(--danger);
+      font-weight: 600;
+    }
+    .pr-lookup-panel {
+      margin-top: 1rem;
+      padding-top: 1rem;
+      border-top: 1px solid var(--border-color);
+      display: flex;
+      flex-direction: column;
+      gap: 0.85rem;
+    }
+    .pr-status-banner {
+      padding: 0.85rem 1rem;
+      border-radius: 0.6rem;
+      border: 1px solid transparent;
+    }
+    .pr-status-banner-title {
+      font-size: 1rem;
+      font-weight: 700;
+      margin-bottom: 0.2rem;
+    }
+    .pr-status-banner-sub {
+      font-size: 0.85rem;
+      line-height: 1.5;
+    }
+    .pr-status-banner.is-healthy {
+      background-color: #dcfce7;
+      border-color: #86efac;
+      color: #14532d;
+    }
+    .pr-status-banner.is-warning {
+      background-color: #fef3c7;
+      border-color: #fcd34d;
+      color: #78350f;
+    }
+    .pr-status-banner.is-merged {
+      background-color: #f3e8ff;
+      border-color: #d8b4fe;
+      color: #581c87;
+    }
+    .pr-status-banner.is-closed {
+      background-color: #fee2e2;
+      border-color: #fca5a5;
+      color: #7f1d1d;
+    }
+    @media (prefers-color-scheme: dark) {
+      .pr-status-banner.is-healthy {
+        background-color: #14532d;
+        border-color: #166534;
+        color: #dcfce7;
+      }
+      .pr-status-banner.is-warning {
+        background-color: #78350f;
+        border-color: #b45309;
+        color: #fef3c7;
+      }
+      .pr-status-banner.is-merged {
+        background-color: #581c87;
+        border-color: #7e22ce;
+        color: #f3e8ff;
+      }
+      .pr-status-banner.is-closed {
+        background-color: #7f1d1d;
+        border-color: #991b1b;
+        color: #fee2e2;
+      }
+    }
+    .pr-lookup-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 0.5rem;
+      font-size: 0.95rem;
+    }
+    .pr-lookup-link {
+      font-weight: 700;
+      margin-right: 0.35rem;
+    }
+    .pr-lookup-reset-link {
+      background: none;
+      border: none;
+      color: var(--text-muted);
+      font-size: 0.8125rem;
+      cursor: pointer;
+      padding: 0.2rem 0.4rem;
+    }
+    .pr-lookup-reset-link:hover {
+      color: var(--text-color);
+      text-decoration: underline;
+    }
+    .pr-lookup-metrics {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 0.75rem;
+    }
+    .pr-lookup-metric {
+      background-color: var(--bg-color);
+      border: 1px solid var(--border-color);
+      border-radius: 0.5rem;
+      padding: 0.75rem 0.9rem;
+    }
+    .pr-lookup-metric-label {
+      font-size: 0.75rem;
+      color: var(--text-muted);
+      margin-bottom: 0.25rem;
+    }
+    .pr-lookup-metric-value {
+      font-size: 0.95rem;
+    }
+    .pr-lookup-labels {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.35rem;
+    }
+    .pr-label-chip {
+      display: inline-block;
+      padding: 0.15rem 0.5rem;
+      border-radius: 9999px;
+      font-size: 0.72rem;
+      font-weight: 600;
+      background-color: var(--code-bg);
+      color: var(--text-muted);
+      border: 1px solid var(--border-color);
+    }
+    .pr-label-chip.is-required {
+      background-color: #dcfce7;
+      color: #15803d;
+      border-color: #86efac;
+    }
+    .pr-label-chip.is-blocked {
+      background-color: #fee2e2;
+      color: #b91c1c;
+      border-color: #fca5a5;
+    }
+    @media (prefers-color-scheme: dark) {
+      .pr-label-chip.is-required {
+        background-color: #14532d;
+        color: #86efac;
+        border-color: #166534;
+      }
+      .pr-label-chip.is-blocked {
+        background-color: #7f1d1d;
+        color: #fca5a5;
+        border-color: #991b1b;
+      }
+    }
     @media (max-width: 640px) {
       .queue-dist-summary-header {
         flex-direction: column;
@@ -601,6 +819,13 @@ export const DASHBOARD_CSS = `    :root {
       .queue-dist-row {
         grid-template-columns: 6.25em minmax(0, 1fr) 6.5em;
         column-gap: 0.35rem;
+      }
+      .pr-lookup-controls {
+        flex-direction: column;
+        align-items: stretch;
+      }
+      .pr-lookup-input {
+        flex: 1 1 auto;
       }
     }
     a { color: var(--primary); text-decoration: none; }

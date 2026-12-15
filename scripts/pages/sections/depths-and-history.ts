@@ -77,11 +77,11 @@ export function renderForecastScoreSection(
   const recorded = history.filter((line) => line.Type === "forecast").length;
   const note = `
     <p class="section-note">
-      観測のたびに予想日（2 つの仮説および統合処理バンド）を記録し、基準 PR がマージされたら実際のマージ日との誤差・バンド的中率を採点します。誤差は「予想日 − 実際のマージ日」で、+ は予想が遅すぎ、− は早すぎです。
+      過去の基準 PR（検証アーカイブ）について、観測のたびに記録した予想日（2 つの仮説および統合処理バンド）と実際のマージ日との誤差・バンド的中率を採点した実績です。誤差は「予想日 − 実際のマージ日」で、+ は予想が遅すぎ、− は早すぎです。
     </p>`;
   if (scores.length === 0) {
     return `
-    <h2 class="section-title">🎯 予想の答え合わせ</h2>${note}
+    <h2 class="section-title">🎯 予想の答え合わせ（検証アーカイブ）</h2>${note}
     <p class="section-note">基準 PR がマージされると、仮説・モデルごとの予想誤差と処理バンド的中率をここに表示します（記録済みの予想 ${recorded} 件）。</p>`;
   }
 
@@ -135,7 +135,7 @@ export function renderForecastScoreSection(
     })
     .join("");
   return `
-    <h2 class="section-title">🎯 予想の答え合わせ</h2>${note}${tables}`;
+    <h2 class="section-title">🎯 予想の答え合わせ（検証アーカイブ）</h2>${note}${tables}`;
 }
 
 const EXIT_UNAVAILABLE_TEXT: Record<ExitBreakdownUnavailableReason, string> = {

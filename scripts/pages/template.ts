@@ -28,10 +28,13 @@ import {
 import { renderFooterSection } from "./sections/footer";
 import {
   buildBandTimelineMarkers,
+  renderGlobalKpiGridSection,
+  renderGlobalQueueHero,
   renderIntegratedForecastHero,
   renderKpiGridSection,
   renderTriageFlowSection,
 } from "./sections/hero-and-kpi";
+import { renderPrLookupSection } from "./sections/pr-lookup";
 import { renderQueueChartSection } from "./sections/queue-chart";
 import { renderQueueDistributionSection } from "./sections/queue-distribution";
 import {
@@ -144,6 +147,90 @@ export function generateDashboardHtml(input: DashboardRenderInput): string {
   // 直近 10 件の推移（差分付き、新しい順）
   const recentHistoryWithDeltas = metrics.historyWithDeltas.slice(-10).reverse();
 
+  const lookupContext = {
+    repo,
+    observedAtIso: progress?.Timestamp ?? depths?.Timestamp ?? null,
+    frontNumber: progress?.FrontNumber ?? depths?.HealthyBottom?.[0]?.Number ?? null,
+    frontCreatedAtIso:
+      progress?.QueueDistribution?.FrontCreatedAt ?? depths?.HealthyBottom?.[0]?.CreatedAt ?? null,
+    smoothedFrontMs: smoothedFront?.createdMs ?? null,
+    mainstreamMedianCreatedAtIso: depths?.FirstReviewFrontier?.MedianCreatedAt ?? null,
+    mainstreamLagDays: depths?.FirstReviewFrontier?.LagDays ?? null,
+    mainstreamCohortCount: depths?.FirstReviewFrontier?.CohortCount ?? null,
+    totalMedianDays: progress?.TotalMedianDays ?? null,
+    totalP75Days: progress?.TotalP75Days ?? null,
+    firstTimerMedianDays: progress?.FirstTimerMedianDays ?? null,
+    firstTimerP75Days: progress?.FirstTimerP75Days ?? null,
+    queueDistribution: progress?.QueueDistribution ?? null,
+  };
+
+  const heroSectionHtml = isGlobalMode
+    ? `<div class="dashboard-hero-split">
+      ${renderGlobalQueueHero({
+        repo,
+        progress,
+        band: bandSnapshot,
+        frontAdvance,
+        totalAheadDeltaBadge,
+      })}
+
+      ${renderGlobalKpiGridSection({
+        progress,
+        repo,
+        frontDeltaBadge,
+        totalAheadDeltaBadge,
+      })}
+    </div>`
+    : `<div class="dashboard-hero-split">
+      ${renderIntegratedForecastHero({
+        targetPrNum: targetPrNum ?? "全キュー",
+        repo,
+        progress,
+        band: bandSnapshot,
+        timelineSvg,
+        frontAdvance,
+        metrics,
+      })}
+
+      ${renderKpiGridSection({
+        progress,
+        repo,
+        metrics,
+        totalAheadDeltaBadge,
+        frontDeltaBadge,
+        exitBreakdown,
+      })}
+    </div>`;
+
+  const chartAndExitHtml = isGlobalMode
+    ? queueChartSectionHtml
+    : `<div class="dashboard-split dashboard-split--chart-exit">
+      ${queueChartSectionHtml}
+
+      <section>${renderExitBreakdownSection(exitBreakdown)}</section>
+    </div>`;
+
+  const statsAndContextHtml = isGlobalMode
+    ? `<section>${renderDurationStatsSection(progress, formatHumanDays)}</section>`
+    : `<div class="dashboard-split dashboard-split--stats-context">
+      <section>${renderDurationStatsSection(progress, formatHumanDays)}</section>
+
+      <div class="dashboard-stack">
+        ${renderOvertakeSection(progress)}
+
+        ${renderTriageFlowSection({
+          progress,
+          repo,
+          targetUrl,
+          targetPrNum: targetPrNum ?? "全体",
+          metrics,
+          behindDeltaBadge,
+        })}
+
+        ${renderRivalsSection(progress)}
+      </div>
+    </div>`;
+
   return `<!DOCTYPE html>
 <html lang="ja">
 <head>
@@ -170,26 +257,9 @@ ${DASHBOARD_CSS}
       </div>
     </header>
 
-    <div class="dashboard-hero-split">
-      ${renderIntegratedForecastHero({
-        targetPrNum: targetPrNum ?? "全キュー",
-        repo,
-        progress,
-        band: bandSnapshot,
-        timelineSvg,
-        frontAdvance,
-        metrics,
-      })}
+    ${renderPrLookupSection(lookupContext)}
 
-      ${renderKpiGridSection({
-        progress,
-        repo,
-        metrics,
-        totalAheadDeltaBadge,
-        frontDeltaBadge,
-        exitBreakdown,
-      })}
-    </div>
+    ${heroSectionHtml}
 
     ${renderQueueDistributionSection({
       distribution: progress?.QueueDistribution,
@@ -200,30 +270,9 @@ ${DASHBOARD_CSS}
       exitBreakdown,
     })}
 
-    <div class="dashboard-split dashboard-split--chart-exit">
-      ${queueChartSectionHtml}
+    ${chartAndExitHtml}
 
-      <section>${renderExitBreakdownSection(exitBreakdown)}</section>
-    </div>
-
-    <div class="dashboard-split dashboard-split--stats-context">
-      <section>${renderDurationStatsSection(progress, formatHumanDays)}</section>
-
-      <div class="dashboard-stack">
-        ${renderOvertakeSection(progress)}
-
-        ${renderTriageFlowSection({
-          progress,
-          repo,
-          targetUrl,
-          targetPrNum: targetPrNum ?? "全体",
-          metrics,
-          behindDeltaBadge,
-        })}
-
-        ${renderRivalsSection(progress)}
-      </div>
-    </div>
+    ${statsAndContextHtml}
 
     ${renderWaitlineMatrixSection(depths, progress, repo)}
 

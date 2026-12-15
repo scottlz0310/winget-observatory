@@ -1,0 +1,275 @@
+/**
+ * 任意 PR 照会（#141）の入力パース・健康状態判定・着地目安算出を担う純粋ドメインロジック。
+ * 外部 I/O を行わず、ブラウザ側クライアントスクリプトと Node/Bun 側テストの双方で同じ仕様を共有する。
+ */
+
+import type { QueueDistribution } from "../models/queue-distribution";
+import { DAY_MS, formatJstDate, round1 } from "./formatters";
+import { isBlockedLabel, REQUIRED_LABELS } from "./labels";
+
+export const DEFAULT_LOOKUP_REPO = "microsoft/winget-pkgs";
+
+/**
+ * ユーザー入力（数字のみ / `#123` / `owner/repo#123` / GitHub PR フル URL・サブパス・アンカー付き）から
+ * 正の整数 PR 番号を抽出する。想定リポジトリと一致しない URL や不正入力は null を返す。
+ */
+export function parsePrInput(
+  raw: string,
+  expectedRepo: string = DEFAULT_LOOKUP_REPO,
+): number | null {
+  const trimmed = raw.trim();
+  if (!trimmed) return null;
+
+  const plainMatch = trimmed.match(/^#?(\d+)$/);
+  if (plainMatch) {
+    const num = Number.parseInt(plainMatch[1], 10);
+    return Number.isSafeInteger(num) && num > 0 ? num : null;
+  }
+
+  const normalizedExpected = expectedRepo.toLowerCase();
+
+  const repoHashMatch = trimmed.match(/^([a-zA-Z0-9_.-]+\/[a-zA-Z0-9_.-]+)#(\d+)$/);
+  if (repoHashMatch) {
+    if (repoHashMatch[1].toLowerCase() !== normalizedExpected) return null;
+    const num = Number.parseInt(repoHashMatch[2], 10);
+    return Number.isSafeInteger(num) && num > 0 ? num : null;
+  }
+
+  const urlMatch = trimmed.match(
+    /^https?:\/\/github\.com\/([a-zA-Z0-9_.-]+\/[a-zA-Z0-9_.-]+)\/pull\/(\d+)(?:[/?#].*)?$/i,
+  );
+  if (urlMatch) {
+    if (urlMatch[1].toLowerCase() !== normalizedExpected) return null;
+    const num = Number.parseInt(urlMatch[2], 10);
+    return Number.isSafeInteger(num) && num > 0 ? num : null;
+  }
+
+  return null;
+}
+
+export interface LookupPrData {
+  number: number;
+  title: string;
+  htmlUrl: string;
+  state: "open" | "closed";
+  draft: boolean;
+  createdAt: string;
+  updatedAt: string;
+  mergedAt: string | null;
+  closedAt: string | null;
+  labels: string[];
+}
+
+export type PrHealthStatus = "open-healthy" | "open-needs-action" | "merged" | "closed";
+
+export interface PrHealthEvaluation {
+  status: PrHealthStatus;
+  missingLabels: string[];
+  blockingLabels: string[];
+  isDraft: boolean;
+  elapsedDays: number | null;
+  finalDurationDays: number | null;
+}
+
+/**
+ * 照会した PR の状態（Open 健康 / Open 要対応 / Merged / Closed）を判定する。
+ */
+export function evaluatePrHealth(pr: LookupPrData, nowMs: number): PrHealthEvaluation {
+  const createdMs = Date.parse(pr.createdAt);
+  const hasCreated = Number.isFinite(createdMs);
+
+  if (pr.mergedAt) {
+    const mergedMs = Date.parse(pr.mergedAt);
+    const finalDurationDays =
+      hasCreated && Number.isFinite(mergedMs)
+        ? Math.max(0, round1((mergedMs - createdMs) / DAY_MS))
+        : null;
+    return {
+      status: "merged",
+      missingLabels: [],
+      blockingLabels: [],
+      isDraft: pr.draft,
+      elapsedDays: null,
+      finalDurationDays,
+    };
+  }
+
+  if (pr.state === "closed") {
+    const closedMs = pr.closedAt ? Date.parse(pr.closedAt) : Number.NaN;
+    const finalDurationDays =
+      hasCreated && Number.isFinite(closedMs)
+        ? Math.max(0, round1((closedMs - createdMs) / DAY_MS))
+        : null;
+    return {
+      status: "closed",
+      missingLabels: [],
+      blockingLabels: [],
+      isDraft: pr.draft,
+      elapsedDays: null,
+      finalDurationDays,
+    };
+  }
+
+  const labelSet = new Set(pr.labels);
+  const missingLabels = REQUIRED_LABELS.filter((l) => !labelSet.has(l));
+  const blockingLabels = pr.labels.filter((l) => isBlockedLabel(l));
+  const isHealthy = !pr.draft && missingLabels.length === 0 && blockingLabels.length === 0;
+  const elapsedDays = hasCreated ? Math.max(0, round1((nowMs - createdMs) / DAY_MS)) : null;
+
+  return {
+    status: isHealthy ? "open-healthy" : "open-needs-action",
+    missingLabels,
+    blockingLabels,
+    isDraft: pr.draft,
+    elapsedDays,
+    finalDurationDays: null,
+  };
+}
+
+/** HTML に埋め込む配信済み統計コンテキスト（クライアント側着地目安算出の入力） */
+export interface ObservatoryLookupContext {
+  repo: string;
+  observedAtIso: string | null;
+  frontNumber: number | null;
+  frontCreatedAtIso: string | null;
+  smoothedFrontMs: number | null;
+  mainstreamMedianCreatedAtIso: string | null;
+  mainstreamLagDays: number | null;
+  mainstreamCohortCount: number | null;
+  totalMedianDays: number | null;
+  totalP75Days: number | null;
+  firstTimerMedianDays: number | null;
+  firstTimerP75Days: number | null;
+  queueDistribution: QueueDistribution | null;
+}
+
+export interface PrLookupEstimate {
+  createdJstDate: string | null;
+  frontGapDays: number | null;
+  aheadHealthyEstimate: number | null;
+  aheadUnhealthyEstimate: number | null;
+  aheadTotalEstimate: number | null;
+  sameDayTotal: number | null;
+  frontDateMs: number | null;
+  mainstreamStartMs: number | null;
+  mainstreamEndMs: number | null;
+  mainstreamMedianMs: number | null;
+  bottomDateMs: number | null;
+}
+
+function calcMedian(values: number[]): number | null {
+  if (values.length === 0) return null;
+  const sorted = [...values].sort((a, b) => a - b);
+  const mid = Math.floor(sorted.length / 2);
+  return sorted.length % 2 === 1 ? sorted[mid] : (sorted[mid - 1] + sorted[mid]) / 2;
+}
+
+/**
+ * 配信済みキュー統計コンテキストと照会 PR の起票日時から、
+ * 分布上の位置（前の概算待ち件数・大底との差）および着地予測バンドを算出する。
+ */
+export function calculatePrLookupEstimate(
+  prCreatedAtIso: string,
+  context: ObservatoryLookupContext,
+  nowMs: number,
+): PrLookupEstimate {
+  const createdMs = Date.parse(prCreatedAtIso);
+  if (!Number.isFinite(createdMs)) {
+    return {
+      createdJstDate: null,
+      frontGapDays: null,
+      aheadHealthyEstimate: null,
+      aheadUnhealthyEstimate: null,
+      aheadTotalEstimate: null,
+      sameDayTotal: null,
+      frontDateMs: null,
+      mainstreamStartMs: null,
+      mainstreamEndMs: null,
+      mainstreamMedianMs: null,
+      bottomDateMs: null,
+    };
+  }
+
+  const createdJstDate = formatJstDate(createdMs);
+
+  // 健康的大底（平滑値があれば優先、なければ生値）とのカレンダー差
+  const rawFrontMs = context.frontCreatedAtIso ? Date.parse(context.frontCreatedAtIso) : Number.NaN;
+  const effectiveFrontMs =
+    context.smoothedFrontMs !== null && Number.isFinite(context.smoothedFrontMs)
+      ? context.smoothedFrontMs
+      : Number.isFinite(rawFrontMs)
+        ? rawFrontMs
+        : Number.NaN;
+  const frontGapDays = Number.isFinite(effectiveFrontMs)
+    ? round1((createdMs - effectiveFrontMs) / DAY_MS)
+    : null;
+
+  // 日別待ち件数分布から、照会 PR の起票日（JST）より前に並んでいる概算件数を集計
+  let aheadHealthyEstimate: number | null = null;
+  let aheadUnhealthyEstimate: number | null = null;
+  let aheadTotalEstimate: number | null = null;
+  let sameDayTotal: number | null = null;
+  if (context.queueDistribution && context.queueDistribution.Days.length > 0) {
+    let healthy = 0;
+    let unhealthy = 0;
+    let sameDay = 0;
+    for (const day of context.queueDistribution.Days) {
+      if (day.Date < createdJstDate) {
+        healthy += day.Healthy;
+        unhealthy += day.Unhealthy;
+      } else if (day.Date === createdJstDate) {
+        sameDay = day.Healthy + day.Unhealthy;
+      }
+    }
+    aheadHealthyEstimate = healthy;
+    aheadUnhealthyEstimate = unhealthy;
+    aheadTotalEstimate = healthy + unhealthy;
+    sameDayTotal = sameDay;
+  }
+
+  // 着地予測バンド（前線・本命・正常底）
+  const clampFuture = (ms: number): number => Math.max(nowMs, ms);
+
+  const frontDateMs =
+    context.firstTimerMedianDays !== null && context.firstTimerMedianDays > 0
+      ? clampFuture(createdMs + context.firstTimerMedianDays * DAY_MS)
+      : null;
+
+  const mainstreamCandidates: number[] = [];
+  if (context.totalMedianDays !== null && context.totalMedianDays > 0) {
+    mainstreamCandidates.push(clampFuture(createdMs + context.totalMedianDays * DAY_MS));
+  }
+  if (context.firstTimerP75Days !== null && context.firstTimerP75Days > 0) {
+    mainstreamCandidates.push(clampFuture(createdMs + context.firstTimerP75Days * DAY_MS));
+  }
+  if (context.mainstreamMedianCreatedAtIso) {
+    const mainstreamMs = Date.parse(context.mainstreamMedianCreatedAtIso);
+    if (Number.isFinite(mainstreamMs)) {
+      mainstreamCandidates.push(clampFuture(nowMs + Math.max(0, createdMs - mainstreamMs)));
+    }
+  }
+
+  const mainstreamMedianMs = calcMedian(mainstreamCandidates);
+  const mainstreamStartMs =
+    mainstreamCandidates.length > 0 ? Math.min(...mainstreamCandidates) : null;
+  const mainstreamEndMs =
+    mainstreamCandidates.length > 0 ? Math.max(...mainstreamCandidates) : null;
+
+  const bottomDateMs = Number.isFinite(effectiveFrontMs)
+    ? clampFuture(nowMs + Math.max(0, createdMs - effectiveFrontMs))
+    : null;
+
+  return {
+    createdJstDate,
+    frontGapDays,
+    aheadHealthyEstimate,
+    aheadUnhealthyEstimate,
+    aheadTotalEstimate,
+    sameDayTotal,
+    frontDateMs,
+    mainstreamStartMs,
+    mainstreamEndMs,
+    mainstreamMedianMs,
+    bottomDateMs,
+  };
+}

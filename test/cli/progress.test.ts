@@ -940,8 +940,9 @@ describe("CLI: progress の保全とスキップ通知", () => {
       const { htmlPath } = buildDashboard({ dataDir: tmpDir, outputDir: siteDir });
       const html = readFileSync(htmlPath, "utf-8");
       expect(html).toContain("全キュー観測");
+      expect(html).toContain("全キュー脈拍計");
       expect(html).toContain("#460000");
-      expect(html).toContain("予想できません");
+      expect(html).not.toContain("基準 PR #全キュー");
       expect(html).not.toContain("Old Merged Target");
     } finally {
       rmSync(tmpDir, { recursive: true, force: true });

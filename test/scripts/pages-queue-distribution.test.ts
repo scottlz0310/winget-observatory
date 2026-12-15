@@ -78,12 +78,14 @@ describe("renderQueueDistributionSection", () => {
     expect(html).not.toContain("⚓");
   });
 
-  test("初期状態が閉じたアコーディオンで、サマリヘッダーに壁の厚み vs 消化ペースと内訳を常時表示する", () => {
+  test("常時展開カードで、サマリヘッダーに壁の厚み vs 消化ペースと内訳を常時表示する", () => {
     const html = render({}, { velocity: velocity(), exitBreakdown: exit() });
 
-    expect(html).toContain('<details class="card queue-dist-details">');
-    expect(html).not.toContain('<details class="card queue-dist-details" open');
-    const summaryHtml = html.split("<summary")[1].split("</summary>")[0];
+    expect(html).toContain('<div class="card queue-dist-card">');
+    expect(html).not.toContain("<details");
+    const summaryHtml = html
+      .split('<div class="queue-dist-summary-header">')[1]
+      .split('<div class="queue-dist-body">')[0];
     // 2026-10-10T12:51:00Z -> 2026-10-12T03:00:00Z = 約 1.6 日、健康 39 件 -> 約 24.5 件/日
     expect(summaryHtml).toContain("大底〜基準 PR の平均壁の厚み: <strong>約 24.5 件/日</strong>");
     expect(summaryHtml).toContain("現在の消化ペース: <strong>18.9 件/日</strong>");
@@ -120,7 +122,9 @@ describe("renderQueueDistributionSection", () => {
     ],
   ])("サマリヘッダーのフォールバック（%s）", (_label, extra, expected, notExpected) => {
     const html = render({}, extra);
-    const summaryHtml = html.split("<summary")[1].split("</summary>")[0];
+    const summaryHtml = html
+      .split('<div class="queue-dist-summary-header">')[1]
+      .split('<div class="queue-dist-body">')[0];
     expect(summaryHtml).toContain(expected);
     if (notExpected) {
       expect(summaryHtml).not.toContain(notExpected);
@@ -172,7 +176,9 @@ describe("renderQueueDistributionSection", () => {
         UnhealthyOlderThanFront: 0,
         Days: [{ Date: "2026-10-12", Healthy: 1, Unhealthy: 0 }],
       });
-      const summaryHtml = html.split("<summary")[1].split("</summary>")[0];
+      const summaryHtml = html
+        .split('<div class="queue-dist-summary-header">')[1]
+        .split('<div class="queue-dist-body">')[0];
       expect(summaryHtml).toContain(expectedRate);
       expect(summaryHtml).toContain(expectedDenom);
       expect(summaryHtml).not.toContain("÷ 0 日");

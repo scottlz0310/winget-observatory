@@ -10,10 +10,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 
 - `progress` / `record-forecast` CLI に `--no-target-pr`（全キュー観測モード）を追加し、特定の基準 PR に依存せずリポジトリ全体のオープン `New-Package` PR 分布・健康的大底・マージ済み統計を常時収集・保存できるようにした。全体観測行は `progress-history.csv` 上で `TargetPr` 空欄・`QueueBasis = "created-new-package-open-all"` として既存の基準 PR 履歴と分離して記録する (#141)
+- ダッシュボードに任意 PR 照会モード（柔軟コピペ入力フォーム：数字 / `#番号` / フル URL・サブパス・アンカー付き URL 対応、`?pr=` URL クエリ同期、ワンクリック全体表示復帰）を追加。GitHub REST API と配信済み統計コンテキストからヒーロー最上部のステータスバナー（Open 健康 / Open 要対応 / Merged / Closed）、着地目安バンド、起票日分布上の位置ハイライトをクライアント側で動的描画する (#141)
 
 ### Changed
 
 - `observe.yml` の `target_pr` 入力既定値を空（全キュー観測モード）へ変更し、基準 PR がマージ・クローズされた後も定期観測と Dropbox 保存・Pages ビルドが継続するようにした（`target_pr` 明示指定時は従来どおり個別 PR 観測＋予想記録を実行） (#141)
+- 全キュー観測モード時のデフォルト表示を「全キュー脈拍計（地形ビュー）」へ刷新し、「🧱 起票日ごとの待ち件数分布」をアコーディオン格納から常時展開へ変更、「🎯 予想の答え合わせ」を検証アーカイブとして位置づけた (#141)
 
 ## [0.13.0] - 2026-12-12
 
