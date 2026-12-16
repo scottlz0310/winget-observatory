@@ -897,6 +897,7 @@ describe("CLI: 過去実績との比較・ライバル PR", () => {
       const cachePath = join(tmpDir, "merged-samples.jsonl");
       const dayMs = 24 * 60 * 60 * 1000;
       const now = new Date("2026-11-01T00:00:00Z");
+      setSystemTime(now);
 
       const labels = [
         { name: "New-Package" },
@@ -987,6 +988,12 @@ describe("CLI: 過去実績との比較・ライバル PR", () => {
           detailsFetched = true;
           throw new Error("不適格なため詳細フェッチは呼ばれないはず");
         },
+        getIssueTimeline: async () =>
+          labels.map((l) => ({
+            event: "labeled",
+            created_at: new Date(now.getTime() - 54 * dayMs).toISOString(),
+            label: { name: l.name },
+          })),
         getPullRequestSampleData: async () => {
           detailsFetched = true;
           throw new Error("不適格なためサンプルフェッチは呼ばれないはず");
