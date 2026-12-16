@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- 共有 lint（`scottlz0310/.github` の `workflow-lint`）を、commit 時（lefthook）と CI に導入した。ワークフローの構文と意味を検査する。
+
 ### Changed
 
 - Bun と Node.js の版を `.bun-version` と、ワークフローへの直書きから `mise.toml` にまとめ、CI は `oven-sh/setup-bun` と `actions/setup-node` の代わりに `jdx/mise-action` で入れるようにしました。開発では `mise install` が必要です。
