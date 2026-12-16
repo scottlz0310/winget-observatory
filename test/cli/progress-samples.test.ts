@@ -1,4 +1,4 @@
-import { describe, expect, test } from "bun:test";
+import { afterEach, describe, expect, setSystemTime, test } from "bun:test";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -11,6 +11,11 @@ import type { CachedSampleEntry, SampleCacheEntry } from "../../src/models/sampl
 import { emptyOpenQueuePage } from "../helpers/open-queue";
 
 describe("CLI: 過去実績との比較・ライバル PR", () => {
+  // runProgressCli は now 未指定だとシステム時刻を使う。固定日付のフィクスチャと窓の判定がずれないよう、必要なテストだけ時刻を固定する。
+  afterEach(() => {
+    setSystemTime();
+  });
+
   const labels = ["New-Package", "Azure-Pipeline-Passed", "Validation-Completed"].map((name) => ({
     name,
   }));
@@ -446,6 +451,7 @@ describe("CLI: 過去実績との比較・ライバル PR", () => {
       const cachePath = join(tmpDir, "merged-samples.jsonl");
       const dayMs = 24 * 60 * 60 * 1000;
       const now = new Date("2026-11-01T00:00:00Z");
+      setSystemTime(now);
 
       const labels = [
         { name: "New-Package" },
@@ -588,6 +594,7 @@ describe("CLI: 過去実績との比較・ライバル PR", () => {
       const cachePath = join(tmpDir, "merged-samples.jsonl");
       const dayMs = 24 * 60 * 60 * 1000;
       const now = new Date("2026-11-01T00:00:00Z");
+      setSystemTime(now);
 
       const labels = [
         { name: "New-Package" },
@@ -757,6 +764,7 @@ describe("CLI: 過去実績との比較・ライバル PR", () => {
       const cachePath = join(tmpDir, "merged-samples.jsonl");
       const dayMs = 24 * 60 * 60 * 1000;
       const now = new Date("2026-11-01T00:00:00Z");
+      setSystemTime(now);
 
       const labels = [
         { name: "New-Package" },
