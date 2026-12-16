@@ -27,12 +27,7 @@ export interface GateReport {
 }
 
 export type ManifestFileKind =
-  | "version"
-  | "installer"
-  | "defaultLocale"
-  | "locale"
-  | "singleton"
-  | "unknown";
+  "version" | "installer" | "defaultLocale" | "locale" | "singleton" | "unknown";
 
 export interface ParsedManifestFile {
   filePath: string;
