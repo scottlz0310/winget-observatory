@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.15.0] - 2026-12-17
+
 ### Added
 
 - ダッシュボードの所要日数統計セクションに「初動 → マージ」完了スピード分布（4 区分 100% 積み上げ横棒グラフ・母集団×コミット数 2 軸切替 UI）を追加した (#228)
@@ -503,7 +505,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - Renovate 設定（`renovate.json`）
   - リポジトリドキュメント（`README.md`）
 
-[Unreleased]: https://github.com/scottlz0310/winget-observatory/compare/v0.14.0...HEAD
+[Unreleased]: https://github.com/scottlz0310/winget-observatory/compare/v0.15.0...HEAD
+[0.15.0]: https://github.com/scottlz0310/winget-observatory/compare/v0.14.0...v0.15.0
 [0.14.0]: https://github.com/scottlz0310/winget-observatory/compare/v0.13.0...v0.14.0
 [0.13.0]: https://github.com/scottlz0310/winget-observatory/compare/v0.12.0...v0.13.0
 [0.12.0]: https://github.com/scottlz0310/winget-observatory/compare/v0.11.0...v0.12.0
