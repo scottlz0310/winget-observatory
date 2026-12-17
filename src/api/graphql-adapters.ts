@@ -202,6 +202,16 @@ export function adaptGraphQLToPrSampleData(
     ...(node.author?.__typename ? { authorType: String(node.author.__typename) } : {}),
     ...(node.authorAssociation ? { authorAssociation: String(node.authorAssociation) } : {}),
     timeline,
+    ...(Array.isArray(node.reviews?.nodes)
+      ? {
+          reviews: node.reviews.nodes.filter((r): r is NonNullable<typeof r> => Boolean(r)),
+        }
+      : {}),
+    ...(Array.isArray(node.comments?.nodes)
+      ? {
+          comments: node.comments.nodes.filter((c): c is NonNullable<typeof c> => Boolean(c)),
+        }
+      : {}),
   };
 }
 
