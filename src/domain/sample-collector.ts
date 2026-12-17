@@ -27,6 +27,7 @@ import {
   shouldReevaluateSkippedCandidate,
 } from "./first-timer";
 import { DAY_MS, round2 } from "./formatters";
+import { classifyPrIntervention } from "./intervention";
 import { fromCachedSample, indexSampleCache, toCachedSample } from "./sample-cache";
 import { simulateReadySince } from "./timeline";
 
@@ -34,7 +35,10 @@ export type {
   RefreshLegacyAuthorMetadataParams,
   RefreshLegacyAuthorMetadataResult,
 } from "./sample-metadata-refresh";
-export { refreshLegacyAuthorMetadata } from "./sample-metadata-refresh";
+export {
+  refreshLegacyAuthorMetadata,
+  refreshMissingInterventionTimestamps,
+} from "./sample-metadata-refresh";
 
 export interface SampleCollectorClient {
   getPullRequestSampleData(repo: string, prNumber: number): Promise<ProgressPrSampleData>;
@@ -48,6 +52,7 @@ export interface CollectSamplesParams {
   overallSinceDate: Date;
   fetchBudget: number;
   initialCache: SampleCacheEntry[];
+  moderatorLogins?: ReadonlySet<string>;
   onCacheUpdated?: (entries: SampleCacheEntry[]) => void;
 }
 
@@ -188,6 +193,7 @@ async function fetchUncachedCandidateSample(
   repository: string,
   cand: GitHubDetailedSearchItem,
   mergedAt: Date,
+  moderatorLogins?: ReadonlySet<string>,
 ): Promise<FetchCandidateOutcome> {
   try {
     const sampleData = await client.getPullRequestSampleData(repository, cand.number);
@@ -216,6 +222,21 @@ async function fetchUncachedCandidateSample(
     const totalDays = (mergedAt.getTime() - candCreatedAt.getTime()) / DAY_MS;
     const turnDays = (mergedAt.getTime() - candLatestCommittedDate.getTime()) / DAY_MS;
 
+    const hasInterventionData =
+      sampleData.reviews !== undefined || sampleData.comments !== undefined;
+    let firstHumanInterventionAt: string | null | undefined;
+    if (hasInterventionData) {
+      const summary = classifyPrIntervention(
+        {
+          author: { login: sampleData.author ?? cand.author ?? null },
+          reviews: sampleData.reviews,
+          comments: sampleData.comments,
+        },
+        moderatorLogins ?? new Set<string>(),
+      );
+      firstHumanInterventionAt = summary.FirstHumanInterventionAt ?? null;
+    }
+
     const sample: MergedCandidateSample = {
       number: cand.number,
       title: cand.title,
@@ -233,6 +254,7 @@ async function fetchUncachedCandidateSample(
         ? { authorAssociation: sampleData.authorAssociation }
         : {}),
       firstTimerVersion: CURRENT_FIRST_TIMER_VERSION,
+      ...(firstHumanInterventionAt !== undefined ? { firstHumanInterventionAt } : {}),
     };
 
     return { kind: "sample", sample, cacheEntry: toCachedSample(sample) };
@@ -528,7 +550,13 @@ export async function orchestrateSampleCollection(
       }
       fetched++;
 
-      const outcome = await fetchUncachedCandidateSample(client, repository, cand, mergedAt);
+      const outcome = await fetchUncachedCandidateSample(
+        client,
+        repository,
+        cand,
+        mergedAt,
+        params.moderatorLogins,
+      );
       if (outcome.kind === "skipped") {
         recordSkipped(cand.number, mergedAt, outcome.skippedEntry);
       } else {

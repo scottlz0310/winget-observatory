@@ -245,6 +245,32 @@ query GetPullRequestSample($owner: String!, $name: String!, $number: Int!, $afte
           }
         }
       }
+      reviews(first: 100) {
+        nodes {
+          createdAt
+          authorAssociation
+          author {
+            __typename
+            login
+          }
+        }
+      }
+      comments(first: 100) {
+        nodes {
+          createdAt
+          lastEditedAt
+          body
+          authorAssociation
+          author {
+            __typename
+            login
+          }
+          editor {
+            __typename
+            login
+          }
+        }
+      }
       timelineItems(
         first: 100
         after: $after

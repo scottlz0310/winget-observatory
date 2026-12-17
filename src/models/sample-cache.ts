@@ -35,6 +35,8 @@ export interface CachedSampleEntry {
   FirstTimerReason?: FirstTimerDisqualificationReason;
   /** 初回・健康体判定ロジックのバージョン（1: コミット数制限あり旧版, 2: コミット数制限撤廃版, 3: Waived-* 免除ラベル健康体扱い版, 4: timeline-blocking 除外廃止・累計マージ実績統一版, 5: Validation-Guide 阻害化・ReadyAt 再計測版, 6: 特権ロール・Bot 除外版, 7: 未捕捉阻害ラベル補強・Publisher-Verified 除外版） */
   FirstTimerVersion?: number;
+  /** 初回人間介入日時（ISO 8601）。null は「計測済み・事前介入なし即マージ」、undefined は「未計測（旧版キャッシュ）」 */
+  FirstHumanInterventionAt?: string | null;
 }
 
 /** 条件不成立などで統計から除いた PR 1 件。再取得を避けるために記録する */

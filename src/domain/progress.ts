@@ -5,6 +5,7 @@
 
 import type {
   GitHubDetailedSearchItem,
+  InterventionSpeedSummary,
   MergedCandidateSample,
   PipelineFrontMetrics,
   ProgressPercentileMetrics,
@@ -201,6 +202,8 @@ export interface CreateProgressSnapshotParams {
   firstTimerLookbackDays?: number;
   /** パイプライン・New version の動的待機目安（任意） */
   pipelineFront?: PipelineFrontMetrics;
+  /** 初動 → マージ速度分布（任意） */
+  interventionSpeed?: InterventionSpeedSummary;
 }
 
 /**
@@ -243,6 +246,7 @@ export function createProgressSnapshot(params: CreateProgressSnapshotParams): Pr
     ReadyMaxDays: stats ? stats.ready.max : null,
     LookbackDays: lookbackDays,
     ...(params.pipelineFront ? { PipelineFront: params.pipelineFront } : {}),
+    ...(params.interventionSpeed ? { InterventionSpeed: params.interventionSpeed } : {}),
     FirstTimerLookbackDays: params.firstTimerLookbackDays ?? lookbackDays,
     SampleCount: stats ? stats.sampleCount : 0,
     SkippedCount: params.skippedCount,

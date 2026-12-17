@@ -1,7 +1,9 @@
 import { resolve } from "node:path";
 import { GitHubApiClient } from "../api/github";
 import { DAY_MS, formatDateTimeWithDay, formatDelta, round2 } from "../domain/formatters";
+import { buildInterventionSpeedSummary } from "../domain/intervention-speed";
 import { REQUIRED_LABELS } from "../domain/labels";
+import { resolveModeratorRoster } from "../domain/moderators";
 import {
   calculateProgressStats,
   createProgressSnapshot,
@@ -24,6 +26,7 @@ import {
 import {
   orchestrateSampleCollection,
   refreshLegacyAuthorMetadata,
+  refreshMissingInterventionTimestamps,
 } from "../domain/sample-collector";
 import {
   collectMergedCandidatesWithStatus,
@@ -40,6 +43,7 @@ import {
   resolveDefaultDataDir,
   resolveDefaultTargetPr,
 } from "./args";
+import { loadModeratorRoster } from "./depths-moderator-roster";
 import { collectPipelineFrontMetrics } from "./progress-front";
 import {
   collectOpenQueueInfo,
@@ -274,6 +278,11 @@ export async function runProgressCli(
         })
       : candidateScan.items;
 
+  const moderatorRoster =
+    client instanceof GitHubApiClient
+      ? await loadModeratorRoster(client, options.repository)
+      : resolveModeratorRoster(new Error("mock client"), options.repository);
+
   const {
     samples,
     skippedCandidates,
@@ -288,6 +297,7 @@ export async function runProgressCli(
     overallSinceDate,
     fetchBudget: options.fetchBudget,
     initialCache: rawCache,
+    moderatorLogins: moderatorRoster.logins,
     onCacheUpdated: (entries) => {
       if (options.cachePath) {
         saveSampleCache(options.cachePath, entries);
@@ -319,9 +329,27 @@ export async function runProgressCli(
       windowDays: maxLookbackDays,
       budget: refreshBudget,
     });
+    const interventionRefresh =
+      client instanceof GitHubApiClient
+        ? await refreshMissingInterventionTimestamps({
+            cacheIndex,
+            samples,
+            client,
+            repository: options.repository,
+            moderatorLogins: moderatorRoster.logins,
+            now,
+            windowDays: maxLookbackDays,
+            budget: refreshBudget,
+          })
+        : { updatedCount: 0, cacheModified: false };
 
     const latestEntries = Array.from(cacheIndex.values());
-    if (pruned.ttlRemovedCount > 0 || pruned.staleRemovedCount > 0 || refreshResult.cacheModified) {
+    if (
+      pruned.ttlRemovedCount > 0 ||
+      pruned.staleRemovedCount > 0 ||
+      refreshResult.cacheModified ||
+      interventionRefresh.cacheModified
+    ) {
       saveSampleCache(options.cachePath, latestEntries);
     }
     const cacheSummary = summarizeSampleCacheVersions(latestEntries, {
@@ -331,10 +359,11 @@ export async function runProgressCli(
     if (
       pruned.ttlRemovedCount > 0 ||
       pruned.staleRemovedCount > 0 ||
-      refreshResult.updatedCount > 0
+      refreshResult.updatedCount > 0 ||
+      interventionRefresh.updatedCount > 0
     ) {
       log(
-        `キャッシュ自己修復 : TTL削除 ${pruned.ttlRemovedCount} 件・検索外旧版削除 ${pruned.staleRemovedCount} 件・軽量メタデータ補完 ${refreshResult.updatedCount} 件（うち特権/Bot降格 ${refreshResult.privilegedDemotedCount} 件）`,
+        `キャッシュ自己修復 : TTL削除 ${pruned.ttlRemovedCount} 件・検索外旧版削除 ${pruned.staleRemovedCount} 件・軽量メタデータ補完 ${refreshResult.updatedCount} 件（うち特権/Bot降格 ${refreshResult.privilegedDemotedCount} 件）・介入日時補完 ${interventionRefresh.updatedCount} 件`,
       );
     }
     log(
@@ -375,6 +404,10 @@ export async function runProgressCli(
   const stats = calculateProgressStats(overallSamples, overallSkippedCount);
   const firstTimerStats =
     firstTimerSamples.length > 0 ? calculateProgressStats(firstTimerSamples) : null;
+  const interventionSpeed = buildInterventionSpeedSummary({
+    overallSamples,
+    firstTimerSamples,
+  });
   const frontCreatedVal = formatDateTimeWithDay(queueInfo.front.createdAt);
 
   const snapshot = createProgressSnapshot({
@@ -407,6 +440,7 @@ export async function runProgressCli(
     firstTimerSamples,
     firstTimerLookbackDays,
     pipelineFront,
+    interventionSpeed,
   });
 
   logRivals(queueInfo.rivals, log);

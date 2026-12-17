@@ -51,6 +51,9 @@ export function toCachedSample(sample: MergedCandidateSample): CachedSampleEntry
     ...(sample.firstTimerVersion !== undefined
       ? { FirstTimerVersion: sample.firstTimerVersion }
       : {}),
+    ...(sample.firstHumanInterventionAt !== undefined
+      ? { FirstHumanInterventionAt: sample.firstHumanInterventionAt }
+      : {}),
   };
 }
 
@@ -76,6 +79,9 @@ export function fromCachedSample(entry: CachedSampleEntry): MergedCandidateSampl
     ...(entry.FirstTimerReason !== undefined ? { firstTimerReason: entry.FirstTimerReason } : {}),
     ...(entry.FirstTimerVersion !== undefined
       ? { firstTimerVersion: entry.FirstTimerVersion }
+      : {}),
+    ...(entry.FirstHumanInterventionAt !== undefined
+      ? { firstHumanInterventionAt: entry.FirstHumanInterventionAt }
       : {}),
   };
 }
@@ -138,6 +144,13 @@ function validateEntry(parsed: unknown, lineNumber: number): SampleCacheEntry {
     }
     if (entry.AuthorAssociation !== undefined && typeof entry.AuthorAssociation !== "string") {
       return fail("AuthorAssociation が文字列ではありません");
+    }
+    if (
+      entry.FirstHumanInterventionAt !== undefined &&
+      entry.FirstHumanInterventionAt !== null &&
+      typeof entry.FirstHumanInterventionAt !== "string"
+    ) {
+      return fail("FirstHumanInterventionAt が文字列または null ではありません");
     }
     if (entry.IsFirstTimer !== undefined && typeof entry.IsFirstTimer !== "boolean") {
       return fail("IsFirstTimer が真偽値ではありません");

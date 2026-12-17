@@ -3,6 +3,7 @@
  * 軽量 GraphQL alias バッチで段階的に補完・昇格する純粋オーケストレーション関数。
  */
 
+import type { PrInterventionCommentInput, PrInterventionReviewInput } from "../models/depths";
 import type { MergedCandidateSample } from "../models/progress";
 import type { CachedSampleEntry, SampleCacheEntry } from "../models/sample-cache";
 import {
@@ -13,6 +14,8 @@ import {
   resolvePullRequestAuthorMetadata,
   shouldReevaluateCachedSample,
 } from "./first-timer";
+import { DAY_MS } from "./formatters";
+import { classifyPrIntervention } from "./intervention";
 import {
   DEFAULT_METADATA_REFRESH_BUDGET,
   selectMetadataRefreshCandidates,
@@ -156,4 +159,149 @@ export async function refreshLegacyAuthorMetadata(
     privilegedDemotedCount,
     cacheModified: updatedCount > 0,
   };
+}
+
+const DEFAULT_INTERVENTION_REFRESH_BATCH_SIZE = 10;
+
+interface InterventionBatchNode {
+  author?: { login?: string | null } | null;
+  reviews?: { nodes?: Array<PrInterventionReviewInput | null> | null } | null;
+  comments?: { nodes?: Array<PrInterventionCommentInput | null> | null } | null;
+}
+
+interface InterventionBatchGraphQLResponse {
+  repository?: Record<string, InterventionBatchNode | null | undefined> | null;
+}
+
+/**
+ * `FirstHumanInterventionAt` が未計測（`undefined`）の直近サンプルを
+ * 軽量 GraphQL alias バッチで段階補完する (#228)。
+ */
+export async function refreshMissingInterventionTimestamps(params: {
+  cacheIndex: Map<number, SampleCacheEntry>;
+  samples?: MergedCandidateSample[];
+  client: {
+    graphql<T = unknown>(query: string): Promise<T>;
+  };
+  repository: string;
+  moderatorLogins: ReadonlySet<string>;
+  now?: Date;
+  windowDays?: number;
+  budget?: number;
+  batchSize?: number;
+}): Promise<{ updatedCount: number; cacheModified: boolean }> {
+  const {
+    cacheIndex,
+    samples,
+    client,
+    repository,
+    moderatorLogins,
+    now = new Date(),
+    windowDays = 90,
+    budget = DEFAULT_METADATA_REFRESH_BUDGET,
+    batchSize = DEFAULT_INTERVENTION_REFRESH_BATCH_SIZE,
+  } = params;
+
+  if (budget <= 0) {
+    return { updatedCount: 0, cacheModified: false };
+  }
+
+  const slashIdx = repository.indexOf("/");
+  if (slashIdx <= 0 || slashIdx === repository.length - 1) {
+    return { updatedCount: 0, cacheModified: false };
+  }
+  const owner = repository.slice(0, slashIdx);
+  const name = repository.slice(slashIdx + 1);
+
+  const cutoffMs = now.getTime() - windowDays * DAY_MS;
+  const targets: CachedSampleEntry[] = [];
+  for (const entry of cacheIndex.values()) {
+    if (entry.Type !== "sample") continue;
+    if (entry.FirstHumanInterventionAt !== undefined) continue;
+    const mergedMs = Date.parse(entry.MergedAt);
+    if (Number.isFinite(mergedMs) && mergedMs < cutoffMs) continue;
+    targets.push(entry);
+  }
+
+  targets.sort((a, b) => Date.parse(b.MergedAt) - Date.parse(a.MergedAt));
+  const selected = targets.slice(0, budget);
+  if (selected.length === 0) {
+    return { updatedCount: 0, cacheModified: false };
+  }
+
+  const sampleByNumber = new Map<number, MergedCandidateSample>();
+  if (samples) {
+    for (const s of samples) {
+      sampleByNumber.set(s.number, s);
+    }
+  }
+
+  let updatedCount = 0;
+  const safeOwner = JSON.stringify(owner);
+  const safeName = JSON.stringify(name);
+
+  for (let i = 0; i < selected.length; i += batchSize) {
+    const chunk = selected.slice(i, i + batchSize);
+    const fields = chunk
+      .map(
+        (entry, idx) => `
+      pr_${idx}: pullRequest(number: ${entry.Number}) {
+        author { login }
+        reviews(first: 100) {
+          nodes {
+            createdAt
+            authorAssociation
+            author { __typename login }
+          }
+        }
+        comments(first: 100) {
+          nodes {
+            createdAt
+            lastEditedAt
+            body
+            authorAssociation
+            author { __typename login }
+            editor { __typename login }
+          }
+        }
+      }`,
+      )
+      .join("\n");
+    const query = `query RefreshInterventionBatch { repository(owner: ${safeOwner}, name: ${safeName}) { ${fields} } }`;
+    const res = await client.graphql<InterventionBatchGraphQLResponse>(query);
+    const repoObj = res?.repository;
+    if (!repoObj) continue;
+
+    for (let idx = 0; idx < chunk.length; idx++) {
+      const existing = chunk[idx];
+      const node = repoObj[`pr_${idx}`];
+      if (!node) continue;
+
+      const summary = classifyPrIntervention(
+        {
+          author: { login: node.author?.login ?? existing.Author ?? null },
+          reviews: (node.reviews?.nodes ?? []).filter((r): r is PrInterventionReviewInput =>
+            Boolean(r),
+          ),
+          comments: (node.comments?.nodes ?? []).filter((c): c is PrInterventionCommentInput =>
+            Boolean(c),
+          ),
+        },
+        moderatorLogins,
+      );
+      const firstHumanInterventionAt = summary.FirstHumanInterventionAt ?? null;
+
+      cacheIndex.set(existing.Number, {
+        ...existing,
+        FirstHumanInterventionAt: firstHumanInterventionAt,
+      });
+      const sample = sampleByNumber.get(existing.Number);
+      if (sample) {
+        sample.firstHumanInterventionAt = firstHumanInterventionAt;
+      }
+      updatedCount++;
+    }
+  }
+
+  return { updatedCount, cacheModified: updatedCount > 0 };
 }

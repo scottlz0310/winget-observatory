@@ -3,6 +3,7 @@
  * 外部依存を持たない純粋な TypeScript 型定義のみを提供する。
  */
 
+import type { PrInterventionCommentInput, PrInterventionReviewInput } from "./depths";
 import type { OpenQueuePr, QueueDistribution } from "./queue-distribution";
 import type { FirstTimerDisqualificationReason } from "./sample-cache";
 
@@ -41,6 +42,8 @@ export interface ProgressPrSampleData {
   authorType?: string;
   authorAssociation?: string;
   timeline: ProgressTimelineEvent[];
+  reviews?: PrInterventionReviewInput[];
+  comments?: PrInterventionCommentInput[];
 }
 
 export interface ProgressTimelineEvent {
@@ -96,6 +99,8 @@ export interface MergedCandidateSample {
   isFirstTimer?: boolean;
   firstTimerReason?: FirstTimerDisqualificationReason;
   firstTimerVersion?: number;
+  /** 初回人間介入日時（ISO 8601）。null は介入なし即マージ、undefined は未計測 */
+  firstHumanInterventionAt?: string | null;
 }
 
 export interface ProgressPercentileMetrics {
@@ -218,6 +223,44 @@ export interface ProgressGuidance {
   Ready: ReferenceGuidance;
 }
 
+export interface InterventionSpeedBucket {
+  count: number;
+  pct: number;
+}
+
+export interface InterventionSpeedDistribution {
+  /** 対象サンプル数（負値・不正日時・未計測を除く） */
+  sampleCount: number;
+  /** 事前介入なしで即マージされた件数（within24h に含まれる内訳） */
+  noInterventionCount: number;
+  /** 負値・不正日時により除外された件数 */
+  excludedCount: number;
+  /** FirstHumanInterventionAt が未計測（旧版キャッシュ）のため除外された件数 */
+  unmeasuredCount: number;
+  /** 中央値（日数）。sampleCount === 0 のときは null */
+  medianDays: number | null;
+  /** 75%点（日数）。sampleCount === 0 のときは null */
+  p75Days: number | null;
+  /** 4 区分バケット（<=1.0d / 1〜3d / 4〜14d / >14.0d） */
+  buckets: {
+    within24h: InterventionSpeedBucket;
+    days1to3: InterventionSpeedBucket;
+    days4to14: InterventionSpeedBucket;
+    over15d: InterventionSpeedBucket;
+  };
+}
+
+export interface InterventionSpeedCohortSet {
+  all: InterventionSpeedDistribution;
+  singleCommit: InterventionSpeedDistribution;
+  multiCommit: InterventionSpeedDistribution;
+}
+
+export interface InterventionSpeedSummary {
+  overall: InterventionSpeedCohortSet;
+  firstTimer: InterventionSpeedCohortSet;
+}
+
 /**
  * 固定値に頼らず「現在の前線」から動的算出するパイプライン・New version の待機目安メトリクス (#225)。
  */
@@ -273,6 +316,8 @@ export interface ProgressSnapshot {
   LookbackDays: number;
   /** パイプライン・New version の動的待機目安（前線観察） */
   PipelineFront?: PipelineFrontMetrics;
+  /** 初動（初回人間介入）→ マージの速度分布（#228） */
+  InterventionSpeed?: InterventionSpeedSummary;
   /** 初回提出者コホートの集計に使った期間（日）。省略時は LookbackDays または 30 */
   FirstTimerLookbackDays?: number;
   /** 統計に採用したサンプル数 */
