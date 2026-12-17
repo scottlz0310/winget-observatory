@@ -1,5 +1,9 @@
 import { describe, expect, test } from "bun:test";
 import {
+  type GitHubRestPullResponse,
+  renderLookupResultHtml,
+} from "../../scripts/pages/client/pr-lookup-client";
+import {
   buildLookupClientScriptBody,
   renderPrLookupSection,
 } from "../../scripts/pages/sections/pr-lookup";
@@ -213,5 +217,69 @@ describe("generateDashboardHtml: 全キュー観測モード (#141)", () => {
     // 統合時系列チャートの左軸説明
     expect(html).toContain("左軸は全オープン New-Package PR 総数");
     expect(html).not.toContain("左軸は基準 PR より前の待ち件数");
+  });
+});
+
+describe("renderLookupResultHtml: レーン別表示・補足バッジ (#225)", () => {
+  const NOW = Date.parse("2026-12-15T06:00:00Z");
+
+  test("New version レーン（Validation-Completed あり・Azure-Pipeline-Passed なし）は健康かつ 3時間/12〜24時間目安を表示し 56 日予想を出さない", () => {
+    const pr: GitHubRestPullResponse = {
+      number: 508913,
+      title: "New version: scottlz0310.clp2cfg version 0.4.2",
+      html_url: "https://github.com/microsoft/winget-pkgs/pull/508913",
+      state: "open",
+      draft: false,
+      created_at: "2026-12-15T00:00:00Z",
+      labels: [{ name: "New-Manifest" }, { name: "Validation-Completed" }],
+    };
+
+    const res = renderLookupResultHtml(pr, baseContext, NOW);
+    expect(res.highlightJstDate).toBeNull();
+    expect(res.html).toContain("正常待機中（健康体）");
+    expect(res.html).toContain("既存更新（New version）");
+    expect(res.html).toContain("手動検証等で通過の可能性（Azure-Pipeline-Passed なし）");
+    expect(res.html).toContain("3時間確認 / 12〜24時間マージ目安");
+    expect(res.html).not.toContain("着地目安（本命予想バンド）");
+    expect(res.html).not.toContain("要対応");
+  });
+
+  test("New-Package レーン（Validation-Completed + Azure-Pipeline-Passed あり）は自動検証通過バッジと 56 日予想を表示する", () => {
+    const pr: GitHubRestPullResponse = {
+      number: 461674,
+      title: "New version: Example.App version 1.0.0",
+      html_url: "https://github.com/microsoft/winget-pkgs/pull/461674",
+      state: "open",
+      draft: false,
+      created_at: "2026-11-20T00:00:00Z",
+      labels: [
+        { name: "New-Package" },
+        { name: "Validation-Completed" },
+        { name: "Azure-Pipeline-Passed" },
+      ],
+    };
+
+    const res = renderLookupResultHtml(pr, baseContext, NOW);
+    expect(res.highlightJstDate).toBe("2026-11-20");
+    expect(res.html).toContain("初回提出（New-Package）");
+    expect(res.html).toContain("自動検証通過（Azure-Pipeline-Passed）");
+    expect(res.html).toContain("着地目安（本命予想バンド）");
+  });
+
+  test("ラベル未付与 PR は検証パイプライン待機中（非健康・予想バンド除外）として表示する", () => {
+    const pr: GitHubRestPullResponse = {
+      number: 509000,
+      title: "New version: Example.App version 2.0.0",
+      state: "open",
+      draft: false,
+      created_at: "2026-12-15T05:30:00Z",
+      labels: [],
+    };
+
+    const res = renderLookupResultHtml(pr, baseContext, NOW);
+    expect(res.highlightJstDate).toBeNull();
+    expect(res.html).toContain("検証パイプライン待機中（ラベル未付与）");
+    expect(res.html).not.toContain("着地目安（本命予想バンド）");
+    expect(res.html).not.toContain("要対応");
   });
 });

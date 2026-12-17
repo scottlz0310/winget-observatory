@@ -58,13 +58,78 @@ describe("Domain: pr-lookup", () => {
     test("必須ラベルあり・阻害ラベルなし・非 Draft の Open PR は open-healthy", () => {
       const res = evaluatePrHealth(basePr, NOW);
       expect(res).toEqual({
+        lane: "new-package",
         status: "open-healthy",
         missingLabels: [],
         blockingLabels: [],
         isDraft: false,
+        hasValidationCompleted: true,
+        hasAzurePipelinePassed: false,
         elapsedDays: 30,
+        elapsedHours: 720,
         finalDurationDays: null,
       });
+    });
+
+    test("タイトルが New version: でも New-Package ラベルが付いていれば new-package レーンと判定する", () => {
+      const res = evaluatePrHealth(
+        {
+          ...basePr,
+          title: "New version: Example.App version 1.0.0",
+          labels: ["New-Package", "Validation-Completed", "Azure-Pipeline-Passed"],
+        },
+        NOW,
+      );
+      expect(res.lane).toBe("new-package");
+      expect(res.status).toBe("open-healthy");
+      expect(res.hasAzurePipelinePassed).toBe(true);
+    });
+
+    test("New-Package なし＋New-Manifest あり＋Validation-Completed ありは new-version レーンで open-healthy", () => {
+      const res = evaluatePrHealth(
+        {
+          ...basePr,
+          title: "New version: scottlz0310.clp2cfg version 0.4.2",
+          createdAt: "2026-12-14T18:00:00Z",
+          labels: ["New-Manifest", "Validation-Completed"],
+        },
+        NOW,
+      );
+      expect(res.lane).toBe("new-version");
+      expect(res.status).toBe("open-healthy");
+      expect(res.missingLabels).toEqual([]);
+      expect(res.hasValidationCompleted).toBe(true);
+      expect(res.hasAzurePipelinePassed).toBe(false);
+      expect(res.elapsedHours).toBe(6);
+    });
+
+    test("ラベル未付与の起票直後 PR は pending レーンかつ open-pending（非健康扱いしない）", () => {
+      const res = evaluatePrHealth(
+        {
+          ...basePr,
+          createdAt: "2026-12-14T23:30:00Z",
+          labels: [],
+        },
+        NOW,
+      );
+      expect(res.lane).toBe("pending");
+      expect(res.status).toBe("open-pending");
+      expect(res.missingLabels).toEqual([]);
+      expect(res.elapsedHours).toBe(0.5);
+    });
+
+    test("レーンラベルあり・Validation-Completed 未付与・阻害ラベルなしの PR は open-pending", () => {
+      const res = evaluatePrHealth(
+        {
+          ...basePr,
+          createdAt: "2026-12-14T22:00:00Z",
+          labels: ["New-Manifest"],
+        },
+        NOW,
+      );
+      expect(res.lane).toBe("new-version");
+      expect(res.status).toBe("open-pending");
+      expect(res.missingLabels).toEqual(["Validation-Completed"]);
     });
 
     test("Waived- ラベル付きでも阻害扱いせず open-healthy", () => {

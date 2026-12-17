@@ -3,10 +3,40 @@
  * 外部 I/O を行わない純粋関数群。
  */
 
+export const NEW_PACKAGE_LABEL = "New-Package";
+export const NEW_MANIFEST_LABEL = "New-Manifest";
+export const VALIDATION_COMPLETED_LABEL = "Validation-Completed";
+export const AZURE_PIPELINE_PASSED_LABEL = "Azure-Pipeline-Passed";
+
 /**
  * 比較条件（健康な待機 PR 判定）で必須とされるラベル一覧。
  */
-export const REQUIRED_LABELS: readonly string[] = ["New-Package", "Validation-Completed"] as const;
+export const REQUIRED_LABELS: readonly string[] = [
+  NEW_PACKAGE_LABEL,
+  VALIDATION_COMPLETED_LABEL,
+] as const;
+
+/**
+ * PR のレーン種別（タイトル文字列には依存せず、Bot 付与ラベルのみで分類する）。
+ */
+export type PrLane = "new-package" | "new-version" | "pending";
+
+/**
+ * PR に付与されたラベル一覧からレーン種別を判定する。
+ * - `New-Package` あり → `new-package`（初回パッケージ提出）
+ * - `New-Package` なし ＋ `New-Manifest` あり → `new-version`（既存パッケージ更新）
+ * - どちらもなし → `pending`（起票直後・判定保留）
+ */
+export function classifyPrLane(labels: Iterable<string>): PrLane {
+  const labelSet = labels instanceof Set ? labels : new Set(labels);
+  if (labelSet.has(NEW_PACKAGE_LABEL)) {
+    return "new-package";
+  }
+  if (labelSet.has(NEW_MANIFEST_LABEL)) {
+    return "new-version";
+  }
+  return "pending";
+}
 
 /**
  * 作成順（起票順）の全体母集団（TotalAhead・離脱件数 mergedOlder / closedOlder）で必須とするラベル一覧。

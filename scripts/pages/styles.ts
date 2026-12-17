@@ -688,6 +688,11 @@ export const DASHBOARD_CSS = `    :root {
       border-color: #86efac;
       color: #14532d;
     }
+    .pr-status-banner.is-pending {
+      background-color: #dbeafe;
+      border-color: #93c5fd;
+      color: #1e3a8a;
+    }
     .pr-status-banner.is-warning {
       background-color: #fef3c7;
       border-color: #fcd34d;
@@ -708,6 +713,11 @@ export const DASHBOARD_CSS = `    :root {
         background-color: #14532d;
         border-color: #166534;
         color: #dcfce7;
+      }
+      .pr-status-banner.is-pending {
+        background-color: #1e3a8a;
+        border-color: #1d4ed8;
+        color: #dbeafe;
       }
       .pr-status-banner.is-warning {
         background-color: #78350f;
@@ -772,6 +782,47 @@ export const DASHBOARD_CSS = `    :root {
       display: flex;
       flex-wrap: wrap;
       gap: 0.35rem;
+    }
+    .pr-lookup-badges {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.4rem;
+    }
+    .pr-meta-badge {
+      display: inline-block;
+      padding: 0.2rem 0.6rem;
+      border-radius: 9999px;
+      font-size: 0.75rem;
+      font-weight: 600;
+      background-color: var(--code-bg);
+      color: var(--text-color);
+      border: 1px solid var(--border-color);
+    }
+    .pr-meta-badge.is-pipeline-auto {
+      border-color: #86efac;
+      color: #166534;
+    }
+    .pr-meta-badge.is-pipeline-manual {
+      border-color: #93c5fd;
+      color: #1d4ed8;
+    }
+    .pr-meta-badge.is-pipeline-pending {
+      border-color: #fcd34d;
+      color: #92400e;
+    }
+    @media (prefers-color-scheme: dark) {
+      .pr-meta-badge.is-pipeline-auto {
+        border-color: #166534;
+        color: #86efac;
+      }
+      .pr-meta-badge.is-pipeline-manual {
+        border-color: #1d4ed8;
+        color: #93c5fd;
+      }
+      .pr-meta-badge.is-pipeline-pending {
+        border-color: #b45309;
+        color: #fcd34d;
+      }
     }
     .pr-label-chip {
       display: inline-block;

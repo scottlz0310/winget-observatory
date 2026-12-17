@@ -5,7 +5,13 @@
 
 import type { QueueDistribution } from "../models/queue-distribution";
 import { DAY_MS, formatJstDate, round1 } from "./formatters";
-import { isBlockedLabel, REQUIRED_LABELS } from "./labels";
+import {
+  AZURE_PIPELINE_PASSED_LABEL,
+  classifyPrLane,
+  isBlockedLabel,
+  type PrLane,
+  VALIDATION_COMPLETED_LABEL,
+} from "./labels";
 
 export const DEFAULT_LOOKUP_REPO = "microsoft/winget-pkgs";
 
@@ -60,23 +66,35 @@ export interface LookupPrData {
   labels: string[];
 }
 
-export type PrHealthStatus = "open-healthy" | "open-needs-action" | "merged" | "closed";
+export type PrHealthStatus =
+  "open-healthy" | "open-pending" | "open-needs-action" | "merged" | "closed";
 
 export interface PrHealthEvaluation {
+  lane: PrLane;
   status: PrHealthStatus;
   missingLabels: string[];
   blockingLabels: string[];
   isDraft: boolean;
+  hasValidationCompleted: boolean;
+  hasAzurePipelinePassed: boolean;
   elapsedDays: number | null;
+  elapsedHours: number | null;
   finalDurationDays: number | null;
 }
 
+const HOUR_MS = 3_600_000;
+
 /**
- * 照会した PR の状態（Open 健康 / Open 要対応 / Merged / Closed）を判定する。
+ * 照会した PR のレーンと状態（Open 健康 / Open 検証待機中 / Open 要対応 / Merged / Closed）を判定する。
+ * タイトル文字列には依存せず、ラベル（`Validation-Completed` を SSoT とし `Azure-Pipeline-Passed` は補足扱い）で判定する。
  */
 export function evaluatePrHealth(pr: LookupPrData, nowMs: number): PrHealthEvaluation {
   const createdMs = Date.parse(pr.createdAt);
   const hasCreated = Number.isFinite(createdMs);
+  const labelSet = new Set(pr.labels);
+  const lane = classifyPrLane(labelSet);
+  const hasValidationCompleted = labelSet.has(VALIDATION_COMPLETED_LABEL);
+  const hasAzurePipelinePassed = labelSet.has(AZURE_PIPELINE_PASSED_LABEL);
 
   if (pr.mergedAt) {
     const mergedMs = Date.parse(pr.mergedAt);
@@ -85,43 +103,65 @@ export function evaluatePrHealth(pr: LookupPrData, nowMs: number): PrHealthEvalu
         ? Math.max(0, round1((mergedMs - createdMs) / DAY_MS))
         : null;
     return {
+      lane,
       status: "merged",
       missingLabels: [],
       blockingLabels: [],
       isDraft: pr.draft,
+      hasValidationCompleted,
+      hasAzurePipelinePassed,
       elapsedDays: null,
+      elapsedHours: null,
       finalDurationDays,
     };
   }
 
   if (pr.state === "closed") {
-    const closedMs = pr.closedAt ? Date.parse(pr.closedAt) : Number.NaN;
+    const closedMs = pr.closedAt ? Date.parse(pr.closedAt) : null;
     const finalDurationDays =
-      hasCreated && Number.isFinite(closedMs)
+      hasCreated && closedMs !== null && Number.isFinite(closedMs)
         ? Math.max(0, round1((closedMs - createdMs) / DAY_MS))
         : null;
     return {
+      lane,
       status: "closed",
       missingLabels: [],
       blockingLabels: [],
       isDraft: pr.draft,
+      hasValidationCompleted,
+      hasAzurePipelinePassed,
       elapsedDays: null,
+      elapsedHours: null,
       finalDurationDays,
     };
   }
 
-  const labelSet = new Set(pr.labels);
-  const missingLabels = REQUIRED_LABELS.filter((l) => !labelSet.has(l));
   const blockingLabels = pr.labels.filter((l) => isBlockedLabel(l));
-  const isHealthy = !pr.draft && missingLabels.length === 0 && blockingLabels.length === 0;
-  const elapsedDays = hasCreated ? Math.max(0, round1((nowMs - createdMs) / DAY_MS)) : null;
+  const missingLabels =
+    lane !== "pending" && !hasValidationCompleted ? [VALIDATION_COMPLETED_LABEL] : [];
+  const elapsedMs = hasCreated ? Math.max(0, nowMs - createdMs) : null;
+  const elapsedDays = elapsedMs !== null ? round1(elapsedMs / DAY_MS) : null;
+  const elapsedHours = elapsedMs !== null ? round1(elapsedMs / HOUR_MS) : null;
+
+  let status: PrHealthStatus;
+  if (pr.draft || blockingLabels.length > 0) {
+    status = "open-needs-action";
+  } else if (lane === "pending" || !hasValidationCompleted) {
+    status = "open-pending";
+  } else {
+    status = "open-healthy";
+  }
 
   return {
-    status: isHealthy ? "open-healthy" : "open-needs-action",
+    lane,
+    status,
     missingLabels,
     blockingLabels,
     isDraft: pr.draft,
+    hasValidationCompleted,
+    hasAzurePipelinePassed,
     elapsedDays,
+    elapsedHours,
     finalDurationDays: null,
   };
 }
@@ -193,16 +233,17 @@ export function calculatePrLookupEstimate(
   const createdJstDate = formatJstDate(createdMs);
 
   // 健康的大底（平滑値があれば優先、なければ生値）とのカレンダー差
-  const rawFrontMs = context.frontCreatedAtIso ? Date.parse(context.frontCreatedAtIso) : Number.NaN;
+  const rawFrontMs = context.frontCreatedAtIso ? Date.parse(context.frontCreatedAtIso) : null;
   const effectiveFrontMs =
     context.smoothedFrontMs !== null && Number.isFinite(context.smoothedFrontMs)
       ? context.smoothedFrontMs
-      : Number.isFinite(rawFrontMs)
+      : rawFrontMs !== null && Number.isFinite(rawFrontMs)
         ? rawFrontMs
-        : Number.NaN;
-  const frontGapDays = Number.isFinite(effectiveFrontMs)
-    ? round1((createdMs - effectiveFrontMs) / DAY_MS)
-    : null;
+        : null;
+  const frontGapDays =
+    effectiveFrontMs !== null && Number.isFinite(effectiveFrontMs)
+      ? round1((createdMs - effectiveFrontMs) / DAY_MS)
+      : null;
 
   // 日別待ち件数分布から、照会 PR の起票日（JST）より前に並んでいる概算件数を集計
   let aheadHealthyEstimate: number | null = null;
@@ -255,9 +296,10 @@ export function calculatePrLookupEstimate(
   const mainstreamEndMs =
     mainstreamCandidates.length > 0 ? Math.max(...mainstreamCandidates) : null;
 
-  const bottomDateMs = Number.isFinite(effectiveFrontMs)
-    ? clampFuture(nowMs + Math.max(0, createdMs - effectiveFrontMs))
-    : null;
+  const bottomDateMs =
+    effectiveFrontMs !== null && Number.isFinite(effectiveFrontMs)
+      ? clampFuture(nowMs + Math.max(0, createdMs - effectiveFrontMs))
+      : null;
 
   return {
     createdJstDate,
