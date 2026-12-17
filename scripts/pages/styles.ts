@@ -824,6 +824,71 @@ export const DASHBOARD_CSS = `    :root {
         color: #fcd34d;
       }
     }
+    .speed-card {
+      margin-bottom: 1.5rem;
+    }
+    .speed-filter-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.75rem;
+      margin-bottom: 0.9rem;
+    }
+    .speed-bar-track {
+      display: flex;
+      width: 100%;
+      height: 1.75rem;
+      border-radius: 0.5rem;
+      overflow: hidden;
+      background-color: var(--code-bg);
+      border: 1px solid var(--border-color);
+      margin-bottom: 0.85rem;
+    }
+    .speed-bar-seg {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: #ffffff;
+      font-size: 0.75rem;
+      font-weight: 700;
+      white-space: nowrap;
+      overflow: hidden;
+      min-width: 0;
+    }
+    .speed-legend-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+      gap: 0.6rem;
+      margin-bottom: 0.75rem;
+    }
+    .speed-legend-item {
+      padding: 0.55rem 0.7rem;
+      border-radius: 0.45rem;
+      background-color: var(--bg-color);
+      border: 1px solid var(--border-color);
+      min-width: 0;
+    }
+    .speed-legend-head {
+      display: flex;
+      align-items: center;
+      gap: 0.4rem;
+      font-size: 0.82rem;
+      margin-bottom: 0.15rem;
+    }
+    .speed-legend-dot {
+      width: 0.65rem;
+      height: 0.65rem;
+      border-radius: 9999px;
+      flex-shrink: 0;
+    }
+    .speed-legend-val {
+      font-size: 1rem;
+      font-weight: 700;
+    }
+    .speed-meta-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.4rem;
+    }
     .pr-label-chip {
       display: inline-block;
       padding: 0.15rem 0.5rem;

@@ -5,6 +5,7 @@ import { DAY_MS, formatDateTimeWithDay, round1 } from "../../../src/domain/forma
 import type { ReferenceGuidance } from "../../../src/models/progress";
 import { escapeHtml, formatDaysStat } from "../formatters";
 import type { LatestProgress } from "../types";
+import { renderInterventionSpeedSection } from "./intervention-speed";
 
 export type { RecentSamplesPaceSummary } from "./samples-and-ranking";
 export {
@@ -105,6 +106,8 @@ export function renderDurationStatsSection(
         : ""
     }
     ${renderFirstTimerCohortBlock(progress)}
+
+    ${renderInterventionSpeedSection(progress)}
 
     <h3 class="subsection-title" style="font-size: 1rem; font-weight: 600; margin-bottom: 0.5rem; color: var(--text-muted);">👥 全体実績（常連・特急レーンを含む全サンプル）</h3>
     <p class="section-note">常連のまとめマージや特急レーンを含むため、ばらつきが大きくなります。除外件数は、タイムライン上で Ready 条件（必須ラベル成立・非Draft・阻害ラベルなし）の到達日時を特定できなかった PR です。</p>
