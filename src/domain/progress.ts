@@ -6,6 +6,7 @@
 import type {
   GitHubDetailedSearchItem,
   MergedCandidateSample,
+  PipelineFrontMetrics,
   ProgressPercentileMetrics,
   ProgressRivalPr,
   ProgressSnapshot,
@@ -198,6 +199,8 @@ export interface CreateProgressSnapshotParams {
   firstTimerSamples?: MergedCandidateSample[];
   /** 初回提出者コホートの集計窓（日。任意） */
   firstTimerLookbackDays?: number;
+  /** パイプライン・New version の動的待機目安（任意） */
+  pipelineFront?: PipelineFrontMetrics;
 }
 
 /**
@@ -239,6 +242,7 @@ export function createProgressSnapshot(params: CreateProgressSnapshotParams): Pr
     TurnMaxDays: stats ? stats.turn.max : null,
     ReadyMaxDays: stats ? stats.ready.max : null,
     LookbackDays: lookbackDays,
+    ...(params.pipelineFront ? { PipelineFront: params.pipelineFront } : {}),
     FirstTimerLookbackDays: params.firstTimerLookbackDays ?? lookbackDays,
     SampleCount: stats ? stats.sampleCount : 0,
     SkippedCount: params.skippedCount,

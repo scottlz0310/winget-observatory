@@ -71,6 +71,46 @@ query SearchOpenQueue($query: String!, $first: Int!) {
 }
 `;
 
+export const SEARCH_PIPELINE_FRONT_QUERY = `
+query SearchPipelineFront($unlabeledQuery: String!, $validationQuery: String!, $newVersionQuery: String!) {
+  unlabeled: search(query: $unlabeledQuery, type: ISSUE, first: 1) {
+    nodes {
+      ... on PullRequest {
+        number
+        createdAt
+      }
+    }
+  }
+  validation: search(query: $validationQuery, type: ISSUE, first: 5) {
+    nodes {
+      ... on PullRequest {
+        number
+        createdAt
+        timelineItems(first: 20, itemTypes: [LABELED_EVENT]) {
+          nodes {
+            ... on LabeledEvent {
+              createdAt
+              label {
+                name
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+  newVersion: search(query: $newVersionQuery, type: ISSUE, first: 30) {
+    nodes {
+      ... on PullRequest {
+        number
+        createdAt
+        mergedAt
+      }
+    }
+  }
+}
+`;
+
 export const GET_RATE_LIMIT_QUERY = `
 query GetRateLimit {
   rateLimit {

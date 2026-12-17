@@ -40,6 +40,7 @@ import {
   resolveDefaultDataDir,
   resolveDefaultTargetPr,
 } from "./args";
+import { collectPipelineFrontMetrics } from "./progress-front";
 import {
   collectOpenQueueInfo,
   fetchAndValidateTargetPr,
@@ -360,6 +361,7 @@ export async function runProgressCli(
   const exitCounts = targetContext
     ? await fetchExitCounts(client, options.repository, targetContext.created, log)
     : null;
+  const pipelineFront = await collectPipelineFrontMetrics(client, options.repository, now, log);
 
   // 全体実績（既定 30 日窓）と初回提出者コホート（既定 90 日窓）でサンプルを分離して統計計算
   const { overallSamples, overallSkippedCount, firstTimerSamples } = partitionSamplesByWindow({
@@ -404,6 +406,7 @@ export async function runProgressCli(
     firstTimerSampleCount: firstTimerSamples.length,
     firstTimerSamples,
     firstTimerLookbackDays,
+    pipelineFront,
   });
 
   logRivals(queueInfo.rivals, log);

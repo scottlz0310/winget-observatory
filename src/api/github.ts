@@ -32,6 +32,7 @@ import {
   SEARCH_ISSUES_DETAILED_QUERY,
   SEARCH_ISSUES_QUERY,
   SEARCH_OPEN_QUEUE_QUERY,
+  SEARCH_PIPELINE_FRONT_QUERY,
 } from "./graphql-queries";
 import type {
   GitHubRateLimit,
@@ -477,6 +478,91 @@ export class GitHubApiClient {
       first,
     });
     return adaptGraphQLToOpenQueuePage(data.search ?? { issueCount: 0 });
+  }
+
+  /**
+   * 未着手前線・Validation-Completed 前線・New version マージ前線の 3 種類を
+   * 1 回の GraphQL クエリで一括取得する (#225)。
+   */
+  async searchPipelineFront(queries: {
+    unlabeledQuery: string;
+    validationQuery: string;
+    newVersionQuery: string;
+  }): Promise<{
+    oldestUnlabeledItem: { number: number; created_at: string } | null;
+    validationItems: Array<{
+      number: number;
+      createdAt: string;
+      timeline: ProgressTimelineEvent[];
+    }>;
+    mergedNewVersionItems: Array<{
+      created_at: string;
+      pull_request?: { merged_at: string | null };
+    }>;
+  }> {
+    const data = await this.graphql<{
+      unlabeled?: { nodes?: Array<{ number?: number; createdAt?: string } | null> } | null;
+      validation?: {
+        nodes?: Array<{
+          number?: number;
+          createdAt?: string;
+          timelineItems?: {
+            nodes?: Array<{
+              createdAt?: string;
+              label?: { name?: string | null } | null;
+            } | null>;
+          };
+        } | null>;
+      } | null;
+      newVersion?: {
+        nodes?: Array<{ number?: number; createdAt?: string; mergedAt?: string | null } | null>;
+      } | null;
+    }>(SEARCH_PIPELINE_FRONT_QUERY, {
+      unlabeledQuery: buildGraphQLSearchQuery(queries.unlabeledQuery, "created", "asc"),
+      validationQuery: buildGraphQLSearchQuery(queries.validationQuery, "created", "desc"),
+      newVersionQuery: buildGraphQLSearchQuery(queries.newVersionQuery, "updated", "desc"),
+    });
+
+    const firstUnlabeled = data.unlabeled?.nodes?.find(
+      (n): n is { number: number; createdAt: string } =>
+        Boolean(n && typeof n.number === "number" && n.createdAt),
+    );
+    const oldestUnlabeledItem = firstUnlabeled
+      ? { number: firstUnlabeled.number, created_at: firstUnlabeled.createdAt }
+      : null;
+
+    const validationItems: Array<{
+      number: number;
+      createdAt: string;
+      timeline: ProgressTimelineEvent[];
+    }> = [];
+    for (const node of data.validation?.nodes ?? []) {
+      if (!node || typeof node.number !== "number" || !node.createdAt) continue;
+      const timeline: ProgressTimelineEvent[] = [];
+      for (const ev of node.timelineItems?.nodes ?? []) {
+        if (!ev?.createdAt) continue;
+        timeline.push({
+          event: "labeled",
+          created_at: ev.createdAt,
+          ...(ev.label?.name ? { label: { name: ev.label.name } } : {}),
+        });
+      }
+      validationItems.push({ number: node.number, createdAt: node.createdAt, timeline });
+    }
+
+    const mergedNewVersionItems: Array<{
+      created_at: string;
+      pull_request?: { merged_at: string | null };
+    }> = [];
+    for (const node of data.newVersion?.nodes ?? []) {
+      if (!node?.createdAt) continue;
+      mergedNewVersionItems.push({
+        created_at: node.createdAt,
+        pull_request: { merged_at: node.mergedAt ?? null },
+      });
+    }
+
+    return { oldestUnlabeledItem, validationItems, mergedNewVersionItems };
   }
 
   /**
