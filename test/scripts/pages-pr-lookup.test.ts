@@ -227,7 +227,7 @@ describe("generateDashboardHtml: 全キュー観測モード (#141)", () => {
 describe("renderLookupResultHtml: レーン別表示・補足バッジ (#225)", () => {
   const NOW = Date.parse("2026-12-15T06:00:00Z");
 
-  test("New version レーン（Validation-Completed あり・Azure-Pipeline-Passed なし）は健康かつ 3時間/12〜24時間目安を表示し 56 日予想を出さない", () => {
+  test("New version レーン（Validation-Completed あり・Azure-Pipeline-Passed なし）は健康かつ動的目安を表示し 56 日予想を出さない", () => {
     const pr: GitHubRestPullResponse = {
       number: 508913,
       title: "New version: scottlz0310.clp2cfg version 0.4.2",
@@ -238,14 +238,30 @@ describe("renderLookupResultHtml: レーン別表示・補足バッジ (#225)", 
       labels: [{ name: "New-Manifest" }, { name: "Validation-Completed" }],
     };
 
-    const res = renderLookupResultHtml(pr, baseContext, NOW);
+    const ctxWithFront: ObservatoryLookupContext = {
+      ...baseContext,
+      pipelineFront: {
+        UnlabeledLagHours: 0.5,
+        UnlabeledOldestPrNumber: 509010,
+        ValidationPassHours: 3.2,
+        ValidationSampleCount: 5,
+        NewVersionMergeMedianHours: 12.5,
+        NewVersionMergeP75Hours: 22.0,
+        NewVersionSampleCount: 20,
+      },
+    };
+
+    const res = renderLookupResultHtml(pr, ctxWithFront, NOW);
     expect(res.highlightJstDate).toBeNull();
     expect(res.html).toContain("正常待機中（健康体）");
     expect(res.html).toContain("既存更新（New version）");
     expect(res.html).toContain("手動検証等で通過の可能性（Azure-Pipeline-Passed なし）");
-    expect(res.html).toContain("3時間確認 / 12〜24時間マージ目安");
+    expect(res.html).toContain("検証通過 約 3.2 時間 / 自動マージ 約 12.5〜22 時間");
     expect(res.html).not.toContain("着地目安（本命予想バンド）");
     expect(res.html).not.toContain("要対応");
+
+    const fallbackRes = renderLookupResultHtml(pr, baseContext, NOW);
+    expect(fallbackRes.html).toContain("検証通過 算出中 / 自動マージ 算出中");
   });
 
   test("New-Package レーン（Validation-Completed + Azure-Pipeline-Passed あり）は自動検証通過バッジと 56 日予想を表示する", () => {

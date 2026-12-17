@@ -265,13 +265,21 @@ export function renderLookupResultHtml(
   } else if (evaluation.status === "open-pending") {
     bannerClass = "is-pending";
     if (evaluation.lane === "pending") {
+      const pf = ctx.pipelineFront ?? null;
+      const lagHint =
+        pf && pf.UnlabeledLagHours !== null
+          ? `現在の投入ラグ目安: 約 ${pf.UnlabeledLagHours} 時間`
+          : "通常約 30 分前後で付与";
       bannerTitle = "⏳ OPEN — 検証パイプライン待機中（ラベル未付与）";
-      bannerSub =
-        "起票直後の受付チェック待ち、またはトリアージラベル付与待機中です（目安: 約30分）。自動処理待ちの中間状態であり、提出者側の修正は不要です。";
+      bannerSub = `起票直後の受付チェック待ち、またはトリアージラベル付与待機中です（${lagHint}）。自動処理待ちの中間状態であり、提出者側の修正は不要です。`;
     } else {
+      const pf = ctx.pipelineFront ?? null;
+      const passHint =
+        pf && pf.ValidationPassHours !== null
+          ? `現在の通過目安: 約 ${pf.ValidationPassHours} 時間`
+          : "通過目安: 算出中";
       bannerTitle = "🔄 OPEN — 検証パイプライン実行中（Validation-Completed 待ち）";
-      bannerSub =
-        "阻害ラベルはありません。自動検証パイプラインの完了（目安: 約3時間）をお待ちください。";
+      bannerSub = `阻害ラベルはありません。自動検証パイプラインの完了（${passHint}）をお待ちください。`;
     }
   } else {
     bannerClass = "is-warning";
@@ -289,16 +297,36 @@ export function renderLookupResultHtml(
       highlightJstDate = formatLookupJstDate(createdMs);
       detailHtml = buildNewPackageMetricsHtml(prData, evaluation, ctx, nowMs, createdMs);
     } else if (evaluation.lane === "new-version") {
+      const pf = ctx.pipelineFront ?? null;
+      const passText =
+        pf && pf.ValidationPassHours !== null ? `約 ${pf.ValidationPassHours} 時間` : "算出中";
+      let mergeText = "算出中";
+      if (pf && pf.NewVersionMergeMedianHours !== null) {
+        mergeText =
+          pf.NewVersionMergeP75Hours !== null &&
+          pf.NewVersionMergeP75Hours > pf.NewVersionMergeMedianHours
+            ? `約 ${pf.NewVersionMergeMedianHours}〜${pf.NewVersionMergeP75Hours} 時間`
+            : `約 ${pf.NewVersionMergeMedianHours} 時間`;
+      }
+      const subNote =
+        pf && (pf.ValidationPassHours !== null || pf.NewVersionMergeMedianHours !== null)
+          ? `直近の前線観測に基づく動的目安です（検証サンプル ${pf.ValidationSampleCount} 件 / マージサンプル ${pf.NewVersionSampleCount} 件）。`
+          : "前線観測データが不足しているため算出中です（New-Package の長期待機列対象外）。";
       detailHtml =
         '<div class="pr-lookup-metrics">' +
-        '<div class="pr-lookup-metric"><div class="pr-lookup-metric-label">🔄 New version 待機目安（2026-12 実測ベース）</div><div class="pr-lookup-metric-value"><strong>3時間確認 / 12〜24時間マージ目安</strong><div class="card-subtext">自動検証通過まで約3時間、阻害ラベルなしの場合の自動マージ目安は約12〜24時間です（New-Package の長期待機列対象外）。</div></div></div>' +
+        `<div class="pr-lookup-metric"><div class="pr-lookup-metric-label">🔄 New version 待機目安（前線観測）</div><div class="pr-lookup-metric-value"><strong>検証通過 ${escapeLookupHtml(passText)} / 自動マージ ${escapeLookupHtml(mergeText)}</strong><div class="card-subtext">${escapeLookupHtml(subNote)}</div></div></div>` +
         `<div class="pr-lookup-metric"><div class="pr-lookup-metric-label">⏱️ 経過時間</div><div class="pr-lookup-metric-value"><strong>${escapeLookupHtml(formatLookupElapsedText(evaluation))}</strong><div class="card-subtext">起票: ${escapeLookupHtml(formatLookupJstDateTime(createdMs))} JST</div></div></div>` +
         "</div>";
     } else {
+      const pf = ctx.pipelineFront ?? null;
       const pendingDesc =
         evaluation.lane === "pending"
-          ? "ラベル未付与のためレーン判定保留中です。パイプライン投入後に自動でレーン分類されます。"
-          : "検証完了後に New-Package の待機列へ合流します（予想バンド対象外）。";
+          ? pf && pf.UnlabeledLagHours !== null
+            ? `現在の未着手前線（投入ラグ）は約 ${pf.UnlabeledLagHours} 時間です。パイプライン投入後に自動でレーン分類されます。`
+            : "ラベル未付与のためレーン判定保留中です。パイプライン投入後に自動でレーン分類されます。"
+          : pf && pf.ValidationPassHours !== null
+            ? `現在の検証通過目安は約 ${pf.ValidationPassHours} 時間です。検証完了後に待機列へ合流します（予想バンド対象外）。`
+            : "検証完了後に New-Package の待機列へ合流します（予想バンド対象外）。";
       detailHtml =
         '<div class="pr-lookup-metrics">' +
         `<div class="pr-lookup-metric"><div class="pr-lookup-metric-label">⏳ パイプライン状態</div><div class="pr-lookup-metric-value"><strong>検証パイプライン待機／実行中</strong><div class="card-subtext">${escapeLookupHtml(pendingDesc)}</div></div></div>` +

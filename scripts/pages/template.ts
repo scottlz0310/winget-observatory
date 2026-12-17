@@ -163,6 +163,7 @@ export function generateDashboardHtml(input: DashboardRenderInput): string {
     firstTimerMedianDays: progress?.FirstTimerMedianDays ?? null,
     firstTimerP75Days: progress?.FirstTimerP75Days ?? null,
     queueDistribution: progress?.QueueDistribution ?? null,
+    pipelineFront: progress?.PipelineFront ?? null,
   };
 
   const heroSectionHtml = isGlobalMode

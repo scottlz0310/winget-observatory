@@ -218,6 +218,26 @@ export interface ProgressGuidance {
   Ready: ReferenceGuidance;
 }
 
+/**
+ * 固定値に頼らず「現在の前線」から動的算出するパイプライン・New version の待機目安メトリクス (#225)。
+ */
+export interface PipelineFrontMetrics {
+  /** パイプライン投入ラグ（時間）: 主要トリアージラベル未付与のオープン PR 最古経過時間 */
+  UnlabeledLagHours: number | null;
+  /** 未着手前線の最古 PR 番号 */
+  UnlabeledOldestPrNumber: number | null;
+  /** パイプライン通過目安（時間）: 直近で Validation-Completed が付与された最新起票 PR 群の所要時間中央値 */
+  ValidationPassHours: number | null;
+  /** パイプライン通過目安のサンプル数 */
+  ValidationSampleCount: number;
+  /** New version 自動マージ目安（時間）: 直近マージ済み New-Manifest（非 New-Package）の所要時間中央値 */
+  NewVersionMergeMedianHours: number | null;
+  /** New version 自動マージ目安 P75（時間） */
+  NewVersionMergeP75Hours: number | null;
+  /** New version マージ目安のサンプル数 */
+  NewVersionSampleCount: number;
+}
+
 export interface ProgressSnapshot {
   Timestamp: string;
   TimestampJst: string;
@@ -251,6 +271,8 @@ export interface ProgressSnapshot {
   ReadyMaxDays: number | null;
   /** 比較に使った期間（日） */
   LookbackDays: number;
+  /** パイプライン・New version の動的待機目安（前線観察） */
+  PipelineFront?: PipelineFrontMetrics;
   /** 初回提出者コホートの集計に使った期間（日）。省略時は LookbackDays または 30 */
   FirstTimerLookbackDays?: number;
   /** 統計に採用したサンプル数 */

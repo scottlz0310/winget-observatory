@@ -3,6 +3,7 @@
  * 外部 I/O を行わず、ブラウザ側クライアントスクリプトと Node/Bun 側テストの双方で同じ仕様を共有する。
  */
 
+import type { PipelineFrontMetrics } from "../models/progress";
 import type { QueueDistribution } from "../models/queue-distribution";
 import { DAY_MS, formatJstDate, round1 } from "./formatters";
 import {
@@ -181,6 +182,7 @@ export interface ObservatoryLookupContext {
   firstTimerMedianDays: number | null;
   firstTimerP75Days: number | null;
   queueDistribution: QueueDistribution | null;
+  pipelineFront?: PipelineFrontMetrics | null;
 }
 
 export interface PrLookupEstimate {
