@@ -1,11 +1,19 @@
 import { describe, expect, test } from "bun:test";
 import {
+  initPrLookupClient,
+  type PrLookupClientDeps,
+} from "../../scripts/pages/client/pr-lookup-client";
+import {
   buildLookupClientScriptBody,
   renderPrLookupSection,
 } from "../../scripts/pages/sections/pr-lookup";
 import { generateDashboardHtml } from "../../scripts/pages/template";
 import { CURRENT_DEPTHS_VERSION } from "../../src/domain/depths";
 import type { ObservatoryLookupContext } from "../../src/domain/pr-lookup";
+import {
+  type GitHubRestPullResponse,
+  renderLookupResultHtml,
+} from "../../src/domain/pr-lookup-presenter";
 import { QUEUE_BASIS_GLOBAL } from "../../src/domain/progress-csv";
 
 const baseContext: ObservatoryLookupContext = {
@@ -213,5 +221,326 @@ describe("generateDashboardHtml: 全キュー観測モード (#141)", () => {
     // 統合時系列チャートの左軸説明
     expect(html).toContain("左軸は全オープン New-Package PR 総数");
     expect(html).not.toContain("左軸は基準 PR より前の待ち件数");
+  });
+});
+
+describe("renderLookupResultHtml: レーン別表示・補足バッジ (#225)", () => {
+  const NOW = Date.parse("2026-12-15T06:00:00Z");
+
+  test("New version レーン（Validation-Completed あり・Azure-Pipeline-Passed なし）は健康かつ 3時間/12〜24時間目安を表示し 56 日予想を出さない", () => {
+    const pr: GitHubRestPullResponse = {
+      number: 508913,
+      title: "New version: scottlz0310.clp2cfg version 0.4.2",
+      html_url: "https://github.com/microsoft/winget-pkgs/pull/508913",
+      state: "open",
+      draft: false,
+      created_at: "2026-12-15T00:00:00Z",
+      labels: [{ name: "New-Manifest" }, { name: "Validation-Completed" }],
+    };
+
+    const res = renderLookupResultHtml(pr, baseContext, NOW);
+    expect(res.highlightJstDate).toBeNull();
+    expect(res.html).toContain("正常待機中（健康体）");
+    expect(res.html).toContain("既存更新（New version）");
+    expect(res.html).toContain("手動検証等で通過の可能性（Azure-Pipeline-Passed なし）");
+    expect(res.html).toContain("3時間確認 / 12〜24時間マージ目安");
+    expect(res.html).not.toContain("着地目安（本命予想バンド）");
+    expect(res.html).not.toContain("要対応");
+  });
+
+  test("New-Package レーン（Validation-Completed + Azure-Pipeline-Passed あり）は自動検証通過バッジと 56 日予想を表示する", () => {
+    const pr: GitHubRestPullResponse = {
+      number: 461674,
+      title: "New version: Example.App version 1.0.0",
+      html_url: "https://github.com/microsoft/winget-pkgs/pull/461674",
+      state: "open",
+      draft: false,
+      created_at: "2026-11-20T00:00:00Z",
+      labels: [
+        { name: "New-Package" },
+        { name: "Validation-Completed" },
+        { name: "Azure-Pipeline-Passed" },
+      ],
+    };
+
+    const res = renderLookupResultHtml(pr, baseContext, NOW);
+    expect(res.highlightJstDate).toBe("2026-11-20");
+    expect(res.html).toContain("初回提出（New-Package）");
+    expect(res.html).toContain("自動検証通過（Azure-Pipeline-Passed）");
+    expect(res.html).toContain("着地目安（本命予想バンド）");
+  });
+
+  test("ラベル未付与 PR は検証パイプライン待機中（非健康・予想バンド除外）として表示する", () => {
+    const pr: GitHubRestPullResponse = {
+      number: 509000,
+      title: "New version: Example.App version 2.0.0",
+      state: "open",
+      draft: false,
+      created_at: "2026-12-15T05:30:00Z",
+      labels: [],
+    };
+
+    const res = renderLookupResultHtml(pr, baseContext, NOW);
+    expect(res.highlightJstDate).toBeNull();
+    expect(res.html).toContain("検証パイプライン待機中（ラベル未付与）");
+    expect(res.html).not.toContain("着地目安（本命予想バンド）");
+    expect(res.html).not.toContain("要対応");
+  });
+
+  test("Merged / Closed / Draft+阻害 / Validation-Completed 待ちの各状態を描画できる", () => {
+    const mergedRes = renderLookupResultHtml(
+      {
+        number: 100,
+        title: "New package: Merged.App",
+        state: "closed",
+        created_at: "2026-12-01T00:00:00Z",
+        merged_at: "2026-12-10T00:00:00Z",
+        labels: [{ name: "New-Package" }, { name: "Validation-Completed" }],
+      },
+      baseContext,
+      NOW,
+    );
+    expect(mergedRes.html).toContain("MERGED（マージ完了）");
+    expect(mergedRes.html).toContain("最終所要日数: 9 日");
+
+    const closedRes = renderLookupResultHtml(
+      {
+        number: 101,
+        title: "New package: Closed.App",
+        state: "closed",
+        created_at: "2026-12-01T00:00:00Z",
+        closed_at: "2026-12-05T00:00:00Z",
+        labels: [{ name: "New-Package" }],
+      },
+      baseContext,
+      NOW,
+    );
+    expect(closedRes.html).toContain("CLOSED（未マージでクローズ済み）");
+    expect(closedRes.html).toContain("起票から 4 日");
+
+    const actionRes = renderLookupResultHtml(
+      {
+        number: 102,
+        title: "New package: Blocked.App",
+        state: "open",
+        draft: true,
+        created_at: "2026-12-14T00:00:00Z",
+        labels: [{ name: "New-Package" }, { name: "Needs-Author-Feedback" }],
+      },
+      baseContext,
+      NOW,
+    );
+    expect(actionRes.html).toContain("OPEN — 要対応（非健康）");
+    expect(actionRes.html).toContain("Draft 状態");
+    expect(actionRes.html).toContain("阻害ラベル: Needs-Author-Feedback");
+
+    const pendingPipelineRes = renderLookupResultHtml(
+      {
+        number: 103,
+        title: "New package: Running.App",
+        state: "open",
+        draft: false,
+        created_at: "2026-12-15T04:00:00Z",
+        labels: [{ name: "New-Package" }, { name: "Azure-Pipeline-Passed" }],
+      },
+      baseContext,
+      NOW,
+    );
+    expect(pendingPipelineRes.html).toContain(
+      "検証パイプライン実行中（Validation-Completed 待ち）",
+    );
+    expect(pendingPipelineRes.html).toContain("パイプライン通過済み・完了ラベル付与待ち");
+    expect(pendingPipelineRes.html).toContain("約 2 時間");
+  });
+
+  test("分布データがある New-Package 健康 PR で前の待ち件数と同日件数を描画する", () => {
+    const ctxWithDist: ObservatoryLookupContext = {
+      ...baseContext,
+      queueDistribution: {
+        BaseCreatedAt: "2026-12-15T00:00:00Z",
+        FrontNumber: 450000,
+        FrontCreatedAt: "2026-11-01T00:00:00Z",
+        UnhealthyOlderThanFront: 0,
+        Days: [
+          { Date: "2026-11-10", Healthy: 10, Unhealthy: 2 },
+          { Date: "2026-11-20", Healthy: 5, Unhealthy: 1 },
+        ],
+      },
+    };
+    const res = renderLookupResultHtml(
+      {
+        number: 461674,
+        title: "New package: Dist.App",
+        state: "open",
+        created_at: "2026-11-20T00:00:00Z",
+        labels: [{ name: "New-Package" }, { name: "Validation-Completed" }],
+      },
+      ctxWithDist,
+      NOW,
+    );
+    expect(res.html).toContain("約 12 件");
+    expect(res.html).toContain("同日（2026-11-20）起票: 6 件");
+  });
+});
+
+describe("initPrLookupClient: DOM / fetch DI 統合テスト (#225)", () => {
+  type Listener = (ev: { preventDefault: () => void }) => void;
+
+  function createMockDom(ctxObj: unknown) {
+    const listeners = new Map<string, Listener[]>();
+    const makeEl = (id: string, extra: Record<string, unknown> = {}) => {
+      const classes = new Set<string>();
+      const children: unknown[] = [];
+      return {
+        id,
+        value: "",
+        hidden: true,
+        innerHTML: "",
+        textContent: id === "observatory-lookup-context" ? JSON.stringify(ctxObj) : "",
+        className: "",
+        classList: {
+          add: (c: string) => classes.add(c),
+          remove: (c: string) => classes.delete(c),
+          has: (c: string) => classes.has(c),
+        },
+        children,
+        appendChild: (c: unknown) => children.push(c),
+        remove: () => {},
+        addEventListener: (type: string, fn: Listener) => {
+          const list = listeners.get(`${id}:${type}`) ?? [];
+          list.push(fn);
+          listeners.set(`${id}:${type}`, list);
+        },
+        querySelector: (sel: string) => {
+          if (sel === "[data-lookup-reset]") {
+            return makeEl("inline-reset");
+          }
+          return null;
+        },
+        ...extra,
+      };
+    };
+
+    const distRow = makeEl("dist-row-2026-11-20");
+    const els = new Map<string, ReturnType<typeof makeEl>>([
+      ["observatory-lookup-context", makeEl("observatory-lookup-context")],
+      ["pr-lookup-form", makeEl("pr-lookup-form")],
+      ["pr-lookup-input", makeEl("pr-lookup-input")],
+      ["pr-lookup-clear", makeEl("pr-lookup-clear")],
+      ["pr-lookup-feedback", makeEl("pr-lookup-feedback")],
+      ["pr-lookup-panel", makeEl("pr-lookup-panel")],
+    ]);
+
+    const doc: NonNullable<PrLookupClientDeps["doc"]> = {
+      getElementById: (id: string) => (els.get(id) ?? null) as never,
+      querySelector: (sel: string) => (sel.includes("2026-11-20") ? distRow : null) as never,
+      querySelectorAll: () => [] as never,
+      createElement: () => makeEl("created-span") as never,
+    };
+
+    const trigger = (id: string, type: string) => {
+      for (const fn of listeners.get(`${id}:${type}`) ?? []) {
+        fn({ preventDefault: () => {} });
+      }
+    };
+
+    return { doc, els, distRow, trigger };
+  }
+
+  test("?pr= 初期ロードで正常照会・ハイライト・リセットが動作する", async () => {
+    const { doc, els, distRow, trigger } = createMockDom(baseContext);
+    let replacedUrl = "";
+    const win: NonNullable<PrLookupClientDeps["win"]> = {
+      location: { href: "https://example.test/?pr=461674", search: "?pr=461674" },
+      history: {
+        replaceState: (_d, _u, url) => {
+          replacedUrl = String(url);
+        },
+      },
+    };
+    const fetchFn: typeof fetch = (async () =>
+      new Response(
+        JSON.stringify({
+          number: 461674,
+          title: "New package: Sample.App",
+          state: "open",
+          draft: false,
+          created_at: "2026-11-20T00:00:00Z",
+          labels: [{ name: "New-Package" }, { name: "Validation-Completed" }],
+        }),
+        { status: 200 },
+      )) as unknown as typeof fetch;
+
+    const client = initPrLookupClient({
+      doc,
+      win,
+      fetchFn,
+      nowFn: () => Date.parse("2026-12-15T00:00:00Z"),
+    });
+    expect(client).not.toBeNull();
+    await new Promise((r) => setTimeout(r, 10));
+
+    expect(els.get("pr-lookup-panel")?.hidden).toBe(false);
+    expect(els.get("pr-lookup-panel")?.innerHTML).toContain("Sample.App");
+    expect(distRow.classList.has("is-lookup-match")).toBe(true);
+    expect(replacedUrl).toContain("pr=461674");
+
+    trigger("pr-lookup-clear", "click");
+    expect(els.get("pr-lookup-panel")?.hidden).toBe(true);
+    expect(replacedUrl).not.toContain("pr=461674");
+  });
+
+  test("フォーム不正入力・404・403レート制限・500・ネットワークエラーを適切にハンドリングする", async () => {
+    const { doc, els, trigger } = createMockDom(baseContext);
+    const win: NonNullable<PrLookupClientDeps["win"]> = {
+      location: { href: "https://example.test/", search: "" },
+      history: { replaceState: () => {} },
+    };
+
+    let mode: "404" | "403" | "500" | "throw" = "404";
+    const fetchFn: typeof fetch = (async () => {
+      if (mode === "throw") throw new Error("network down");
+      if (mode === "404") return new Response("Not Found", { status: 404 });
+      if (mode === "403") {
+        return new Response("Rate Limit", {
+          status: 403,
+          headers: { "x-ratelimit-reset": "1765760000" },
+        });
+      }
+      return new Response("Server Error", { status: 500 });
+    }) as unknown as typeof fetch;
+
+    const client = initPrLookupClient({ doc, win, fetchFn });
+    expect(client).not.toBeNull();
+    if (!client) return;
+
+    const inputEl = els.get("pr-lookup-input");
+    const feedbackEl = els.get("pr-lookup-feedback");
+    if (!inputEl || !feedbackEl) return;
+
+    // 不正入力
+    inputEl.value = "invalid-input";
+    trigger("pr-lookup-form", "submit");
+    expect(feedbackEl.className).toContain("is-error");
+
+    // 404
+    mode = "404";
+    await client.lookupPr(999999);
+    expect(feedbackEl.textContent).toContain("見つかりませんでした");
+
+    // 403
+    mode = "403";
+    await client.lookupPr(999999);
+    expect(feedbackEl.textContent).toContain("未認証レート制限");
+
+    // 500
+    mode = "500";
+    await client.lookupPr(999999);
+    expect(feedbackEl.textContent).toContain("HTTP 500");
+
+    // network error
+    mode = "throw";
+    await client.lookupPr(999999);
+    expect(feedbackEl.textContent).toContain("ネットワークエラー");
   });
 });

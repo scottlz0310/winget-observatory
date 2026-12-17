@@ -13,6 +13,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- 任意 PR 照会の判定ロジックを `src/domain/pr-lookup.ts` へ統合（`Bun.build` によるブラウザ向け SSoT バンドル化）し、タイトル非依存のラベルベース・レーン判別（`New-Package` / `New version` / 判定保留）および `Validation-Completed` を SSoT とする健康判定（`Azure-Pipeline-Passed` は補足バッジ扱い、パイプライン待機中の中間ステータス追加、`New version` 専用目安表示）へ統一した (#225)
 - Bun と Node.js の版を `.bun-version` と、ワークフローへの直書きから `mise.toml` にまとめ、CI は `oven-sh/setup-bun` と `actions/setup-node` の代わりに `jdx/mise-action` で入れるようにしました。開発では `mise install` が必要です。
 - `.gitignore` に `.env` / `.env.*`（`.env.example` は除く）、Cloudflare Workers のローカル用 Secret（`.dev.vars`）、GitHub App の秘密鍵（`*.pem`）を追加し、秘密情報を誤ってコミットしないようにしました。
 
