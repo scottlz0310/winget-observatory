@@ -332,4 +332,5 @@ export interface ExploreDepthsOptions {
   noTargetPr: boolean;
   noHistory: boolean;
   asJson: boolean;
+  now?: Date;
 }

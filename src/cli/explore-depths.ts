@@ -228,7 +228,7 @@ export async function runExploreDepths(
     expressBottom = expressItems.map(formatDepthsRow);
   }
 
-  const now = new Date();
+  const now = options.now ?? new Date();
   const defaultDataDir = resolveDefaultDataDir();
   const resolvedSamplesPath = options.samplesPath
     ? resolve(process.cwd(), options.samplesPath)
