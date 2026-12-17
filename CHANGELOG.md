@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- ダッシュボードの所要日数統計セクションに「初動 → マージ」完了スピード分布（4 区分 100% 積み上げ横棒グラフ・母集団×コミット数 2 軸切替 UI）を追加した (#228)
 - マージ済みサンプル（`merged-samples.jsonl`）への初回人間介入日時（`FirstHumanInterventionAt`）の保存・段階補完、および「初動（初回人間介入）→ マージ」の 4 区分速度分布集計（`InterventionSpeed`：母集団×コミット数フィルタ対応）をスナップショットへ追加した (Refs #228)
 - 定期観測（`progress`）へ前線観察による動的待機目安（`PipelineFrontMetrics`：未着手ラベル未付与 PR の投入ラグ、`Validation-Completed` 通過所要時間、`New version` 自動マージ中央値/P75）の収集を追加し、任意 PR 照会 UI へ固定値ではなく現在の前線に基づく動的目安を連携した（データ不足時は「算出中」フォールバック） (#225)
 - 共有 lint（`scottlz0310/.github` の `workflow-lint`）を、commit 時（lefthook）と CI に導入した。ワークフローの構文と意味を検査する。
