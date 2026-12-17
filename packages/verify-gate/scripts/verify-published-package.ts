@@ -360,14 +360,16 @@ async function verifyOnce(params: {
 
   const tmp = mkdtempSync(join(tmpdir(), "vg-npm-verify-"));
   try {
-    const regTgz = join(tmp, "registry.tgz");
     const dirExp = join(tmp, "expected");
     const dirReg = join(tmp, "registry");
     mkdirSync(dirExp, { recursive: true });
     mkdirSync(dirReg, { recursive: true });
-    await Bun.write(regTgz, registryBytes);
-    execFileSync("tar", ["-xzf", params.expectedTarball, "-C", dirExp]);
-    execFileSync("tar", ["-xzf", regTgz, "-C", dirReg]);
+    // Windows の GNU tar (Git for Windows) が "C:..." をリモートホストと誤認する問題を避けるため stdin 経由で展開する
+    execFileSync("tar", ["-xzf", "-"], {
+      cwd: dirExp,
+      input: readFileSync(params.expectedTarball),
+    });
+    execFileSync("tar", ["-xzf", "-"], { cwd: dirReg, input: Buffer.from(registryBytes) });
     const diff = compareExtractedDirectories(dirExp, dirReg);
     if (!diff.ok) {
       throw new Error(`公開済み tarball の内容検証に失敗: ${diff.reason}`);

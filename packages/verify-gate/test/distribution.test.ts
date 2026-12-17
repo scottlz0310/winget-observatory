@@ -281,12 +281,14 @@ describe("verify-gate distribution bundle & release provenance", () => {
       writeFileSync(join(srcDir, "README.md"), "# readme\n", "utf8");
 
       const expectedTgz = join(tmpDir, "expected.tgz");
-      execFileSync("tar", ["-czf", expectedTgz, "-C", join(tmpDir, "pkg-src"), "package"]);
+      execFileSync("tar", ["-czf", "expected.tgz", "-C", "pkg-src", "package"], { cwd: tmpDir });
 
       // 内容同一だが別圧縮（別 gzip ヘッダ/タイムスタンプ等）でも展開内容一致で検証可能にするため、
       // 同一ファイルを再圧縮した tarball を registry 側として用意
       const registryTgz = join(tmpDir, "registry-src.tgz");
-      execFileSync("tar", ["-czf", registryTgz, "-C", join(tmpDir, "pkg-src"), "package"]);
+      execFileSync("tar", ["-czf", "registry-src.tgz", "-C", "pkg-src", "package"], {
+        cwd: tmpDir,
+      });
       const registryBytes = readFileSync(registryTgz);
       const regSha512Base64 = createHash("sha512").update(registryBytes).digest("base64");
       const regSha512Hex = createHash("sha512").update(registryBytes).digest("hex");
@@ -515,7 +517,7 @@ describe("verify-gate distribution bundle & release provenance", () => {
       writeFileSync(join(diffSrcDir, "dist", "cli.mjs"), "console.log('MODIFIED');\n", "utf8");
       writeFileSync(join(diffSrcDir, "README.md"), "# readme\n", "utf8");
       const diffTgz = join(tmpDir, "diff.tgz");
-      execFileSync("tar", ["-czf", diffTgz, "-C", join(tmpDir, "diff-src"), "package"]);
+      execFileSync("tar", ["-czf", "diff.tgz", "-C", "diff-src", "package"], { cwd: tmpDir });
       const diffBytes = readFileSync(diffTgz);
       const diffSha512Base64 = createHash("sha512").update(diffBytes).digest("base64");
       const diffSha512Hex = createHash("sha512").update(diffBytes).digest("hex");

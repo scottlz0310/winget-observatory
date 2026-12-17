@@ -20,6 +20,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Bun と Node.js の版を `.bun-version` と、ワークフローへの直書きから `mise.toml` にまとめ、CI は `oven-sh/setup-bun` と `actions/setup-node` の代わりに `jdx/mise-action` で入れるようにしました。開発では `mise install` が必要です。
 - `.gitignore` に `.env` / `.env.*`（`.env.example` は除く）、Cloudflare Workers のローカル用 Secret（`.dev.vars`）、GitHub App の秘密鍵（`*.pem`）を追加し、秘密情報を誤ってコミットしないようにしました。
 
+### Fixed
+
+- `verify-gate` の配布検証スクリプト（`packages/verify-gate/scripts/verify-published-package.ts`）およびテスト（`distribution.test.ts`）で、`tar` コマンドに Windows 絶対パス（`C:\...`）を渡さず `cwd`＋相対パスおよび `stdin`（`-xzf -`）経由で圧縮・展開するよう修正し、Git for Windows（GNU tar）環境でも失敗しないようにした (#222)
+
 ## [0.14.0] - 2026-12-15
 
 ### Added
