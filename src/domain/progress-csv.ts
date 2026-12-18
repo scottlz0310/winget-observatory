@@ -64,6 +64,8 @@ export function toHistoryRow(raw: Record<string, string>): ProgressHistoryRow {
     CommitCount: raw.CommitCount ?? "",
     MergedOlder: raw.MergedOlder ?? "",
     ClosedOlder: raw.ClosedOlder ?? "",
+    MergeFrontierCreatedAt: raw.MergeFrontierCreatedAt ?? "",
+    MergeFrontierDefinition: raw.MergeFrontierDefinition ?? "",
   };
 }
 
@@ -86,6 +88,8 @@ export function serializeCsvRows(rows: ProgressHistoryRow[]): string {
     "QueueBasis",
     "MergedOlder",
     "ClosedOlder",
+    "MergeFrontierCreatedAt",
+    "MergeFrontierDefinition",
   ];
 
   const headerLine = headers.map((h) => `"${h}"`).join(",");

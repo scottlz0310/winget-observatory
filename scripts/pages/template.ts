@@ -17,6 +17,7 @@ import {
   extractFrontObservations,
   smoothHealthyFront,
 } from "../../src/domain/frontier-smoothing";
+import { calculateQueueFrontiers } from "../../src/domain/queue-frontiers";
 import { escapeHtml } from "./formatters";
 import { PROJECT_INFO } from "./project-info";
 import {
@@ -60,6 +61,7 @@ export function generateDashboardHtml(input: DashboardRenderInput): string {
     healthyFrontierSamples = [],
     firstTimerFrontierSamples = [],
     mainstreamFrontierSamples = [],
+    initialFrontierHistory = [],
     firstTimerFastestRanking,
   } = input;
 
@@ -144,6 +146,9 @@ export function generateDashboardHtml(input: DashboardRenderInput): string {
   const frontObservations = extractFrontObservations(csvRows);
   const frontAdvance = calculateFrontAdvance(frontObservations, bandSnapshot.nowMs);
   const smoothedFront = smoothHealthyFront(frontObservations, bandSnapshot.nowMs);
+  const queueFrontiers = isGlobalMode
+    ? calculateQueueFrontiers(progress, depths, initialFrontierHistory, csvRows)
+    : undefined;
 
   // 直近 10 件の推移（差分付き、新しい順）
   const recentHistoryWithDeltas = metrics.historyWithDeltas.slice(-10).reverse();
@@ -172,7 +177,7 @@ export function generateDashboardHtml(input: DashboardRenderInput): string {
         repo,
         progress,
         band: bandSnapshot,
-        frontAdvance,
+        queueFrontiers,
         totalAheadDeltaBadge,
       })}
 
@@ -270,6 +275,7 @@ ${DASHBOARD_CSS}
       targetPrNum,
       velocity: metrics.velocity,
       exitBreakdown,
+      queueFrontiers,
     })}
 
     ${chartAndExitHtml}

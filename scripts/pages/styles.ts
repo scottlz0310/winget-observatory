@@ -586,6 +586,30 @@ export const DASHBOARD_CSS = `    :root {
       font-weight: 600;
       padding: 0.15rem 0 0.35rem;
     }
+    .queue-frontier-pace {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.8rem;
+      margin: 0.75rem 0;
+    }
+    .queue-frontier-pace caption { text-align: left; font-weight: 700; }
+    .queue-frontier-pace th, .queue-frontier-pace td {
+      text-align: left;
+      vertical-align: top;
+      border-bottom: 1px solid var(--border-color);
+      padding: 0.35rem 0.25rem;
+    }
+    .queue-frontier-pace small { display: block; font-weight: normal; color: var(--text-muted); }
+    .queue-dist-frontier-gap { margin-top: 0.3rem; }
+    .queue-dist-frontier {
+      display: block;
+      grid-column: 1 / -1;
+      padding: 0.2rem 0.3rem;
+      border-top: 2px solid var(--primary);
+      font-weight: 600;
+    }
+    .queue-dist-frontier--initial { border-top-style: dashed; }
+    .queue-dist-row--frontier-band { background-color: var(--primary-light); }
     .queue-dist-legend { font-size: 0.75rem; text-align: right; margin-top: 0.5rem; }
     .queue-dist-card {
       padding: 0;

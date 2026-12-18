@@ -1,6 +1,8 @@
 import { describe, expect, test } from "bun:test";
+import { renderQueueFrontierPace } from "../../scripts/pages/sections/pace";
 import { renderQueueDistributionSection } from "../../scripts/pages/sections/queue-distribution";
 import { HOUR_MS } from "../../src/domain/formatters";
+import type { QueueFrontiers } from "../../src/domain/queue-frontiers";
 import type { VelocityMetrics } from "../../src/models/dashboard";
 import type { ExitBreakdownResult } from "../../src/models/exit-breakdown";
 import type { QueueDistribution } from "../../src/models/queue-distribution";
@@ -41,7 +43,11 @@ const exit = (hours = 168, created = 132): ExitBreakdownResult => ({
 
 const render = (
   overrides: Partial<QueueDistribution> = {},
-  extra: { velocity?: VelocityMetrics; exitBreakdown?: ExitBreakdownResult } = {},
+  extra: {
+    velocity?: VelocityMetrics;
+    exitBreakdown?: ExitBreakdownResult;
+    queueFrontiers?: QueueFrontiers;
+  } = {},
 ): string =>
   renderQueueDistributionSection({
     distribution: { ...distribution, ...overrides },
@@ -52,6 +58,54 @@ const render = (
   });
 
 describe("renderQueueDistributionSection", () => {
+  const frontier = (iso: string) => ({
+    createdMs: Date.parse(iso),
+    scope: "全提出者",
+    sampleCount: 30,
+  });
+  const frontiers: QueueFrontiers = {
+    initial: frontier("2026-10-11T15:30:00Z"),
+    merge: frontier("2026-10-10T15:30:00Z"),
+    initialMoves: [1, 0],
+    mergeMoves: [-2, null],
+    gapDays: 1,
+    gapWeeklyChange: null,
+  };
+
+  test("起票日を JST で揃え、中央値の行と現在幅を表示する", () => {
+    const html = render({}, { queueFrontiers: frontiers });
+    expect(html).toContain("前線間 <strong>1.0 日</strong>・7日前比 —");
+    expect(html).toMatch(
+      /data-queue-date="2026-10-11"[^>]*>\s*<span class="queue-dist-frontier queue-dist-frontier--merge">🚀 マージ前線/,
+    );
+    expect(html).toMatch(
+      /data-queue-date="2026-10-12"[^>]*>\s*<span class="queue-dist-frontier queue-dist-frontier--initial">👀 初動前線/,
+    );
+    expect(html).toContain('queue-dist-row--frontier-band" data-queue-date="2026-10-11"');
+  });
+
+  test.each([
+    ["同日", frontier("2026-10-10T16:30:00Z"), "0.0 日", false],
+    ["逆順", frontier("2026-10-09T15:30:00Z"), "マージ前線の起票日時が新しい", true],
+    ["表示より前", frontier("2026-10-01T00:00:00Z"), "表示範囲より前", false],
+    ["表示より後", frontier("2026-10-13T00:00:00Z"), "表示範囲より後", false],
+    ["未観測", null, "前線間 <strong>—</strong>", false],
+  ] as const)("%s の場合も前線を誤配置しない", (_name, initial, note, shaded) => {
+    const gapDays =
+      initial && frontiers.merge
+        ? Math.abs(initial.createdMs - frontiers.merge.createdMs) / (24 * HOUR_MS)
+        : null;
+    const html = render({}, { queueFrontiers: { ...frontiers, initial, gapDays } });
+    expect(html).toContain(note);
+    expect(html.includes("queue-dist-row--frontier-band")).toBe(shaded);
+  });
+
+  test("前進ペースは正負・変化なし・欠測を表示し分ける", () => {
+    const html = renderQueueFrontierPace(frontiers);
+    for (const text of ["1.0 日分前進", "2.0 日分後退", "変化なし", "—"])
+      expect(html).toContain(text);
+  });
+
   test("内訳サマリ・まとめの行・0 件の日・両マーカーを表示する", () => {
     const html = render();
 

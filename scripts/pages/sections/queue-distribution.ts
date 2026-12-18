@@ -1,7 +1,14 @@
 // 作成順の待ち件数を起票日（JST）ごとの健康・非健康の積み上げ横棒で描画するセクション
 
-import { formatJstDateTime, formatMonthDay, HOUR_MS, round1 } from "../../../src/domain/formatters";
+import {
+  formatJstDate,
+  formatJstDateTime,
+  formatMonthDay,
+  HOUR_MS,
+  round1,
+} from "../../../src/domain/formatters";
 import { buildQueueHistogram } from "../../../src/domain/queue-distribution";
+import type { QueueFrontier, QueueFrontiers } from "../../../src/domain/queue-frontiers";
 import type { VelocityMetrics } from "../../../src/models/dashboard";
 import type { ExitBreakdownResult } from "../../../src/models/exit-breakdown";
 import type {
@@ -14,6 +21,33 @@ import { isMatchingExitBreakdown } from "./pace";
 
 const HEADING = '<h2 class="section-title">🧱 起票日ごとの待ち件数分布</h2>';
 const WEEKDAYS = ["日", "月", "火", "水", "木", "金", "土"];
+
+function frontierMarker(kind: "initial" | "merge", frontier: QueueFrontier | null) {
+  if (!frontier) return null;
+  const name = kind === "initial" ? "👀 初動前線" : "🚀 マージ前線";
+  return {
+    date: formatJstDate(frontier.createdMs),
+    html: `<span class="queue-dist-frontier queue-dist-frontier--${kind}">${name}
+      ${escapeHtml(formatJstDateTime(frontier.createdMs))} JST
+      <small>（${escapeHtml(frontier.scope)}・${formatNumber(frontier.sampleCount)} 件）</small></span>`,
+  };
+}
+
+function renderFrontierGap(frontiers: QueueFrontiers): string {
+  const { gapDays, gapWeeklyChange, initial, merge } = frontiers;
+  const change =
+    gapWeeklyChange === null
+      ? "—"
+      : Math.abs(gapWeeklyChange).toFixed(1) === "0.0"
+        ? "変化なし"
+        : `${Math.abs(gapWeeklyChange).toFixed(1)} 日${gapWeeklyChange > 0 ? "拡大" : "縮小"}`;
+  const order =
+    initial && merge && initial.createdMs < merge.createdMs
+      ? "（マージ前線の起票日時が新しい）"
+      : "";
+  return `<p class="queue-dist-frontier-gap">前線間 <strong>${gapDays === null ? "—" : `${gapDays.toFixed(1)} 日`}</strong>${order}・7日前比 ${change}</p>
+    <p class="section-note queue-dist-note">帯の幅は、別々の PR 集団の起票日時中央値の間隔です。</p>`;
+}
 
 /** "YYYY-MM-DD"（JST の日付）を "MM/DD(曜)" にする */
 function formatDayLabel(date: string): string {
@@ -29,14 +63,27 @@ function renderBarRow(params: {
   unhealthy: number;
   max: number;
   markers: string[];
+  frontiers?: string[];
+  inBand?: boolean;
 }): string {
-  const { label, tooltipLabel, dateAttr, healthy, unhealthy, max, markers } = params;
+  const {
+    label,
+    tooltipLabel,
+    dateAttr,
+    healthy,
+    unhealthy,
+    max,
+    markers,
+    frontiers = [],
+    inBand,
+  } = params;
   const total = healthy + unhealthy;
   const width = (count: number): string => `${((count / max) * 100).toFixed(2)}%`;
   const tooltip = `${tooltipLabel}: 合計 ${total} 件（健康 ${healthy} 件・非健康 ${unhealthy} 件）`;
   const dateDataAttr = dateAttr ? ` data-queue-date="${escapeHtml(dateAttr)}"` : "";
 
-  return `<li class="queue-dist-row"${dateDataAttr} title="${escapeHtml(tooltip)}">
+  return `<li class="queue-dist-row${inBand ? " queue-dist-row--frontier-band" : ""}"${dateDataAttr} title="${escapeHtml(tooltip)}">
+        ${frontiers.join("")}
         <span class="queue-dist-label">${escapeHtml(label)}</span>
         <span class="queue-dist-track" aria-hidden="true"><span class="queue-dist-healthy" style="width: ${width(healthy)}"></span><span class="queue-dist-unhealthy" style="width: ${width(unhealthy)}"></span></span>
         <span class="queue-dist-count"><strong>${formatNumber(total)}</strong> <small>${formatNumber(healthy)} / ${formatNumber(unhealthy)}</small></span>
@@ -49,6 +96,7 @@ function renderRows(
   distribution: QueueDistribution,
   repo: string,
   targetPrNum: number | string | null,
+  queueFrontiers?: QueueFrontiers,
 ): string {
   const { older, days, front } = histogram;
   const max = Math.max(
@@ -61,6 +109,22 @@ function renderRows(
   const frontMarker = `⚓ 健康的大底 ${prLink(distribution.FrontNumber)}（${escapeHtml(formatJstDateTime(distribution.FrontCreatedAt))} 起票）`;
 
   const rows: string[] = [];
+  const firstDay = days[0]?.Date ?? "";
+  const lastDay = days.at(-1)?.Date ?? "";
+  const frontiers = queueFrontiers
+    ? [
+        frontierMarker("initial", queueFrontiers.initial),
+        frontierMarker("merge", queueFrontiers.merge),
+      ].filter((marker) => marker !== null)
+    : [];
+  const visible = frontiers.filter(({ date }) => date >= firstDay && date <= lastDay);
+  const band =
+    queueFrontiers?.gapDays != null && visible.length === 2
+      ? visible.map(({ date }) => date).sort()
+      : [];
+  for (const marker of frontiers.filter(({ date }) => date < firstDay)) {
+    rows.push(`<li>${marker.html} <small>（表示範囲より前）</small></li>`);
+  }
   if (older) {
     const label = `〜${formatMonthDay(Date.parse(`${older.endDate}T00:00:00+09:00`))} 以前`;
     rows.push(
@@ -94,9 +158,14 @@ function renderRows(
         unhealthy: day.Unhealthy,
         max,
         markers,
+        frontiers: visible.filter(({ date }) => date === day.Date).map(({ html }) => html),
+        inBand: band.length === 2 && day.Date >= band[0] && day.Date < band[1],
       }),
     );
   });
+  for (const marker of frontiers.filter(({ date }) => date > lastDay)) {
+    rows.push(`<li>${marker.html} <small>（表示範囲より後）</small></li>`);
+  }
   return rows.join("\n      ");
 }
 
@@ -151,8 +220,17 @@ export function renderQueueDistributionSection(params: {
   targetPrNum: number | string | null;
   velocity?: VelocityMetrics;
   exitBreakdown?: ExitBreakdownResult;
+  queueFrontiers?: QueueFrontiers;
 }): string {
-  const { distribution, smoothedFrontMs, repo, targetPrNum, velocity, exitBreakdown } = params;
+  const {
+    distribution,
+    smoothedFrontMs,
+    repo,
+    targetPrNum,
+    velocity,
+    exitBreakdown,
+    queueFrontiers,
+  } = params;
   if (!distribution) {
     return `<section>${HEADING}
     <p class="section-note">起票日別の分布は、次回の観測から表示します。</p></section>`;
@@ -174,13 +252,14 @@ export function renderQueueDistributionSection(params: {
       <div class="queue-dist-summary-header">
         <div class="queue-dist-summary-main">
           <div class="queue-dist-asymmetry">${wallVsPace}</div>
+          ${queueFrontiers ? renderFrontierGap(queueFrontiers) : ""}
           <div class="queue-dist-summary"><span class="queue-dist-key queue-dist-healthy"></span>健康 <strong>${formatNumber(healthy)}</strong> 件 ＋ <span class="queue-dist-key queue-dist-unhealthy"></span>非健康（大底以降） <strong>${formatNumber(unhealthySinceFront)}</strong> 件 ＋ 非健康（大底より古い） <strong>${formatNumber(unhealthyOlderThanFront)}</strong> 件 ＝ 合計 <strong>${formatNumber(total)}</strong> 件</div>
         </div>
       </div>
       <div class="queue-dist-body">
         <p class="section-note queue-dist-note">${scopeNote}</p>
         ${frontNote}<ol class="queue-dist">
-        ${renderRows(histogram, distribution, repo, targetPrNum)}
+        ${renderRows(histogram, distribution, repo, targetPrNum, queueFrontiers)}
         </ol>
         <p class="queue-dist-legend">右の数値は「合計　健康 / 非健康」です。</p>
       </div>

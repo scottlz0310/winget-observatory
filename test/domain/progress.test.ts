@@ -374,14 +374,14 @@ describe("Domain: CSV and Snapshot helpers", () => {
     expect(legacy.MergedOlder).toBe("");
     expect(legacy.ClosedOlder).toBe("");
     const serialized = serializeCsvRows([legacy]);
-    expect(serialized.split("\n")[0]).toBe(withNewColumns);
-    expect(serialized.split("\n")[1]).toEndWith(',"updated","",""');
+    expect(serialized.split("\n")[0]).toStartWith(withNewColumns);
+    expect(parseCsvRows(serialized)).toEqual([legacy]);
 
     // 新しい列のあるファイル → 値を保つ
     const [row] = parseCsvRows(`${withNewColumns}\n${newRow}\n`);
     expect(row.MergedOlder).toBe("192");
     expect(row.ClosedOlder).toBe("27");
-    expect(serializeCsvRows([row]).split("\n")[1]).toEndWith(',"updated","192","27"');
+    expect(parseCsvRows(serializeCsvRows([row]))).toEqual([row]);
   });
 
   test("旧い行と新しい行が混在するファイルも、そのまま書き戻せる", () => {

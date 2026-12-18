@@ -16,6 +16,7 @@ import {
   logRivals,
   reportSkippedObservation,
 } from "../domain/progress-format";
+import { mergeFrontierHistoryFields } from "../domain/queue-frontiers";
 import {
   DEFAULT_METADATA_REFRESH_BUDGET,
   DEFAULT_SAMPLE_CACHE_RETENTION_DAYS,
@@ -485,6 +486,7 @@ export async function runProgressCli(
         CommitCount: targetContext ? targetContext.commitCount : "",
         MergedOlder: exitCounts ? exitCounts.mergedOlder : "",
         ClosedOlder: exitCounts ? exitCounts.closedOlder : "",
+        ...mergeFrontierHistoryFields(snapshot),
       },
       snapshot,
     });
