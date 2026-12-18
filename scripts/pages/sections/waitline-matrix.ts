@@ -2,17 +2,12 @@
 
 import { isFirstTimerDepthsRow } from "../../../src/domain/depths";
 import { isPrivilegedOrBotAuthor } from "../../../src/domain/first-timer";
-import {
-  calculateNumericMedian,
-  DAY_MS,
-  formatJstDate,
-  formatJstDateTime,
-  round1,
-} from "../../../src/domain/formatters";
+import { DAY_MS, formatJstDate, formatJstDateTime, round1 } from "../../../src/domain/formatters";
 import {
   FIRST_REVIEW_COHORT_ITEM_LIMIT,
   summarizeInterventionFrontier,
 } from "../../../src/domain/intervention";
+import { mergeFrontierMedian } from "../../../src/domain/queue-frontiers";
 import type {
   DepthsRow,
   FirstReviewCohortItem,
@@ -340,18 +335,15 @@ function renderRecentMergedFrontierView(params: {
           ? `該当 0 件（過去 ${lookbackDays} 日）`
           : "未観測";
 
-  const createdMsList = samples
-    .map((s) => Date.parse(s.CreatedAt))
-    .filter((ms) => Number.isFinite(ms))
-    .sort((a, b) => a - b);
-  const medianCreatedMs = calculateNumericMedian(createdMsList);
+  const { createdMs: medianCreatedMs, sampleCount: frontierSampleCount } =
+    mergeFrontierMedian(samples);
   const metaParts: string[] = [];
   if (medianDays !== undefined && medianDays !== null) {
     metaParts.push(`通算中央値: ${medianDays} 日`);
   }
   if (medianCreatedMs !== null) {
     metaParts.push(
-      `直近サンプル起票中央値: ${formatJstDateTime(new Date(medianCreatedMs).toISOString(), false)}`,
+      `直近サンプル起票中央値: ${formatJstDateTime(medianCreatedMs)}（採用実績の最新 ${frontierSampleCount} 件から算出）`,
     );
   }
   const metaText = metaParts.join(" / ");

@@ -2,12 +2,39 @@
 
 import { DEFAULT_VELOCITY_WINDOW_HOURS } from "../../../src/domain/dashboard";
 import { formatJstDateTime } from "../../../src/domain/formatters";
+import { QUEUE_FRONTIER_WINDOWS, type QueueFrontiers } from "../../../src/domain/queue-frontiers";
 import type { VelocityMetrics } from "../../../src/models/dashboard";
 import type { ExitBreakdownResult } from "../../../src/models/exit-breakdown";
 import type { FrontAdvance, FrontObservation } from "../../../src/models/frontier-smoothing";
 import { escapeHtml, formatNumber } from "../formatters";
 
 const subtext = (html: string): string => `<div class="card-subtext"><span>${html}</span></div>`;
+
+function formatFrontierMovement(days: number | null): string {
+  if (days === null) return "—";
+  const magnitude = Math.abs(days).toFixed(1);
+  if (magnitude === "0.0") return "変化なし";
+  return `${magnitude} 日分${days > 0 ? "前進" : "後退"}`;
+}
+
+export function renderQueueFrontierPace(frontiers: QueueFrontiers): string {
+  const series = [
+    { label: "👀 初動前線", frontier: frontiers.initial, moves: frontiers.initialMoves },
+    { label: "🚀 マージ前線", frontier: frontiers.merge, moves: frontiers.mergeMoves },
+  ];
+  return `<table class="queue-frontier-pace">
+    <caption>前線の前進ペース（全提出者・起票日時 P50）</caption>
+    <thead><tr><th scope="col">前線</th>${QUEUE_FRONTIER_WINDOWS.map(({ label }) => `<th scope="col">${label}</th>`).join("")}</tr></thead>
+    <tbody>${series
+      .map(
+        ({ label, frontier, moves }) => `<tr>
+      <th scope="row">${label}${frontier ? `<small>${escapeHtml(formatJstDateTime(frontier.createdMs))} JST・${formatNumber(frontier.sampleCount)} 件<br>${escapeHtml(frontier.scope)}</small>` : "<small>未観測</small>"}</th>
+      ${moves.map((days) => `<td>${formatFrontierMovement(days)}</td>`).join("")}
+    </tr>`,
+      )
+      .join("")}</tbody>
+  </table>`;
+}
 
 /** 内訳がペースと同じ 2 観測を比較しているかを判定する（合計が食い違う内訳を出さないための SSoT） */
 export function isMatchingExitBreakdown(

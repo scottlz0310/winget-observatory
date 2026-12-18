@@ -138,6 +138,8 @@ export interface ProgressHistoryRow {
   MergedOlder?: number | string;
   /** 同じ条件で、未マージのままクローズされた PR の累積件数。旧スキーマの行では空文字（省略可） */
   ClosedOlder?: number | string;
+  MergeFrontierCreatedAt?: string;
+  MergeFrontierDefinition?: string;
 }
 
 /** 基準 PR との作成順の関係（番号は作成順に単調増加する） */

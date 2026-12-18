@@ -12,6 +12,10 @@ import {
 import { parseForecastHistory } from "../src/domain/forecast-history";
 import { parseCsvRows } from "../src/domain/progress-csv";
 import {
+  type FrontierObservation,
+  initialFrontierObservation,
+} from "../src/domain/queue-frontiers";
+import {
   extractFirstTimerFastestRanking,
   indexSampleCache,
   parseSampleCache,
@@ -131,28 +135,38 @@ export function buildDashboard(options: BuildOptions): { htmlPath: string } {
     [],
   );
 
-  const { healthyFrontierSamples, firstTimerFrontierSamples, mainstreamFrontierSamples } =
-    readOptionalParsed<{
-      healthyFrontierSamples: HealthyFrontierSample[];
-      firstTimerFrontierSamples: FirstTimerFrontierSample[];
-      mainstreamFrontierSamples: MainstreamFrontierSample[];
-    }>(
-      join(dataDir, "depths-history.jsonl"),
-      "キュー境界履歴",
-      (raw) => {
-        const depthsHistory = parseDepthsHistory(raw);
-        return {
-          healthyFrontierSamples: extractHealthyFrontierSamples(depthsHistory),
-          firstTimerFrontierSamples: extractFirstTimerFrontierSamples(depthsHistory),
-          mainstreamFrontierSamples: extractMainstreamFrontierSamples(depthsHistory),
-        };
-      },
-      {
-        healthyFrontierSamples: [],
-        firstTimerFrontierSamples: [],
-        mainstreamFrontierSamples: [],
-      },
-    );
+  const {
+    healthyFrontierSamples,
+    firstTimerFrontierSamples,
+    mainstreamFrontierSamples,
+    initialFrontierHistory,
+  } = readOptionalParsed<{
+    healthyFrontierSamples: HealthyFrontierSample[];
+    firstTimerFrontierSamples: FirstTimerFrontierSample[];
+    mainstreamFrontierSamples: MainstreamFrontierSample[];
+    initialFrontierHistory: FrontierObservation[];
+  }>(
+    join(dataDir, "depths-history.jsonl"),
+    "キュー境界履歴",
+    (raw) => {
+      const depthsHistory = parseDepthsHistory(raw);
+      return {
+        healthyFrontierSamples: extractHealthyFrontierSamples(depthsHistory),
+        firstTimerFrontierSamples: extractFirstTimerFrontierSamples(depthsHistory),
+        mainstreamFrontierSamples: extractMainstreamFrontierSamples(depthsHistory),
+        initialFrontierHistory: depthsHistory
+          .filter((entry) => entry.Repository === depths?.Repository)
+          .map(initialFrontierObservation)
+          .filter((entry) => entry !== null),
+      };
+    },
+    {
+      healthyFrontierSamples: [],
+      firstTimerFrontierSamples: [],
+      mainstreamFrontierSamples: [],
+      initialFrontierHistory: [],
+    },
+  );
 
   const forecastHistory = readOptionalParsed<ForecastHistoryLine[]>(
     join(dataDir, "forecast-history.jsonl"),
@@ -184,6 +198,7 @@ export function buildDashboard(options: BuildOptions): { htmlPath: string } {
     healthyFrontierSamples,
     firstTimerFrontierSamples,
     mainstreamFrontierSamples,
+    initialFrontierHistory,
     firstTimerFastestRanking,
   });
   const htmlPath = join(outputDir, "index.html");

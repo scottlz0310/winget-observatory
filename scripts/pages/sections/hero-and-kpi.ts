@@ -1,6 +1,7 @@
 // 統合処理バンドヒーローカード・KPI グリッド・トリアージフロー図の描画セクション
 
 import { formatJstDate, formatMonthDay } from "../../../src/domain/formatters";
+import type { QueueFrontiers } from "../../../src/domain/queue-frontiers";
 import type { DashboardCalculatedMetrics } from "../../../src/models/dashboard";
 import type { ExitBreakdownResult } from "../../../src/models/exit-breakdown";
 import type { FirstReviewForecast } from "../../../src/models/forecast";
@@ -9,7 +10,7 @@ import type { ForecastComparison, HypothesisId } from "../../../src/models/forec
 import type { FrontAdvance } from "../../../src/models/frontier-smoothing";
 import { escapeHtml, formatEtaDays, formatNumber, renderBadgeHtml } from "../formatters";
 import type { DeltaBadge, LatestProgress } from "../types";
-import { renderFrontAdvance, renderQueuePace } from "./pace";
+import { renderFrontAdvance, renderQueueFrontierPace, renderQueuePace } from "./pace";
 
 const HYPOTHESIS_STYLE: Record<HypothesisId, { mark: string; color: string }> = {
   "rank-velocity": { mark: "①", color: "var(--primary)" },
@@ -196,7 +197,7 @@ function renderHeroStatusGrid(params: {
         <div class="card-subtext">${mainstreamSubHtml}</div>
       </div>
       <div class="hero-status-item">
-        <div style="font-size: 0.75rem; color: var(--text-muted);">🚀 マージ前線（直近マージ実績・全体 ${escapeHtml(lookbackDays)} 日）</div>
+        <div style="font-size: 0.75rem; color: var(--text-muted);">${isGlobalMode ? "🚀 マージ実績（通算所要日数 P50・全体" : "🚀 マージ前線（直近マージ実績・全体"} ${escapeHtml(lookbackDays)} 日）</div>
         <div style="font-size: 1.05rem; font-weight: 700; margin-top: 0.15rem;">${mergeFrontHtml}</div>
         <div class="card-subtext">${mergeFrontSubHtml}</div>
       </div>
@@ -465,10 +466,10 @@ export function renderGlobalQueueHero(params: {
   repo: string;
   progress: LatestProgress | null;
   band: ForecastBandSnapshot;
-  frontAdvance: FrontAdvance;
+  queueFrontiers?: QueueFrontiers;
   totalAheadDeltaBadge: DeltaBadge;
 }): string {
-  const { repo, progress, band, frontAdvance, totalAheadDeltaBadge } = params;
+  const { repo, progress, band, queueFrontiers, totalAheadDeltaBadge } = params;
   const totalOpen = Number(progress?.TotalAhead);
   const hasTotalOpen = Number.isFinite(totalOpen);
   const distDays = progress?.QueueDistribution?.Days ?? [];
@@ -514,10 +515,10 @@ export function renderGlobalQueueHero(params: {
           <div style="font-size: 0.875rem; color: var(--text-muted); margin-top: 0.15rem;">
             起票: ${escapeHtml(frontCreatedAt ?? "-")}
           </div>
-          ${renderFrontAdvance(frontAdvance, repo)}
         </div>
       </div>
 
+      ${queueFrontiers ? renderQueueFrontierPace(queueFrontiers) : ""}
       ${renderHeroStatusGrid({ progress, band, repo, isGlobalMode: true })}
 
       <div class="card-subtext" style="margin-top: 0.75rem;">

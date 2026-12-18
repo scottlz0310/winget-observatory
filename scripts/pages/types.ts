@@ -1,5 +1,6 @@
 // GitHub Pages ダッシュボード描画モジュール共通の型定義
 
+import type { FrontierObservation } from "../../src/domain/queue-frontiers";
 import type { DepthsSnapshot } from "../../src/models/depths";
 import type {
   FirstTimerFrontierSample,
@@ -33,5 +34,6 @@ export interface DashboardRenderInput {
   healthyFrontierSamples?: HealthyFrontierSample[];
   firstTimerFrontierSamples?: FirstTimerFrontierSample[];
   mainstreamFrontierSamples?: MainstreamFrontierSample[];
+  initialFrontierHistory?: FrontierObservation[];
   firstTimerFastestRanking?: FirstTimerFastestRanking;
 }

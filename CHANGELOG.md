@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- 全キューに初動・マージ前線の起票日時 P50 の前進ペース（24 時間・7 日間）を表示し、起票日別の待ち件数分布に前線と間隔を重ねる (#235)
+
 ## [0.15.0] - 2026-12-17
 
 ### Added
