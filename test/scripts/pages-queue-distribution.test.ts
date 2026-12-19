@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { renderQueueFrontierPace } from "../../scripts/pages/sections/pace";
+import { renderQueueFrontierPositions } from "../../scripts/pages/sections/pace";
 import { renderQueueDistributionSection } from "../../scripts/pages/sections/queue-distribution";
 import { HOUR_MS } from "../../src/domain/formatters";
 import type { QueueFrontiers } from "../../src/domain/queue-frontiers";
@@ -66,8 +66,6 @@ describe("renderQueueDistributionSection", () => {
   const frontiers: QueueFrontiers = {
     initial: frontier("2026-10-11T15:30:00Z"),
     merge: frontier("2026-10-10T15:30:00Z"),
-    initialMoves: [1, 0],
-    mergeMoves: [-2, null],
     gapDays: 1,
     gapWeeklyChange: null,
   };
@@ -100,10 +98,11 @@ describe("renderQueueDistributionSection", () => {
     expect(html.includes("queue-dist-row--frontier-band")).toBe(shaded);
   });
 
-  test("前進ペースは正負・変化なし・欠測を表示し分ける", () => {
-    const html = renderQueueFrontierPace(frontiers);
-    for (const text of ["1.0 日分前進", "2.0 日分後退", "変化なし", "—"])
-      expect(html).toContain(text);
+  test("前線の現在位置は起票日時と母集団を表示し、未観測は未観測と示す", () => {
+    const html = renderQueueFrontierPositions({ ...frontiers, merge: null });
+    expect(html).toContain("2026-10-12 00:30");
+    expect(html).toContain("全提出者・30 件");
+    expect(html).toContain("未観測");
   });
 
   test("内訳サマリ・まとめの行・0 件の日・両マーカーを表示する", () => {

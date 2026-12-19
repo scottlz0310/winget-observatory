@@ -602,6 +602,28 @@ export const DASHBOARD_CSS = `    :root {
       padding: 0.35rem 0.25rem;
     }
     .queue-frontier-pace small { display: block; font-weight: normal; color: var(--text-muted); }
+    .pulse-hero { margin-bottom: 1.5rem; }
+    .pulse-total { margin: 0.75rem 0; }
+    .speed-chart { margin: 0.75rem 0; }
+    .speed-chart svg { max-width: 820px; margin: 0 auto; }
+    .speed-chart-title { font-weight: 700; font-size: 0.9rem; margin-bottom: 0.4rem; }
+    .speed-readout {
+      list-style: none;
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+      gap: 0.4rem 1rem;
+      margin-bottom: 0.5rem;
+      font-size: 0.8125rem;
+    }
+    .speed-readout-item {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.1rem 0.75rem;
+      padding-left: 0.6rem;
+      border-left: 4px solid var(--speed-color);
+    }
+    .speed-readout-name { font-weight: 700; flex-basis: 100%; }
+    .speed-chart-note { margin-top: 0.4rem; }
     .queue-dist-frontier-gap { margin-top: 0.3rem; }
     .queue-dist-frontier {
       display: block;

@@ -9,12 +9,14 @@ import {
 } from "../../scripts/pages/sections/pr-lookup";
 import { generateDashboardHtml } from "../../scripts/pages/template";
 import { CURRENT_DEPTHS_VERSION } from "../../src/domain/depths";
+import { DAY_MS } from "../../src/domain/formatters";
 import type { ObservatoryLookupContext } from "../../src/domain/pr-lookup";
 import {
   type GitHubRestPullResponse,
   renderLookupResultHtml,
 } from "../../src/domain/pr-lookup-presenter";
 import { QUEUE_BASIS_GLOBAL } from "../../src/domain/progress-csv";
+import { initialFrontierObservation } from "../../src/domain/queue-frontiers";
 
 const baseContext: ObservatoryLookupContext = {
   repo: "microsoft/winget-pkgs",
@@ -108,6 +110,85 @@ describe("generateDashboardHtml: 全キュー観測モード (#141)", () => {
     expect(html).toContain("予想の答え合わせ（検証アーカイブ）");
     expect(html).not.toContain("トリアージキュー構造");
     expect(html).not.toContain("待ち行列からの離脱の内訳");
+    expect(html).not.toMatch(/NaN|Infinity/);
+  });
+
+  test("脈拍計の主役は速度チャートで、4 枚カード・統計・⚓ は初期表示から外して折りたたむ", () => {
+    const frontier = {
+      Mode: "cohort-median-7d" as const,
+      WindowDays: 7,
+      CohortCount: 40,
+      OpenCount: 25,
+      MergedCount: 15,
+      MedianCreatedAt: "2026-11-11T00:00:00Z",
+      LagDays: 34,
+    };
+    const base = {
+      Repository: "microsoft/winget-pkgs",
+      DepthsVersion: CURRENT_DEPTHS_VERSION,
+      Timestamp: "2026-12-15T00:00:00Z",
+      AllAuthorsFirstReviewFrontier: frontier,
+    };
+    const current = initialFrontierObservation(base);
+    const previous = current?.createdMs
+      ? {
+          ...current,
+          observedMs: current.observedMs - DAY_MS,
+          createdMs: current.createdMs - DAY_MS,
+        }
+      : null;
+    const html = generateDashboardHtml({
+      progress: {
+        Timestamp: "2026-12-15T00:00:00Z",
+        TimestampJst: "2026-12-15(火) 09:00",
+        Repository: "microsoft/winget-pkgs",
+        TargetPr: null,
+        PrTitle: null,
+        PrUrl: null,
+        PrState: null,
+        FrontNumber: 450755,
+        FrontCreatedAt: "2026-10-12(月) 03:31",
+        ActiveAhead: null,
+        TotalAhead: 1200,
+        HealthyOpenCount: 1050,
+        Behind: null,
+        TotalLifetimeDays: null,
+        TurnLatencyDays: null,
+        WaitDays: null,
+        CommitCount: null,
+        TotalMedianDays: 38,
+        FirstTimerMedianDays: 32,
+        FirstTimerP75Days: 42,
+      },
+      depths: {
+        Timestamp: "2026-12-15T00:00:00Z",
+        TimestampJst: "2026-12-15(火) 09:00",
+        Repository: "microsoft/winget-pkgs",
+        TargetPr: null,
+        DepthsVersion: CURRENT_DEPTHS_VERSION,
+        AllAuthorsFirstReviewFrontier: frontier,
+      },
+      initialFrontierHistory: previous ? [previous] : [],
+      csvRows: [],
+      forecastHistory: [],
+    });
+
+    const hero = html.slice(
+      html.indexOf('aria-label="全キュー観測サマリ"'),
+      html.indexOf("</section>", html.indexOf('aria-label="全キュー観測サマリ"')),
+    );
+    const [initialView, collapsed] = hero.split('<details class="hero-details">');
+    expect(initialView).toContain('class="speed-chart"');
+    expect(initialView).toContain("data-speed-baseline");
+    expect(initialView).toContain("1,200");
+    expect(initialView).not.toContain("hero-status-grid");
+    expect(initialView).not.toContain("⚓");
+    expect(collapsed).toContain("hero-status-grid");
+    expect(collapsed).toContain("初回提出者コホート実績");
+    expect(html).not.toContain('class="grid kpi-grid"');
+
+    // 健康的大底は、生の観測値だけを番号・起票日時の両方に使う
+    expect(collapsed).toContain("健康的大底: #450755（起票 2026-10-12(月) 03:31）");
     expect(html).not.toMatch(/NaN|Infinity/);
   });
 

@@ -17,6 +17,7 @@ import {
   extractFrontObservations,
   smoothHealthyFront,
 } from "../../src/domain/frontier-smoothing";
+import { calculateFrontierSpeed } from "../../src/domain/frontier-speed";
 import { calculateQueueFrontiers } from "../../src/domain/queue-frontiers";
 import { escapeHtml } from "./formatters";
 import { PROJECT_INFO } from "./project-info";
@@ -29,7 +30,6 @@ import {
 import { renderFooterSection } from "./sections/footer";
 import {
   buildBandTimelineMarkers,
-  renderGlobalKpiGridSection,
   renderGlobalQueueHero,
   renderIntegratedForecastHero,
   renderKpiGridSection,
@@ -149,6 +149,7 @@ export function generateDashboardHtml(input: DashboardRenderInput): string {
   const queueFrontiers = isGlobalMode
     ? calculateQueueFrontiers(progress, depths, initialFrontierHistory, csvRows)
     : undefined;
+  const frontierSpeed = calculateFrontierSpeed(progress, depths, initialFrontierHistory, csvRows);
 
   // 直近 10 件の推移（差分付き、新しい順）
   const recentHistoryWithDeltas = metrics.historyWithDeltas.slice(-10).reverse();
@@ -172,22 +173,14 @@ export function generateDashboardHtml(input: DashboardRenderInput): string {
   };
 
   const heroSectionHtml = isGlobalMode
-    ? `<div class="dashboard-hero-split">
-      ${renderGlobalQueueHero({
+    ? renderGlobalQueueHero({
         repo,
         progress,
         band: bandSnapshot,
         queueFrontiers,
+        frontierSpeed,
         totalAheadDeltaBadge,
-      })}
-
-      ${renderGlobalKpiGridSection({
-        progress,
-        repo,
-        frontDeltaBadge,
-        totalAheadDeltaBadge,
-      })}
-    </div>`
+      })
     : `<div class="dashboard-hero-split">
       ${renderIntegratedForecastHero({
         targetPrNum: targetPrNum ?? "全キュー",

@@ -2,7 +2,7 @@
 
 import { DEFAULT_VELOCITY_WINDOW_HOURS } from "../../../src/domain/dashboard";
 import { formatJstDateTime } from "../../../src/domain/formatters";
-import { QUEUE_FRONTIER_WINDOWS, type QueueFrontiers } from "../../../src/domain/queue-frontiers";
+import type { QueueFrontiers } from "../../../src/domain/queue-frontiers";
 import type { VelocityMetrics } from "../../../src/models/dashboard";
 import type { ExitBreakdownResult } from "../../../src/models/exit-breakdown";
 import type { FrontAdvance, FrontObservation } from "../../../src/models/frontier-smoothing";
@@ -10,27 +10,20 @@ import { escapeHtml, formatNumber } from "../formatters";
 
 const subtext = (html: string): string => `<div class="card-subtext"><span>${html}</span></div>`;
 
-function formatFrontierMovement(days: number | null): string {
-  if (days === null) return "—";
-  const magnitude = Math.abs(days).toFixed(1);
-  if (magnitude === "0.0") return "変化なし";
-  return `${magnitude} 日分${days > 0 ? "前進" : "後退"}`;
-}
-
-export function renderQueueFrontierPace(frontiers: QueueFrontiers): string {
-  const series = [
-    { label: "👀 初動前線", frontier: frontiers.initial, moves: frontiers.initialMoves },
-    { label: "🚀 マージ前線", frontier: frontiers.merge, moves: frontiers.mergeMoves },
+/** 前線の現在位置（起票日時 P50）と母集団。前進速度はチャート側が示す */
+export function renderQueueFrontierPositions(frontiers: QueueFrontiers): string {
+  const rows = [
+    { label: "👀 初動前線", frontier: frontiers.initial },
+    { label: "🚀 マージ前線", frontier: frontiers.merge },
   ];
   return `<table class="queue-frontier-pace">
-    <caption>前線の前進ペース（全提出者・起票日時 P50）</caption>
-    <thead><tr><th scope="col">前線</th>${QUEUE_FRONTIER_WINDOWS.map(({ label }) => `<th scope="col">${label}</th>`).join("")}</tr></thead>
-    <tbody>${series
-      .map(
-        ({ label, frontier, moves }) => `<tr>
-      <th scope="row">${label}${frontier ? `<small>${escapeHtml(formatJstDateTime(frontier.createdMs))} JST・${formatNumber(frontier.sampleCount)} 件<br>${escapeHtml(frontier.scope)}</small>` : "<small>未観測</small>"}</th>
-      ${moves.map((days) => `<td>${formatFrontierMovement(days)}</td>`).join("")}
-    </tr>`,
+    <caption>前線の現在位置（全提出者・起票日時 P50）</caption>
+    <thead><tr><th scope="col">前線</th><th scope="col">起票日時 (JST)</th><th scope="col">母集団</th></tr></thead>
+    <tbody>${rows
+      .map(({ label, frontier }) =>
+        frontier
+          ? `<tr><th scope="row">${label}</th><td>${escapeHtml(formatJstDateTime(frontier.createdMs))}</td><td>${escapeHtml(frontier.scope)}・${formatNumber(frontier.sampleCount)} 件</td></tr>`
+          : `<tr><th scope="row">${label}</th><td colspan="2">未観測</td></tr>`,
       )
       .join("")}</tbody>
   </table>`;
