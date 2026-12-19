@@ -1,6 +1,7 @@
 // 統合処理バンドヒーローカード・KPI グリッド・トリアージフロー図の描画セクション
 
 import { formatJstDate, formatMonthDay } from "../../../src/domain/formatters";
+import type { FrontierSpeed } from "../../../src/domain/frontier-speed";
 import type { QueueFrontiers } from "../../../src/domain/queue-frontiers";
 import type { DashboardCalculatedMetrics } from "../../../src/models/dashboard";
 import type { ExitBreakdownResult } from "../../../src/models/exit-breakdown";
@@ -10,7 +11,8 @@ import type { ForecastComparison, HypothesisId } from "../../../src/models/forec
 import type { FrontAdvance } from "../../../src/models/frontier-smoothing";
 import { escapeHtml, formatEtaDays, formatNumber, renderBadgeHtml } from "../formatters";
 import type { DeltaBadge, LatestProgress } from "../types";
-import { renderFrontAdvance, renderQueueFrontierPace, renderQueuePace } from "./pace";
+import { renderFrontierSpeedChart } from "./frontier-speed-chart";
+import { renderFrontAdvance, renderQueueFrontierPositions, renderQueuePace } from "./pace";
 
 const HYPOTHESIS_STYLE: Record<HypothesisId, { mark: string; color: string }> = {
   "rank-velocity": { mark: "①", color: "var(--primary)" },
@@ -160,10 +162,13 @@ function renderHeroStatusGrid(params: {
   }
 
   // 3. 作成順の待ち件数 / マージ正常底（健康的大底・全体）
-  const healthyPr = band.snapshot.healthyBottomPr ?? progress?.FrontNumber ?? null;
+  // 全体観測では、起票日時と同じ生の観測値（progress.FrontNumber）だけを示す。平滑化した大底の番号を混ぜると同じ行で番号と日時が食い違う
+  const healthyPr = isGlobalMode
+    ? (progress?.FrontNumber ?? null)
+    : (band.snapshot.healthyBottomPr ?? progress?.FrontNumber ?? null);
   const healthyGap = band.snapshot.healthyBottomGapDays;
   const queueTitleHtml = isGlobalMode
-    ? "⚓ 全オープン待ち件数 / マージ正常底（健康的大底・全体）"
+    ? "⚓ 全オープン待ち件数 / 健康的大底（FIFO の正当な先頭）"
     : "⚓ 作成順の待ち件数 / マージ正常底（健康的大底・全体）差";
   const queueSubHtml = isGlobalMode
     ? healthyPr
@@ -461,15 +466,16 @@ export function renderTriageFlowSection(params: {
     </div>`;
 }
 
-/** 全キュー観測モード時のデフォルトヒーローカード（脈拍計・地形ビュー） */
+/** 全キュー観測モード時のデフォルトヒーローカード（脈拍計・地形ビュー）。主役は前線の前進速度チャートで、統計は折りたたむ */
 export function renderGlobalQueueHero(params: {
   repo: string;
   progress: LatestProgress | null;
   band: ForecastBandSnapshot;
   queueFrontiers?: QueueFrontiers;
+  frontierSpeed: FrontierSpeed;
   totalAheadDeltaBadge: DeltaBadge;
 }): string {
-  const { repo, progress, band, queueFrontiers, totalAheadDeltaBadge } = params;
+  const { repo, progress, band, queueFrontiers, frontierSpeed, totalAheadDeltaBadge } = params;
   const totalOpen = Number(progress?.TotalAhead);
   const hasTotalOpen = Number.isFinite(totalOpen);
   const distDays = progress?.QueueDistribution?.Days ?? [];
@@ -479,14 +485,8 @@ export function renderGlobalQueueHero(params: {
   const unhealthyCount =
     hasTotalOpen && healthyCount !== undefined ? Math.max(0, totalOpen - healthyCount) : undefined;
 
-  const frontNum = progress?.FrontNumber;
-  const frontCreatedAt = progress?.FrontCreatedAt;
-  const frontLink = frontNum
-    ? `<a href="https://github.com/${escapeHtml(repo)}/pull/${escapeHtml(frontNum)}" target="_blank" rel="noopener noreferrer">#${escapeHtml(frontNum)}</a>`
-    : "-";
-
   return `
-    <section class="card hero-band-card" aria-label="全キュー観測サマリ">
+    <section class="card hero-band-card pulse-hero" aria-label="全キュー観測サマリ">
       <div style="display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 0.5rem;">
         <div class="card-title" style="color: var(--primary); font-weight: 700; font-size: 1.05rem; margin-bottom: 0;">
           🌐 ${escapeHtml(repo)} 全キュー脈拍計（地形ビュー）
@@ -494,80 +494,31 @@ export function renderGlobalQueueHero(params: {
         <span class="badge" style="background: var(--primary-light); color: var(--primary);">全キュー常時観測</span>
       </div>
 
-      <div class="hero-band-summary">
-        <div class="hero-band-box is-mainstream">
-          <div style="font-size: 0.75rem; color: var(--text-muted); margin-bottom: 0.25rem;">現在の全オープン待ち PR（New-Package）</div>
-          <div style="font-size: 1.5rem; font-weight: 700;">${formatNumber(progress?.TotalAhead)} <span style="font-size: 0.9rem; font-weight: normal;">件</span></div>
-          <div style="font-size: 0.875rem; color: var(--text-muted); margin-top: 0.15rem;">
-            前回比: ${renderBadgeHtml(totalAheadDeltaBadge)}
-          </div>
-          <div class="card-subtext">
-            ${
-              healthyCount !== undefined && unhealthyCount !== undefined
-                ? `健康（待機中）: <strong>${formatNumber(healthyCount)}</strong> 件 / 非健康（要対応・検証中）: <strong>${formatNumber(unhealthyCount)}</strong> 件`
-                : "阻害ラベル・CI 状態にかかわらない全オープン PR 総数"
-            }
-          </div>
+      <div class="hero-band-box is-mainstream pulse-total">
+        <div style="font-size: 0.75rem; color: var(--text-muted); margin-bottom: 0.25rem;">現在の全オープン待ち PR（New-Package）</div>
+        <div style="font-size: 1.5rem; font-weight: 700;">${formatNumber(progress?.TotalAhead)} <span style="font-size: 0.9rem; font-weight: normal;">件</span></div>
+        <div style="font-size: 0.875rem; color: var(--text-muted); margin-top: 0.15rem;">
+          前回比: ${renderBadgeHtml(totalAheadDeltaBadge)}
         </div>
-        <div class="hero-band-box">
-          <div style="font-size: 0.75rem; color: var(--text-muted); margin-bottom: 0.25rem;">⚓ 健康的大底（FIFO の正当な先頭）</div>
-          <div style="font-size: 1.35rem; font-weight: 700;">${frontLink}</div>
-          <div style="font-size: 0.875rem; color: var(--text-muted); margin-top: 0.15rem;">
-            起票: ${escapeHtml(frontCreatedAt ?? "-")}
-          </div>
+        <div class="card-subtext">
+          ${
+            healthyCount !== undefined && unhealthyCount !== undefined
+              ? `健康（待機中）: <strong>${formatNumber(healthyCount)}</strong> 件 / 非健康（要対応・検証中）: <strong>${formatNumber(unhealthyCount)}</strong> 件`
+              : "阻害ラベル・CI 状態にかかわらない全オープン PR 総数"
+          }
         </div>
       </div>
 
-      ${queueFrontiers ? renderQueueFrontierPace(queueFrontiers) : ""}
-      ${renderHeroStatusGrid({ progress, band, repo, isGlobalMode: true })}
+      ${renderFrontierSpeedChart(frontierSpeed)}
+
+      <details class="hero-details">
+        <summary>📋 前線の現在位置・コホート統計・健康的大底（詳細）</summary>
+        ${queueFrontiers ? renderQueueFrontierPositions(queueFrontiers) : ""}
+        ${renderHeroStatusGrid({ progress, band, repo, isGlobalMode: true })}
+      </details>
 
       <div class="card-subtext" style="margin-top: 0.75rem;">
         ※ 上部の照会フォームに自分の PR 番号または URL を貼り付けると、健康状態チェックと現在の統計に基づく着地目安を確認できます。
       </div>
     </section>`;
-}
-
-/** 全キュー観測モード時の主要 KPI 4 カードグリッド */
-export function renderGlobalKpiGridSection(params: {
-  progress: LatestProgress | null;
-  repo: string;
-  frontDeltaBadge: DeltaBadge;
-  totalAheadDeltaBadge: DeltaBadge;
-}): string {
-  const { progress, repo, frontDeltaBadge, totalAheadDeltaBadge } = params;
-  const distDays = progress?.QueueDistribution?.Days ?? [];
-  const healthyCount =
-    progress?.HealthyOpenCount ??
-    (distDays.length > 0 ? distDays.reduce((acc, d) => acc + d.Healthy, 0) : undefined);
-  const firstTimerDays = progress?.FirstTimerLookbackDays ?? progress?.LookbackDays ?? 90;
-  const lookbackDays = progress?.LookbackDays ?? 30;
-
-  return `<div class="grid kpi-grid">
-      <div class="card">
-        <div class="card-title">全オープン待ち PR (New-Package)</div>
-        <div class="card-value">${formatNumber(progress?.TotalAhead)} <span style="font-size: 1rem; font-weight: normal;">件</span></div>
-        <div class="card-subtext">前回比: ${renderBadgeHtml(totalAheadDeltaBadge)}</div>
-      </div>
-
-      <div class="card">
-        <div class="card-title">健康な待機 PR（CI通過・阻害なし）</div>
-        <div class="card-value">${formatNumber(healthyCount)} <span style="font-size: 1rem; font-weight: normal;">件</span></div>
-        <div class="card-subtext">レビュー順番待ちの健康体 PR 総数</div>
-      </div>
-
-      <div class="card">
-        <div class="card-title">健康的大底（最古健康 PR）</div>
-        <div class="card-value">${progress?.FrontNumber ? `<a href="https://github.com/${escapeHtml(repo)}/pull/${progress.FrontNumber}" target="_blank" rel="noopener noreferrer">#${progress.FrontNumber}</a>` : "-"}</div>
-        <div class="card-subtext">
-          <span>起票: ${escapeHtml(progress?.FrontCreatedAt)}</span>
-          <span>(前回比: ${renderBadgeHtml(frontDeltaBadge)})</span>
-        </div>
-      </div>
-
-      <div class="card">
-        <div class="card-title">初回提出者コホート実績 (過去 ${escapeHtml(firstTimerDays)} 日)</div>
-        <div class="card-value">${progress?.FirstTimerMedianDays ?? "-"} <span style="font-size: 1rem; font-weight: normal;">日 (P50)</span></div>
-        <div class="card-subtext">P75: ${progress?.FirstTimerP75Days ?? "-"} 日 / 全体(${escapeHtml(lookbackDays)}日) P50: ${progress?.TotalMedianDays ?? "-"} 日</div>
-      </div>
-    </div>`;
 }

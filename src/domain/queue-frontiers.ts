@@ -9,17 +9,11 @@ import {
   DEFAULT_VELOCITY_WINDOW_HOURS,
   parseTimestampToMs,
   ROLLING_PACE_TOLERANCE_HOURS,
-  ROLLING_PACE_WINDOW_HOURS,
 } from "./dashboard";
 import { CURRENT_FIRST_TIMER_VERSION } from "./first-timer";
 import { calculateNumericMedian, DAY_MS, HOUR_MS } from "./formatters";
 import { FIRST_REVIEW_MAINSTREAM_MODE } from "./mainstream-cohort";
 import { QUEUE_BASIS_GLOBAL } from "./progress-csv";
-
-export const QUEUE_FRONTIER_WINDOWS = [
-  { hours: ROLLING_PACE_WINDOW_HOURS, label: "直近24時間" },
-  { hours: DEFAULT_VELOCITY_WINDOW_HOURS, label: "直近7日間" },
-] as const;
 
 type Progress = Partial<ProgressSnapshot>;
 type Depths = Partial<DepthsSnapshot>;
@@ -40,8 +34,6 @@ export interface QueueFrontier {
 export interface QueueFrontiers {
   initial: QueueFrontier | null;
   merge: QueueFrontier | null;
-  initialMoves: (number | null)[];
-  mergeMoves: (number | null)[];
   gapDays: number | null;
   gapWeeklyChange: number | null;
 }
@@ -89,17 +81,23 @@ export function initialFrontierObservation(depths: Depths | null): FrontierObser
   };
 }
 
-interface HistoricalFrontier {
+export interface HistoricalFrontier {
   observedMs: number;
   createdMs: number | null;
   definition: string;
 }
 
-function compareAt(
+export interface FrontierComparison {
+  base: HistoricalFrontier;
+  days: number;
+}
+
+/** 比較基準と現在値の定義が一致し、間に定義変更を挟まない場合だけ、`hours` 前との起票日差を返す */
+export function compareFrontierAt(
   current: HistoricalFrontier | null,
   history: readonly HistoricalFrontier[],
   hours: number,
-): { base: HistoricalFrontier; days: number } | null {
+): FrontierComparison | null {
   if (current?.createdMs == null || !Number.isFinite(current.observedMs)) return null;
   const targetMs = current.observedMs - hours * HOUR_MS;
   let distance = ROLLING_PACE_TOLERANCE_HOURS * HOUR_MS;
@@ -123,6 +121,28 @@ function compareAt(
   )
     return null;
   return { base, days: (current.createdMs - base.createdMs) / DAY_MS };
+}
+
+export function currentMergePoint(progress: Progress | null): HistoricalFrontier | null {
+  if (!progress?.Repository || !progress.LookbackDays) return null;
+  return {
+    observedMs: Date.parse(progress.Timestamp ?? ""),
+    createdMs: mergeFrontierMedian(progress.Samples ?? []).createdMs,
+    definition: mergeDefinition(progress),
+  };
+}
+
+export function mergeHistoryPoints(csvRows: readonly ProgressHistoryRow[]): HistoricalFrontier[] {
+  return csvRows
+    .filter((row) => row.TargetPr === "" && row.QueueBasis === QUEUE_BASIS_GLOBAL)
+    .map((row) => {
+      const createdMs = Date.parse(row.MergeFrontierCreatedAt ?? "");
+      return {
+        observedMs: parseTimestampToMs(row.Timestamp),
+        createdMs: Number.isFinite(createdMs) ? createdMs : null,
+        definition: row.MergeFrontierDefinition ?? "",
+      };
+    });
 }
 
 export function calculateQueueFrontiers(
@@ -150,38 +170,15 @@ export function calculateQueueFrontiers(
           sampleCount: mergeMedian.sampleCount,
           scope: `全提出者・採用マージの最新最大${SNAPSHOT_SAMPLE_LIMIT}件`,
         };
-  const mergePoint =
-    progress?.Repository && progress.LookbackDays
-      ? {
-          observedMs: Date.parse(progress.Timestamp ?? ""),
-          createdMs: mergeMedian.createdMs,
-          definition: mergeDefinition(progress),
-        }
-      : null;
-  const mergeHistory = csvRows
-    .filter((row) => row.TargetPr === "" && row.QueueBasis === QUEUE_BASIS_GLOBAL)
-    .map((row) => {
-      const createdMs = Date.parse(row.MergeFrontierCreatedAt ?? "");
-      return {
-        observedMs: parseTimestampToMs(row.Timestamp),
-        createdMs: Number.isFinite(createdMs) ? createdMs : null,
-        definition: row.MergeFrontierDefinition ?? "",
-      };
-    });
-  const initialMoves = QUEUE_FRONTIER_WINDOWS.map(({ hours }) =>
-    compareAt(initialPoint, initialHistory, hours),
-  );
-  const mergeMoves = QUEUE_FRONTIER_WINDOWS.map(({ hours }) =>
-    compareAt(mergePoint, mergeHistory, hours),
-  );
+  const mergePoint = currentMergePoint(progress);
+  const mergeHistory = mergeHistoryPoints(csvRows);
+  const weekHours = DEFAULT_VELOCITY_WINDOW_HOURS;
+  const initialBase = compareFrontierAt(initialPoint, initialHistory, weekHours)?.base;
+  const mergeBase = compareFrontierAt(mergePoint, mergeHistory, weekHours)?.base;
   const gapDays = initial && merge ? Math.abs(initial.createdMs - merge.createdMs) / DAY_MS : null;
-  const initialBase = initialMoves[1]?.base;
-  const mergeBase = mergeMoves[1]?.base;
   return {
     initial,
     merge,
-    initialMoves: initialMoves.map((move) => move?.days ?? null),
-    mergeMoves: mergeMoves.map((move) => move?.days ?? null),
     gapDays,
     gapWeeklyChange:
       gapDays !== null && initialBase?.createdMs != null && mergeBase?.createdMs != null

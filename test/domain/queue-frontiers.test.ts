@@ -77,8 +77,6 @@ test("保存済みのマージ前線を CSV 経由で読み、起票日差と帯
     [initialWeek],
     parseCsvRows(serializeCsvRows(rows)),
   );
-  expect(result.initialMoves).toEqual([null, 2]);
-  expect(result.mergeMoves).toEqual([-1, 1]);
   expect(result.gapDays).toBe(9);
   expect(result.gapWeeklyChange).toBe(1);
 });
@@ -91,17 +89,16 @@ test.each([
   ["基準 PR の履歴", 1, { TargetPr: "1" }],
 ] as const)("%s のマージ履歴から差分を作らない", (_name, offset, overrides) => {
   const result = calculateQueueFrontiers(progress, depths, [], [mergedRow(offset, overrides)]);
-  expect(result.mergeMoves).toEqual([null, null]);
   expect(result.gapDays).toBe(9);
   expect(result.gapWeeklyChange).toBeNull();
 });
 
-test("旧設定に戻った後も定義変更をまたいだ比較値を表示しない", () => {
+test("旧設定に戻った後も定義変更をまたいだ 7 日前比を表示しない", () => {
   const result = calculateQueueFrontiers(
     progress,
     depths,
     [],
-    [mergedRow(1), mergedRow(0.5, { MergeFrontierDefinition: "old" })],
+    [mergedRow(7), mergedRow(0.5, { MergeFrontierDefinition: "old" })],
   );
-  expect(result.mergeMoves).toEqual([null, null]);
+  expect(result.gapWeeklyChange).toBeNull();
 });
