@@ -2,7 +2,6 @@ import { describe, expect, test } from "bun:test";
 import {
   escapeHtml,
   formatDaysStat,
-  formatErrorDays,
   formatEtaDays,
   formatNumber,
   renderBadgeHtml,
@@ -10,7 +9,6 @@ import {
 import {
   renderBoundaryTableSection,
   renderExitBreakdownSection,
-  renderForecastScoreSection,
   renderRecentHistorySection,
   renderWaitlineMatrixSection as renderWaitlineMatrixSectionCompat,
 } from "../../scripts/pages/sections/depths-and-history";
@@ -77,14 +75,6 @@ describe("scripts/pages/formatters", () => {
     { input: 3.5, expected: "約 3.5 日後" },
   ])("formatEtaDays($input) -> $expected", ({ input, expected }) => {
     expect(formatEtaDays(input)).toBe(expected);
-  });
-
-  test.each([
-    { input: 0, expected: "±0 日" },
-    { input: 2.5, expected: "+2.5 日" },
-    { input: -1.5, expected: "-1.5 日" },
-  ])("formatErrorDays($input) -> $expected", ({ input, expected }) => {
-    expect(formatErrorDays(input)).toBe(expected);
   });
 
   test("formatDaysStat は欠損を '-' 表示、数値を太字で整形する", () => {
@@ -1077,7 +1067,6 @@ describe("generateDashboardHtml", () => {
     expect(renderSamplesSectionCompat).toBe(renderSamplesSection);
     expect(typeof renderBoundaryTableSection).toBe("function");
     expect(typeof renderExitBreakdownSection).toBe("function");
-    expect(typeof renderForecastScoreSection).toBe("function");
     expect(typeof renderRecentHistorySection).toBe("function");
     expect(typeof renderStatCard).toBe("function");
     expect(typeof renderFirstTimerCohortBlock).toBe("function");

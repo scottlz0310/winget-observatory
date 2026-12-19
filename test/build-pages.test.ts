@@ -924,12 +924,9 @@ describe("buildDashboard: 過去実績との比較", () => {
       expect(html).toContain("max-height: 420px;");
       expect(html).toContain("max-width: 820px;");
       expect(html).toContain("max-height: 155px;");
-      // 例外・特殊境界と予想の答え合わせは全幅配置（2×2 マトリクスより後）
+      // 例外・特殊境界は全幅配置（2×2 マトリクスより後）
       expect(html.indexOf("matrix-quadrant-grid")).toBeLessThan(
         html.indexOf("例外・特殊境界（真の大底・特急レーン）"),
-      );
-      expect(html.indexOf("例外・特殊境界（真の大底・特急レーン）")).toBeLessThan(
-        html.indexOf("予想の答え合わせ"),
       );
     } finally {
       rmSync(tempDir, { recursive: true, force: true });

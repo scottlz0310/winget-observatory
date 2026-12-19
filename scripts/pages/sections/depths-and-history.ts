@@ -1,17 +1,17 @@
-// 例外境界テーブル・予想答え合わせ・離脱内訳・直近10回履歴テーブルの描画セクション（待機ライン 2×2 マトリクスも互換 re-export）
+// 例外境界テーブル・離脱内訳・直近10回履歴テーブルの描画セクション（待機ライン 2×2 マトリクスも互換 re-export）
 
 import { formatDeltaBadge } from "../../../src/domain/dashboard";
 import { DEFAULT_EXIT_WINDOW_HOURS } from "../../../src/domain/exit-breakdown";
-import { formatJstDate, formatJstDateTime, round1 } from "../../../src/domain/formatters";
+import { formatJstDateTime, round1 } from "../../../src/domain/formatters";
 import type { HistoryRowWithDelta } from "../../../src/models/dashboard";
 import type { DepthsRow } from "../../../src/models/depths";
 import type {
   ExitBreakdownResult,
   ExitBreakdownUnavailableReason,
 } from "../../../src/models/exit-breakdown";
-import type { ForecastHistoryLine, ForecastScore } from "../../../src/models/forecast-history";
-import { escapeHtml, formatErrorDays, formatNumber, renderBadgeHtml } from "../formatters";
+import { escapeHtml, formatNumber, renderBadgeHtml } from "../formatters";
 import type { LatestDepths } from "../types";
+import { renderFoldSection } from "./fold";
 
 export { renderWaitlineMatrixSection } from "./waitline-matrix";
 
@@ -79,82 +79,6 @@ export function renderBoundaryTableSection(
         </tbody>
       </table>
     </div>`;
-}
-
-const SCORE_KEY_LABELS: Record<string, string> = {
-  "created-velocity": "① 順位消化（作成順）",
-  "rank-velocity": "① 順位消化（更新順・参考）",
-  "creation-order:median": "② 作成順（中央値）",
-  "creation-order:p75": "② 作成順（75%点）",
-};
-
-/** 予想の答え合わせ: 基準 PR のマージ後に、仮説・モデルごとの予想誤差および処理バンド的中率を示す */
-export function renderForecastScoreSection(
-  history: ForecastHistoryLine[],
-  scores: ForecastScore[],
-): string {
-  const recorded = history.filter((line) => line.Type === "forecast").length;
-  const note = `
-    <p class="section-note">
-      過去の基準 PR（検証アーカイブ）について、観測のたびに記録した予想日（2 つの仮説および統合処理バンド）と実際のマージ日との誤差・バンド的中率を採点した実績です。誤差は「予想日 − 実際のマージ日」で、+ は予想が遅すぎ、− は早すぎです。
-    </p>`;
-  if (scores.length === 0) {
-    return `
-    <h2 class="section-title">🎯 予想の答え合わせ（検証アーカイブ）</h2>${note}
-    <p class="section-note">基準 PR がマージされると、仮説・モデルごとの予想誤差と処理バンド的中率をここに表示します（記録済みの予想 ${recorded} 件）。</p>`;
-  }
-
-  const tables = scores
-    .map((score) => {
-      const rows = score.keys
-        .map(
-          (k) => `
-        <tr>
-          <td>${escapeHtml(SCORE_KEY_LABELS[k.key] ?? k.key)}</td>
-          <td>${k.count} 件</td>
-          <td>${formatErrorDays(k.meanErrorDays)}</td>
-          <td>${k.meanAbsErrorDays} 日</td>
-          <td>${formatErrorDays(k.lastErrorDays)}</td>
-        </tr>`,
-        )
-        .join("");
-
-      const b = score.bandScore;
-      const bandTable = b
-        ? `
-    <div class="table-scroll" style="margin-top: -0.75rem;">
-      <table>
-        <thead>
-          <tr><th>統合処理バンド評価 (JST暦日基準)</th><th>本命バンド的中率</th><th>全体レンジ包含率</th><th>中央値平均誤差 / 絶対誤差</th><th>直前の本命予想</th></tr>
-        </thead>
-        <tbody>
-          <tr>
-            <td>処理バンド統合</td>
-            <td><strong>${b.count > 0 ? `${b.mainstreamHitRatePct}% (${b.mainstreamHitCount}/${b.count} 回)` : "-"}</strong></td>
-            <td>${b.overallCount > 0 ? `${b.overallHitRatePct}% (${b.overallHitCount}/${b.overallCount} 回)` : "-"}</td>
-            <td>${b.medianMeanErrorDays !== null ? `${formatErrorDays(b.medianMeanErrorDays)} / ${b.medianMeanAbsErrorDays ?? "-"} 日` : "-"}</td>
-            <td>${b.lastInMainstreamBand === null ? "-" : b.lastInMainstreamBand ? "✅ バンド内" : "❌ バンド外"}${b.medianLastErrorDays !== null ? ` (${formatErrorDays(b.medianLastErrorDays)})` : ""}</td>
-          </tr>
-        </tbody>
-      </table>
-    </div>`
-        : "";
-
-      return `
-    <h3 class="section-note" style="margin: 1rem 0 0.5rem; font-weight: 600;">${escapeHtml(score.repository)} #${score.targetPr}（マージ: ${escapeHtml(formatJstDate(score.mergedAtMs))}、予想の記録 ${score.observationCount} 回）</h3>
-    <div class="table-scroll">
-      <table>
-        <thead>
-          <tr><th>仮説・モデル</th><th>採点数</th><th>平均誤差</th><th>平均絶対誤差</th><th>最後の予想の誤差</th></tr>
-        </thead>
-        <tbody>${rows}
-        </tbody>
-      </table>
-    </div>${bandTable}`;
-    })
-    .join("");
-  return `
-    <h2 class="section-title">🎯 予想の答え合わせ（検証アーカイブ）</h2>${note}${tables}`;
 }
 
 const EXIT_UNAVAILABLE_TEXT: Record<ExitBreakdownUnavailableReason, string> = {
@@ -237,10 +161,9 @@ export function renderRecentHistorySection(
     ? "24h ペースは、各観測の約 24 時間前（±4h）の観測との全オープン待ち件数の差を、実経過日数で割った値です。正は減少、負は増加。比較できる観測が無い行は — です。"
     : "24h ペースは、各観測の約 24 時間前（±4h）の観測との作成順の待ち件数の差を、実経過日数で割った値です。正は消化、負は増加。比較できる観測が無い行は — です。";
 
-  return `<h2 class="section-title">📈 直近の観測推移ログ (最新 10 件)</h2>
-    ${
-      recentHistoryWithDeltas.length > 0
-        ? `
+  const body = `    ${
+    recentHistoryWithDeltas.length > 0
+      ? `
     <div class="table-scroll">
       <table>
         <thead>
@@ -285,6 +208,14 @@ export function renderRecentHistorySection(
       ${paceNote}
     </p>
     `
-        : `<p style="color: var(--text-muted); font-size: 0.875rem;">現在の指標定義の推移データはまだ蓄積されていません。旧定義の履歴は比較できないため表示しません。</p>`
-    }`;
+      : `<p style="color: var(--text-muted); font-size: 0.875rem;">現在の指標定義の推移データはまだ蓄積されていません。旧定義の履歴は比較できないため表示しません。</p>`
+  }`;
+  const latest = recentHistoryWithDeltas[0];
+  return renderFoldSection({
+    title: "📈 直近の観測推移ログ (最新 10 件)",
+    summary: latest
+      ? `最新 ${escapeHtml(latest.timestamp)} JST・待ち件数 ${formatNumber(latest.totalAhead)} 件`
+      : "推移データは蓄積中",
+    body,
+  });
 }

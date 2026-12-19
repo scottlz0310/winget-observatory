@@ -9,6 +9,7 @@ import type {
   PrInterventionSummary,
 } from "../models/depths";
 import { calculateNumericMedian, DAY_MS, round1 } from "./formatters";
+import { WAITLINE_ITEM_LIMIT } from "./waitline";
 
 /** 主戦場ライン（初回介入コホート中央値）のモード識別子 */
 export const FIRST_REVIEW_MAINSTREAM_MODE = "cohort-median-7d" as const;
@@ -17,7 +18,7 @@ export const FIRST_REVIEW_MAINSTREAM_MODE = "cohort-median-7d" as const;
 export const FIRST_REVIEW_COHORT_WINDOW_DAYS = 7;
 
 /** スナップショットに保存するコホート内訳アイテムの最大件数 */
-export const FIRST_REVIEW_COHORT_ITEM_LIMIT = 30;
+export const FIRST_REVIEW_COHORT_ITEM_LIMIT = WAITLINE_ITEM_LIMIT;
 
 export interface FirstReviewCohortCandidate {
   number: number;

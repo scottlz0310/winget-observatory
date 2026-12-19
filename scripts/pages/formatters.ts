@@ -37,12 +37,6 @@ export function formatEtaDays(days: number): string {
   return days === 0 ? "到達済み" : `約 ${days} 日後`;
 }
 
-/** 誤差（日）を符号つきで表示する。+ は予想が実際より遅かった */
-export function formatErrorDays(days: number): string {
-  if (days === 0) return "±0 日";
-  return `${days > 0 ? "+" : ""}${days} 日`;
-}
-
 /** PR タイトルから `New package: ` / `New version: ` プレフィックスを整理した表示用パッケージ名を返す */
 export function formatSamplePackageName(title: string | undefined): {
   displayName: string;

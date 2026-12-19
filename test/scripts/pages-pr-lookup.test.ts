@@ -100,14 +100,13 @@ describe("generateDashboardHtml: 全キュー観測モード (#141)", () => {
         TargetPr: null,
       },
       csvRows: [],
-      forecastHistory: [],
     });
 
     expect(html).toContain("全キュー脈拍計（地形ビュー）");
     expect(html).toContain('id="pr-lookup-form"');
     expect(html).toContain('<div class="card queue-dist-card">');
     expect(html).toContain('data-queue-date="2026-11-01"');
-    expect(html).toContain("予想の答え合わせ（検証アーカイブ）");
+    expect(html).not.toContain("予想の答え合わせ");
     expect(html).not.toContain("トリアージキュー構造");
     expect(html).not.toContain("待ち行列からの離脱の内訳");
     expect(html).not.toMatch(/NaN|Infinity/);
@@ -170,7 +169,6 @@ describe("generateDashboardHtml: 全キュー観測モード (#141)", () => {
       },
       initialFrontierHistory: previous ? [previous] : [],
       csvRows: [],
-      forecastHistory: [],
     });
 
     const hero = html.slice(
@@ -275,7 +273,6 @@ describe("generateDashboardHtml: 全キュー観測モード (#141)", () => {
           CommitCount: "",
         },
       ],
-      forecastHistory: [],
     });
 
     // 全キュー脈拍計内の残存テキスト解消

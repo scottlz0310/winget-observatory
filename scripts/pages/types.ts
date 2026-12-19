@@ -7,7 +7,6 @@ import type {
   HealthyFrontierSample,
   MainstreamFrontierSample,
 } from "../../src/models/forecast";
-import type { ForecastHistoryLine } from "../../src/models/forecast-history";
 import type { ProgressHistoryRow, ProgressSnapshot } from "../../src/models/progress";
 import type { FirstTimerFastestRanking } from "../../src/models/sample-cache";
 
@@ -30,7 +29,6 @@ export interface DashboardRenderInput {
   progress: LatestProgress | null;
   depths: LatestDepths | null;
   csvRows: ProgressHistoryRow[];
-  forecastHistory?: ForecastHistoryLine[];
   healthyFrontierSamples?: HealthyFrontierSample[];
   firstTimerFrontierSamples?: FirstTimerFrontierSample[];
   mainstreamFrontierSamples?: MainstreamFrontierSample[];

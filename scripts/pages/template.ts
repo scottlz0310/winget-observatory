@@ -10,7 +10,6 @@ import {
 } from "../../src/domain/dashboard";
 import { calculateExitBreakdown } from "../../src/domain/exit-breakdown";
 import { buildForecastBandSource, calculateForecastBand } from "../../src/domain/forecast-band";
-import { scoreForecasts } from "../../src/domain/forecast-history";
 import { DAY_MS, formatHumanDays } from "../../src/domain/formatters";
 import {
   calculateFrontAdvance,
@@ -24,7 +23,6 @@ import { PROJECT_INFO } from "./project-info";
 import {
   renderBoundaryTableSection,
   renderExitBreakdownSection,
-  renderForecastScoreSection,
   renderRecentHistorySection,
 } from "./sections/depths-and-history";
 import { renderFooterSection } from "./sections/footer";
@@ -57,7 +55,6 @@ export function generateDashboardHtml(input: DashboardRenderInput): string {
     progress,
     depths,
     csvRows,
-    forecastHistory = [],
     healthyFrontierSamples = [],
     firstTimerFrontierSamples = [],
     mainstreamFrontierSamples = [],
@@ -141,7 +138,6 @@ export function generateDashboardHtml(input: DashboardRenderInput): string {
     overallBand: bandSnapshot.overallRange ?? undefined,
   });
 
-  const forecastScores = scoreForecasts(forecastHistory);
   const exitBreakdown = calculateExitBreakdown(historyRecords);
   const frontObservations = extractFrontObservations(csvRows);
   const frontAdvance = calculateFrontAdvance(frontObservations, bandSnapshot.nowMs);
@@ -278,8 +274,6 @@ ${DASHBOARD_CSS}
     ${renderWaitlineMatrixSection(depths, progress, repo)}
 
     ${renderBoundaryTableSection(depths, { isGlobalMode })}
-
-    ${renderForecastScoreSection(forecastHistory, forecastScores)}
 
     ${renderRecentHistorySection(recentHistoryWithDeltas, repo, { isGlobalMode })}
 

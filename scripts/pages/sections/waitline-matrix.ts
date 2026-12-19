@@ -3,11 +3,9 @@
 import { isFirstTimerDepthsRow } from "../../../src/domain/depths";
 import { isPrivilegedOrBotAuthor } from "../../../src/domain/first-timer";
 import { DAY_MS, formatJstDate, formatJstDateTime, round1 } from "../../../src/domain/formatters";
-import {
-  FIRST_REVIEW_COHORT_ITEM_LIMIT,
-  summarizeInterventionFrontier,
-} from "../../../src/domain/intervention";
+import { summarizeInterventionFrontier } from "../../../src/domain/intervention";
 import { mergeFrontierMedian } from "../../../src/domain/queue-frontiers";
+import { WAITLINE_ITEM_LIMIT } from "../../../src/domain/waitline";
 import type {
   DepthsRow,
   FirstReviewCohortItem,
@@ -17,6 +15,7 @@ import type {
 import type { ProgressSnapshotSample } from "../../../src/models/progress";
 import { escapeHtml, formatSamplePackageName } from "../formatters";
 import type { LatestDepths, LatestProgress } from "../types";
+import { renderFoldSection } from "./fold";
 
 interface BottomTableRenderOptions {
   showAuthor?: boolean;
@@ -186,7 +185,7 @@ function renderMainstreamCohortView(params: {
   const countBadgesHtml = frontier
     ? `<div style="display: flex; align-items: center; gap: 0.4rem; flex-wrap: wrap;">
             <span class="badge" style="background: #e0f2fe; color: #0369a1; font-weight: 600;">${escapeHtml(badgeText)}</span>
-            <span style="font-size: 0.75rem; color: var(--text-muted);">直近介入順 ${FIRST_REVIEW_COHORT_ITEM_LIMIT} 件表示</span>
+            <span style="font-size: 0.75rem; color: var(--text-muted);">直近介入順 ${WAITLINE_ITEM_LIMIT} 件表示</span>
           </div>`
     : `<span class="badge" style="background: #e0f2fe; color: #0369a1; font-weight: 600;">未観測</span>`;
   const oldestDateText =
@@ -302,8 +301,6 @@ const MATRIX_FILTER_INLINE_SCRIPT = `<script>
 })();
 </script>`;
 
-const RECENT_MERGED_FRONTIER_LIMIT = 10;
-
 function renderRecentMergedFrontierView(params: {
   viewKey: "all" | "first-timer";
   samples: ProgressSnapshotSample[];
@@ -324,7 +321,7 @@ function renderRecentMergedFrontierView(params: {
     hasRecordedProgress,
     badgeStyle,
   } = params;
-  const items = samples.slice(0, RECENT_MERGED_FRONTIER_LIMIT);
+  const items = samples.slice(0, WAITLINE_ITEM_LIMIT);
   const hasCountWithoutList = items.length === 0 && (sampleCount ?? 0) > 0;
   const badgeText =
     items.length > 0
@@ -476,8 +473,14 @@ export function renderWaitlineMatrixSection(
   const hasRecordedMergeBottom = depths?.HealthyBottom !== undefined;
   const hasRecordedMergeBottomFt = depths?.FirstTimerBottom !== undefined;
 
-  return `<section data-matrix-section>
-    <h2 class="section-title">🧭 待機ライン 2×2 マトリクス（フェーズ × レンジ）</h2>
+  const quadrantCounts = [
+    `初動前線 ${frontierAll?.Items?.length ?? 0}`,
+    `初動正常底 ${unreviewedAll.length}`,
+    `マージ前線 ${Math.min(mergedSamplesAll.length, WAITLINE_ITEM_LIMIT)}`,
+    `マージ正常底 ${mergeBottomAll.length}`,
+  ].join(" / ");
+
+  const body = `
     <p class="section-note">
       「前線（早ければこのくらい）」と「正常底（遅くともここまでには）」を、メンテナ初動・最終マージの 2 フェーズで並列比較します。上部トグルで 4 象限すべてを一括切替できます。
     </p>
@@ -516,7 +519,7 @@ export function renderWaitlineMatrixSection(
       <div class="card" style="padding: 1.25rem; border-top: 4px solid #64748b;">
         <h4 style="font-size: 1.05rem; font-weight: 600; color: #475569; margin-bottom: 0.4rem;">🟦 初動正常底（未レビュー最古・遅くとも）</h4>
         <p class="section-note" style="margin-bottom: 0.6rem;">
-          メンテナ／モデレーターによるレビュー・手動コメントがいずれも無い完全未着手キュー（複数コミット込み・起票日時古い順 TOP 10。未編集の自動コメント・CI 再実行コマンド単体・アサインのみは未着手扱い）。これより古い健康 PR には原則メンテナの手が入っています。
+          メンテナ／モデレーターによるレビュー・手動コメントがいずれも無い完全未着手キュー（複数コミット込み・起票日時古い順 TOP ${WAITLINE_ITEM_LIMIT}。未編集の自動コメント・CI 再実行コマンド単体・アサインのみは未着手扱い）。これより古い健康 PR には原則メンテナの手が入っています。
         </p>
         ${renderMatrixRowListView({
           viewKey: "all",
@@ -549,7 +552,7 @@ export function renderWaitlineMatrixSection(
           badgeStyle: "background: #dcfce7; color: #15803d; font-weight: 600;",
           fallbackNote:
             !hasDedicatedUnreviewedFt && unreviewedFt.length > 0
-              ? "※ 旧スナップショットの全体一覧から初回提出者を参考抽出しています（次回観測から専用 TOP 10 を記録）"
+              ? `※ 旧スナップショットの全体一覧から初回提出者を参考抽出しています（次回観測から専用 TOP ${WAITLINE_ITEM_LIMIT} を記録）`
               : undefined,
         })}
       </div>
@@ -562,7 +565,7 @@ export function renderWaitlineMatrixSection(
       <div class="card" style="padding: 1.25rem; border-top: 4px solid var(--primary);">
         <h4 style="font-size: 1.05rem; font-weight: 600; color: var(--primary); margin-bottom: 0.4rem;">🚀 マージ前線（直近マージ実績・早ければ）</h4>
         <p class="section-note" style="margin-bottom: 0.6rem;">
-          直近にマージされた健康体 PR の採用サンプル（マージ日時新しい順 TOP 10）と通算所要日数・起票日時中央値です。
+          直近にマージされた健康体 PR の採用サンプル（マージ日時新しい順 TOP ${WAITLINE_ITEM_LIMIT}）と通算所要日数・起票日時中央値です。
         </p>
         ${renderRecentMergedFrontierView({
           viewKey: "all",
@@ -589,7 +592,7 @@ export function renderWaitlineMatrixSection(
       <div class="card" style="padding: 1.25rem; border-top: 4px solid var(--success);">
         <h4 style="font-size: 1.05rem; font-weight: 600; color: var(--success); margin-bottom: 0.4rem;">⚓ マージ正常底（健康的大底・遅くとも）</h4>
         <p class="section-note" style="margin-bottom: 0.6rem;">
-          手直しコミット込みで CI・検証通過済みの最古健康 PR（起票日時古い順 TOP 10）。
+          手直しコミット込みで CI・検証通過済みの最古健康 PR（起票日時古い順 TOP ${WAITLINE_ITEM_LIMIT}）。
         </p>
         ${renderMatrixRowListView({
           viewKey: "all",
@@ -623,7 +626,13 @@ export function renderWaitlineMatrixSection(
       </div>
         </div>
       </div>
-    </div>
+    </div>`;
+
+  return `<section data-matrix-section>${renderFoldSection({
+    title: "🧭 待機ライン 2×2 マトリクス（フェーズ × レンジ）",
+    summary: `各象限 最大 ${WAITLINE_ITEM_LIMIT} 件（${quadrantCounts}）`,
+    body,
+  })}
     ${MATRIX_FILTER_INLINE_SCRIPT}
   </section>`;
 }
