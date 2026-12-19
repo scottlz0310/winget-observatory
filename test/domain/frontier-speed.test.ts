@@ -185,6 +185,34 @@ describe("calculateFrontierSpeed", () => {
     });
   });
 
+  test("不正な時刻の CSV 行が混ざっても、正常な観測の日付と速度を保つ", () => {
+    const week = (hoursAgo: number, daysAdvanced: number) =>
+      progressAt(createdBase + daysAdvanced * DAY_MS, at(hoursAgo));
+    const history = [168, 24].map((hoursAgo) =>
+      initialPoint(hoursAgo, createdBase + (168 - hoursAgo) * HOUR_MS),
+    );
+    const rows = parseCsvRows(
+      serializeCsvRows([
+        mergedRow(week(168, 1)),
+        mergedRow(week(24, 7)),
+        mergedRow(week(12, 7), { Timestamp: "" }),
+        mergedRow(week(11, 7), { Timestamp: "invalid" }),
+      ]),
+    );
+    const result = calculateFrontierSpeed(
+      week(0, 8),
+      depthsAt(createdBase + 168 * HOUR_MS),
+      history,
+      rows,
+    );
+    expect(result.dates).toHaveLength(30);
+    expect(result.dates.at(-1)).toBe("2026-12-19");
+    expect(latest(result.initial)?.pace24h).toBeCloseTo(1, 6);
+    expect(latest(result.merge)?.pace24h).toBeCloseTo(1, 6);
+    // 不正な時刻の 2 行は除かれ、正常な 2 行と現在値の 3 観測だけが残る
+    expect(result.merge.points.filter((point) => point.observedMs !== null)).toHaveLength(3);
+  });
+
   test("観測が全く無ければ暦日も空にする", () => {
     const result = calculateFrontierSpeed(null, null, [], []);
     expect(result.dates).toEqual([]);

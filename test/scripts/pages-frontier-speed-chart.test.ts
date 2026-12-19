@@ -144,6 +144,22 @@ describe("renderFrontierSpeedChart", () => {
     expect(html).toContain(">▼</text>");
   });
 
+  test("7d 平均だけが軸外でも、端に寄せて ▲ を示し実測値をツールチップに残す", () => {
+    const average = series("initial", [
+      [1, 1],
+      [1, 1],
+      [1, 27.4],
+      [1, -25],
+      [1, 1],
+    ]);
+    const html = renderFrontierSpeedChart(speed(average, empty("merge")));
+    expect(count(html, /data-clipped="true"/g)).toBe(0);
+    expect(count(html, /data-clipped-average="initial"/g)).toBe(2);
+    expect(html).toMatch(/data-clipped-average="initial"[^>]*>▲</);
+    expect(html).toMatch(/data-clipped-average="initial"[^>]*>▼</);
+    expect(html).toContain("7d 平均 +27.40 日/日");
+  });
+
   test("観測が無ければ蓄積待ちの案内だけを返す", () => {
     const html = renderFrontierSpeedChart({
       dates: [],

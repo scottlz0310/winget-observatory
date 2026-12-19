@@ -159,7 +159,15 @@ function renderChartSvg(speed: FrontierSpeed): string {
         return `<polyline points="${coords}" fill="none" stroke-width="2.5" stroke-linejoin="round" data-speed-average="${series.kind}" style="stroke: ${color}" />`;
       })
       .join("");
-    return `<g aria-label="${escapeHtml(name)}">${bars}${lines}</g>`;
+    const clippedAverages = series.points
+      .flatMap((point, index) => {
+        const value = point.movingAverage7d;
+        if (value === null || Math.abs(value) <= limit) return [];
+        const above = value > 0;
+        return `<text x="${num(px(index))}" y="${num(py(value) + (above ? -4 : 12))}" text-anchor="middle" font-size="10" data-clipped-average="${series.kind}" style="fill: var(--danger)">${above ? "▲" : "▼"}</text>`;
+      })
+      .join("");
+    return `<g aria-label="${escapeHtml(name)}">${bars}${lines}${clippedAverages}</g>`;
   });
 
   const hits = speed.dates

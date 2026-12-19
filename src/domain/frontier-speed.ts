@@ -112,8 +112,13 @@ export function calculateFrontierSpeed(
 ): FrontierSpeed {
   const initialCurrent =
     progress?.Repository === depths?.Repository ? initialFrontierObservation(depths) : null;
-  const initialPoints = withCurrent(initialHistory, initialCurrent);
-  const mergePoints = withCurrent(mergeHistoryPoints(csvRows), currentMergePoint(progress));
+  // 空欄・不正な時刻の行は日付範囲の算出から除く（NaN が混ざると正常な観測まで描けなくなる）
+  const observed = (points: readonly HistoricalFrontier[]) =>
+    points.filter((point) => Number.isFinite(point.observedMs));
+  const initialPoints = observed(withCurrent(initialHistory, initialCurrent));
+  const mergePoints = observed(
+    withCurrent(mergeHistoryPoints(csvRows), currentMergePoint(progress)),
+  );
   const latestMs = Math.max(
     ...[...initialPoints, ...mergePoints].map((point) => point.observedMs),
     Number.NEGATIVE_INFINITY,
