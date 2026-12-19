@@ -101,7 +101,6 @@ describe("Pages: intervention-speed (#228)", () => {
       },
       depths: null,
       csvRows: [],
-      forecastHistory: [],
     });
 
     expect(html).toContain("「初動 → マージ」完了スピード分布（割合バー）");

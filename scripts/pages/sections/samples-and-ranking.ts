@@ -14,8 +14,9 @@ import {
 } from "../../../src/domain/sample-cache";
 import type { ProgressSnapshotSample } from "../../../src/models/progress";
 import type { FirstTimerFastestRanking } from "../../../src/models/sample-cache";
-import { escapeHtml, formatSamplePackageName } from "../formatters";
+import { escapeHtml, formatNumber, formatSamplePackageName } from "../formatters";
 import type { LatestProgress } from "../types";
+import { renderFoldSection } from "./fold";
 
 export { formatSamplePackageName };
 
@@ -28,16 +29,19 @@ export function renderFirstTimerFastestRankingSection(
   const items = ranking?.items ?? [];
   const windowDays = ranking?.windowDays ?? FIRST_TIMER_FASTEST_RANKING_WINDOW_DAYS;
   const windowLabel = windowDays > 0 ? `直近 ${windowDays} 日起票` : "蓄積全件";
+  const rankingTitle = `🏆 初回提出者 最速マージランキング（${escapeHtml(windowLabel)} TOP ${FIRST_TIMER_FASTEST_RANKING_LIMIT}）`;
   const scopeNote =
     windowDays > 0
       ? `直近 ${windowDays} 日以内に起票された初回提出者`
       : "蓄積サンプル内の初回提出者";
 
   if (items.length === 0) {
-    return `
-    <h2 class="section-title">🏆 初回提出者 最速マージランキング（${escapeHtml(windowLabel)} TOP ${FIRST_TIMER_FASTEST_RANKING_LIMIT}）</h2>
-    <p class="section-note">${escapeHtml(scopeNote)}（成立後 ${FIRST_TIMER_FASTEST_RANKING_MIN_READY_DAYS} 日以上・v${FIRST_TIMER_FASTEST_RANKING_MIN_VERSION} 以上・特権ロール/Bot 除外）: 0 件</p>
-    <p style="color: var(--text-muted); font-size: 0.875rem; margin-bottom: 2rem;">対象の初回提出者サンプルがまだありません</p>`;
+    return renderFoldSection({
+      title: rankingTitle,
+      summary: "対象の初回提出者サンプルなし",
+      body: `<p class="section-note">${escapeHtml(scopeNote)}（成立後 ${FIRST_TIMER_FASTEST_RANKING_MIN_READY_DAYS} 日以上・v${FIRST_TIMER_FASTEST_RANKING_MIN_VERSION} 以上・特権ロール/Bot 除外）: 0 件</p>
+    <p style="color: var(--text-muted); font-size: 0.875rem; margin-bottom: 2rem;">対象の初回提出者サンプルがまだありません</p>`,
+    });
   }
 
   const rows = items
@@ -57,8 +61,7 @@ export function renderFirstTimerFastestRankingSection(
     )
     .join("");
 
-  return `
-    <h2 class="section-title">🏆 初回提出者 最速マージランキング（${escapeHtml(windowLabel)} TOP ${FIRST_TIMER_FASTEST_RANKING_LIMIT}）</h2>
+  const body = `
     <p class="section-note">
       ${escapeHtml(scopeNote)}（成立後 ${FIRST_TIMER_FASTEST_RANKING_MIN_READY_DAYS} 日以上・v${FIRST_TIMER_FASTEST_RANKING_MIN_VERSION} 以上・特権ロール/Bot 除外・全 ${totalCount} 件）から、通算日数（起票→マージ）が短い上位 ${items.length} 件を表示しています。
     </p>
@@ -81,6 +84,12 @@ export function renderFirstTimerFastestRankingSection(
         </tbody>
       </table>
     </div>`;
+  const fastest = items[0];
+  return renderFoldSection({
+    title: rankingTitle,
+    summary: `全 ${formatNumber(totalCount)} 件中の上位 ${items.length} 件・最速 ${fastest.TotalDays.toFixed(1)} 日（#${escapeHtml(fastest.Number)}）`,
+    body,
+  });
 }
 
 /** 直近サンプル配列（最新 30 件等）から算出する通過ペースのリアルタイム指標 */
@@ -273,9 +282,7 @@ export function renderSamplesSection(
     })
     .join("");
 
-  return `
-    <div data-samples-section>
-      <h2 class="section-title">🧪 比較に使ったサンプル（${total} 件）</h2>
+  const body = `
       <div class="samples-summary-grid" aria-label="直近サンプルの通過ペース">
         <div class="samples-summary-card" style="border-top: 3px solid var(--success);">
           <div class="card-title" style="margin-bottom: 0.25rem;">🌱 初回のみ（直近出口 P50）</div>
@@ -293,8 +300,8 @@ export function renderSamplesSection(
           <div class="card-subtext">1コミット P50: <strong>${pace.singleCommitMedianDays !== null ? `${pace.singleCommitMedianDays.toFixed(1)} 日` : "-"}</strong> vs 複数コミット P50: <strong>${pace.multiCommitMedianDays !== null ? `${pace.multiCommitMedianDays.toFixed(1)} 日` : "-"}</strong></div>
         </div>
       </div>
-      <details open style="margin-bottom: 2rem;">
-        <summary style="cursor: pointer; color: var(--text-muted); font-size: 0.875rem; margin-bottom: 0.75rem;">マージ日時の新しい順に${total > samples.length ? ` ${samples.length} 件` : ""}表示</summary>
+      <div style="margin-bottom: 2rem;">
+        <p class="section-note" style="margin: 0 0 0.75rem;">マージ日時の新しい順に${total > samples.length ? ` ${samples.length} 件` : ""}表示</p>
         <div class="sample-filter-bar" role="group" aria-label="比較サンプルの絞り込み">
           <button type="button" class="sample-filter-btn is-active" data-sample-filter="all" aria-pressed="true">すべて <span class="sample-filter-count">(${pace.totalCount})</span></button>
           <button type="button" class="sample-filter-btn" data-sample-filter="first-timer" aria-pressed="false">🌱 初回のみ <span class="sample-filter-count">(${pace.firstTimerCount})</span></button>
@@ -317,8 +324,17 @@ export function renderSamplesSection(
           </table>
         </div>
         <p data-samples-empty style="display: none; color: var(--text-muted); font-size: 0.875rem; padding: 1rem; text-align: center; background: var(--card-bg); border: 1px solid var(--border-color); border-radius: 0.75rem; margin-bottom: 1.5rem;">該当するサンプルはありません</p>
-      </details>
-      <p class="section-note">待機はラベルと Draft の履歴に基づきます。候補検索は現在の必須ラベルを使うため、マージ後にそれらが外れた PR は含まれません。</p>
+      </div>
+      <p class="section-note">待機はラベルと Draft の履歴に基づきます。候補検索は現在の必須ラベルを使うため、マージ後にそれらが外れた PR は含まれません。</p>`;
+  const median =
+    pace.firstTimerMedianDays === null ? "-" : `${pace.firstTimerMedianDays.toFixed(1)} 日`;
+  return `
+    <div data-samples-section>
+      ${renderFoldSection({
+        title: `🧪 比較に使ったサンプル（${total} 件）`,
+        summary: `直近 ${pace.totalCount} 件・初回のみ P50 ${median}・1 コミット完走率 ${pace.singleCommitRatePct === null ? "-" : `${pace.singleCommitRatePct}%`}`,
+        body,
+      })}
       ${SAMPLE_FILTER_INLINE_SCRIPT}
     </div>`;
 }

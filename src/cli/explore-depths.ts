@@ -188,7 +188,7 @@ export async function runExploreDepths(
   const healthyBase = buildHealthyBaseQuery(options.repository);
   const mergedCountCache = new Map<string, number>();
 
-  // 1. マージ正常底（健康的大底 TOP 10）＋ 初回提出者の底（TOP 10）を GraphQL で同時取得
+  // 1. マージ正常底（健康的大底）＋ 初回提出者の底を GraphQL で同時取得
   const { healthyBottom, firstTimerBottom, firstTimerBottomTruncated } = await fetchHealthyBottoms(
     client,
     healthyBase,

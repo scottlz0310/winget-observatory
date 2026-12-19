@@ -602,6 +602,11 @@ export const DASHBOARD_CSS = `    :root {
       padding: 0.35rem 0.25rem;
     }
     .queue-frontier-pace small { display: block; font-weight: normal; color: var(--text-muted); }
+    .fold-section { margin-bottom: 1.5rem; }
+    .fold-summary { cursor: pointer; }
+    .fold-title { display: inline; margin: 0; }
+    .fold-hint { margin-left: 0.75rem; font-size: 0.8125rem; color: var(--text-muted); }
+    .fold-body { margin-top: 0.75rem; }
     .pulse-hero { margin-bottom: 1.5rem; }
     .pulse-total { margin: 0.75rem 0; }
     .speed-chart { margin: 0.75rem 0; }

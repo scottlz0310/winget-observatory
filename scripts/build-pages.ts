@@ -9,7 +9,6 @@ import {
   extractMainstreamFrontierSamples,
   parseDepthsHistory,
 } from "../src/domain/forecast";
-import { parseForecastHistory } from "../src/domain/forecast-history";
 import { parseCsvRows } from "../src/domain/progress-csv";
 import {
   type FrontierObservation,
@@ -25,7 +24,6 @@ import type {
   HealthyFrontierSample,
   MainstreamFrontierSample,
 } from "../src/models/forecast";
-import type { ForecastHistoryLine } from "../src/models/forecast-history";
 import type { ProgressHistoryRow } from "../src/models/progress";
 import type { SampleCacheEntry } from "../src/models/sample-cache";
 import { RAW_DATA_FILES } from "./pages/raw-data-files";
@@ -168,13 +166,6 @@ export function buildDashboard(options: BuildOptions): { htmlPath: string } {
     },
   );
 
-  const forecastHistory = readOptionalParsed<ForecastHistoryLine[]>(
-    join(dataDir, "forecast-history.jsonl"),
-    "予想履歴",
-    parseForecastHistory,
-    [],
-  );
-
   const sampleCacheEntries = readOptionalParsed<SampleCacheEntry[]>(
     join(dataDir, "merged-samples.jsonl"),
     "マージ済みサンプルキャッシュ",
@@ -194,7 +185,6 @@ export function buildDashboard(options: BuildOptions): { htmlPath: string } {
     progress,
     depths,
     csvRows,
-    forecastHistory,
     healthyFrontierSamples,
     firstTimerFrontierSamples,
     mainstreamFrontierSamples,

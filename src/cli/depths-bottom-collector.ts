@@ -6,10 +6,11 @@ import {
   isFirstTimerDepthsRow,
 } from "../domain/depths";
 import { DEFAULT_AUTHOR_MERGED_BATCH_SIZE, resolveAuthorMergedCounts } from "../domain/first-timer";
+import { WAITLINE_ITEM_LIMIT } from "../domain/waitline";
 import type { DepthsRow, GraphQLPrNode } from "../models/depths";
 
 /** 各待機ライン（健康的大底・初回提出者・未レビュー正常底）の取得・表示件数 */
-export const BOTTOM_LIST_LIMIT = 10;
+export const BOTTOM_LIST_LIMIT = WAITLINE_ITEM_LIMIT;
 
 /**
  * 初回提出者の底を走査する際の 1 ページあたりの取得件数。
@@ -283,8 +284,8 @@ async function collectBottomPairCandidates(params: {
 }
 
 /**
- * GraphQL API を用いてマージ正常底（健康的大底: 起票日時古い順 TOP 10）と
- * 初回提出者の底（手直し込み・生涯マージ 0 回 TOP 10）を 1 回の走査で同時取得する。
+ * GraphQL API を用いてマージ正常底（健康的大底: 起票日時古い順）と
+ * 初回提出者の底（手直し込み・生涯マージ 0 回）を 1 回の走査で同時取得する。
  */
 export async function fetchHealthyBottoms(
   client: GitHubApiClient,
