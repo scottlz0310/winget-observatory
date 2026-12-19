@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.16.0] - 2026-12-19
+
 ### Added
 
 - 全キューに初動・マージ前線の起票日時 P50 の前進ペース（24 時間・7 日間）を表示し、起票日別の待ち件数分布に前線と間隔を重ねる (#235)
@@ -520,7 +522,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - Renovate 設定（`renovate.json`）
   - リポジトリドキュメント（`README.md`）
 
-[Unreleased]: https://github.com/scottlz0310/winget-observatory/compare/v0.15.0...HEAD
+[Unreleased]: https://github.com/scottlz0310/winget-observatory/compare/v0.16.0...HEAD
+[0.16.0]: https://github.com/scottlz0310/winget-observatory/compare/v0.15.0...v0.16.0
 [0.15.0]: https://github.com/scottlz0310/winget-observatory/compare/v0.14.0...v0.15.0
 [0.14.0]: https://github.com/scottlz0310/winget-observatory/compare/v0.13.0...v0.14.0
 [0.13.0]: https://github.com/scottlz0310/winget-observatory/compare/v0.12.0...v0.13.0
