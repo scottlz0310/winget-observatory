@@ -307,4 +307,18 @@ describe("Domain: toSnapshotSamples", () => {
     expect(SNAPSHOT_SAMPLE_LIMIT).toBe(30);
     expect(toSnapshotSamples(many, 500)).toHaveLength(SNAPSHOT_SAMPLE_LIMIT);
   });
+
+  test("authorType がある場合はスナップショットへ AuthorType を引き継ぐ", () => {
+    const out = toSnapshotSamples(
+      [
+        {
+          ...sample(700, "2026-10-20T00:00:00Z", "2026-10-20T01:00:00Z"),
+          author: "renovate",
+          authorType: "Bot",
+        },
+      ],
+      null,
+    );
+    expect(out[0]).toMatchObject({ Number: 700, Author: "renovate", AuthorType: "Bot" });
+  });
 });

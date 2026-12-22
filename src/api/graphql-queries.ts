@@ -485,6 +485,7 @@ query SearchInterventionLightCandidates($query: String!, $first: Int!, $after: S
         number
         updatedAt
         author {
+          __typename
           login
         }
         authorAssociation

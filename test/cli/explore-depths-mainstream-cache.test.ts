@@ -207,4 +207,182 @@ describe("CLI: explore-depths 主戦場ライン差分キャッシュ（Issue #1
       rmSync(tmpDir, { recursive: true, force: true });
     }
   });
+
+  test("全提出者初動前線から wingetbot・[bot]・GraphQL Bot を除外し、人間の常連提出者は保持する", async () => {
+    const tmpDir = mkdtempSync(join(tmpdir(), "winget-mainstream-bot-"));
+    const cachePath = join(tmpDir, "mainstream-interventions.jsonl");
+    const now = new Date("2026-12-22T00:00:00Z");
+    const batchCalls: number[][] = [];
+
+    const mockClient = {
+      graphql: async (query: string, vars?: Record<string, unknown>) => {
+        if (query.includes("SearchInterventionLightCandidates")) {
+          const q = String(vars?.query ?? "");
+          if (q.includes("is:open")) {
+            return {
+              search: {
+                issueCount: 5,
+                pageInfo: { hasNextPage: false, endCursor: null },
+                nodes: [
+                  {
+                    number: 700001,
+                    updatedAt: "2026-12-20T10:00:00Z",
+                    author: { __typename: "User", login: "wingetbot" },
+                    authorAssociation: "COLLABORATOR",
+                  },
+                  {
+                    number: 700002,
+                    updatedAt: "2026-12-20T10:00:00Z",
+                    author: { __typename: "Bot", login: "renovate" },
+                    authorAssociation: "NONE",
+                  },
+                  {
+                    number: 700003,
+                    updatedAt: "2026-12-20T10:00:00Z",
+                    author: { __typename: "User", login: "dependabot[bot]" },
+                    authorAssociation: "NONE",
+                  },
+                  {
+                    // 軽量検索で __typename が欠けていても詳細ノードの __typename === "Bot" で除外されること
+                    number: 700004,
+                    updatedAt: "2026-12-20T10:00:00Z",
+                    author: { login: "late-open-bot" },
+                    authorAssociation: "NONE",
+                  },
+                  {
+                    number: 700005,
+                    updatedAt: "2026-12-20T10:00:00Z",
+                    author: { __typename: "User", login: "regular-dev" },
+                    authorAssociation: "CONTRIBUTOR",
+                  },
+                ],
+              },
+            };
+          }
+          if (q.includes("is:merged")) {
+            return {
+              search: {
+                issueCount: 3,
+                pageInfo: { hasNextPage: false, endCursor: null },
+                nodes: [
+                  {
+                    number: 700011,
+                    updatedAt: "2026-12-21T10:00:00Z",
+                    author: { __typename: "User", login: "WinGetBot" },
+                    authorAssociation: "COLLABORATOR",
+                  },
+                  {
+                    number: 700012,
+                    updatedAt: "2026-12-21T10:00:00Z",
+                    author: { login: "late-merged-bot" },
+                    authorAssociation: "NONE",
+                  },
+                  {
+                    number: 700013,
+                    updatedAt: "2026-12-21T10:00:00Z",
+                    author: { __typename: "User", login: "first-timer" },
+                    authorAssociation: "NONE",
+                  },
+                ],
+              },
+            };
+          }
+        }
+
+        const matchedNumbers = [...query.matchAll(/pr\d+:\s*pullRequest\(number:\s*(\d+)\)/g)].map(
+          (m) => Number(m[1]),
+        );
+        if (matchedNumbers.length > 0) {
+          batchCalls.push(matchedNumbers);
+          const repo: Record<string, unknown> = {};
+          for (const [idx, num] of matchedNumbers.entries()) {
+            const isBotDetail = num === 700004 || num === 700012;
+            const isMerged = num >= 700010;
+            const login =
+              num === 700004
+                ? "late-open-bot"
+                : num === 700012
+                  ? "late-merged-bot"
+                  : num === 700005
+                    ? "regular-dev"
+                    : "first-timer";
+            repo[`pr${idx}`] = {
+              number: num,
+              title: `New package: App.${num}`,
+              url: `https://github.com/microsoft/winget-pkgs/pull/${num}`,
+              createdAt: isBotDetail
+                ? "2026-12-19T00:00:00Z"
+                : isMerged
+                  ? "2026-11-04T00:00:00Z"
+                  : "2026-11-02T00:00:00Z",
+              updatedAt: "2026-12-20T10:00:00Z",
+              mergedAt: isMerged ? "2026-12-21T10:00:00Z" : null,
+              author: { __typename: isBotDetail ? "Bot" : "User", login },
+              authorAssociation: num === 700005 ? "CONTRIBUTOR" : "NONE",
+              commits: { totalCount: 1 },
+              assignees: { nodes: [] },
+              reviews: {
+                totalCount: 1,
+                pageInfo: { hasNextPage: false, endCursor: null },
+                nodes: [
+                  {
+                    author: { __typename: "User", login: "stephengillie" },
+                    authorAssociation: "COLLABORATOR",
+                    state: "COMMENTED",
+                    submittedAt: "2026-12-20T10:00:00Z",
+                    createdAt: "2026-12-20T10:00:00Z",
+                  },
+                ],
+              },
+              comments: {
+                totalCount: 0,
+                pageInfo: { hasNextPage: false, endCursor: null },
+                nodes: [],
+              },
+            };
+          }
+          return { repository: repo };
+        }
+
+        if (query.includes("a0:")) {
+          return { a0: { issueCount: 1 } };
+        }
+
+        return {};
+      },
+    } as unknown as GitHubApiClient;
+
+    try {
+      const result = await fetchFirstReviewFrontiers({
+        client: mockClient,
+        repository: "microsoft/winget-pkgs",
+        now,
+        moderators: MODERATORS,
+        mainstreamCachePath: cachePath,
+      });
+
+      // wingetbot / __typename:"Bot" / [bot] は軽量検索段階で弾かれ詳細取得バッチへ渡されない
+      expect(batchCalls).toEqual([
+        [700004, 700005],
+        [700012, 700013],
+      ]);
+
+      // 全提出者初動前線には人間の 2 件のみ（ボット 5 件はすべて除外）
+      expect(result.allAuthorsFirstReviewFrontier.CohortCount).toBe(2);
+      expect(result.allAuthorsFirstReviewFrontier.OpenCount).toBe(1);
+      expect(result.allAuthorsFirstReviewFrontier.MergedCount).toBe(1);
+      expect(result.allAuthorsFirstReviewFrontier.MedianCreatedAt).toBe("2026-11-03T00:00:00.000Z");
+
+      // 初回提出者初動前線には初回提出者の 1 件のみ
+      expect(result.firstReviewFrontier.CohortCount).toBe(1);
+      expect(result.firstReviewFrontier.MedianCreatedAt).toBe("2026-11-04T00:00:00.000Z");
+
+      // キャッシュにもボット PR は保存されない
+      const cached = parseMainstreamCache(readFileSync(cachePath, "utf-8"));
+      expect(cached.map((e) => e.Number).sort((a, b) => a - b)).toEqual([700005, 700013]);
+      expect(cached.every((e) => e.DepthsVersion === 10)).toBeTrue();
+    } finally {
+      rmSync(tmpDir, { recursive: true, force: true });
+    }
+  });
 });

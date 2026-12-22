@@ -19,6 +19,7 @@ import {
   calculateFirstReviewMainstreamFrontier,
   FIRST_REVIEW_COHORT_WINDOW_DAYS,
   type FirstReviewCohortCandidate,
+  isBotActor,
 } from "../domain/intervention";
 import {
   CURRENT_MAINSTREAM_CACHE_SCHEMA_VERSION,
@@ -54,7 +55,7 @@ const AUTHOR_MERGED_BATCH_SIZE = DEFAULT_AUTHOR_MERGED_BATCH_SIZE;
 interface LightInterventionCandidateNode {
   number: number;
   updatedAt?: string | null;
-  author?: { login?: string | null } | null;
+  author?: { __typename?: string | null; login?: string | null } | null;
   authorAssociation?: string | null;
 }
 
@@ -68,7 +69,7 @@ interface SearchInterventionLightNodesResponse {
     nodes?: Array<{
       number?: number | null;
       updatedAt?: string | null;
-      author?: { login?: string | null } | null;
+      author?: { __typename?: string | null; login?: string | null } | null;
       authorAssociation?: string | null;
     } | null>;
   };
@@ -335,8 +336,9 @@ export async function fetchFirstReviewFrontiers(params: {
     );
     const openCandidatesLight = openLightNodes.filter((node) => {
       if (!node.author?.login) return false;
+      if (isBotActor(node.author)) return false;
       if (includeAllAuthors) {
-        return !node.author.login.trim().toLowerCase().endsWith("[bot]");
+        return true;
       }
       return isFirstTimerCandidate(node as GraphQLPrNode);
     });
@@ -383,6 +385,7 @@ export async function fetchFirstReviewFrontiers(params: {
     openFetched = resolvedOpenNodes.length;
 
     for (const { node, summary } of resolvedOpenNodes) {
+      if (isBotActor(node.author)) continue;
       cacheIndex.set(node.number, toMainstreamCacheEntry(node, summary, "OPEN", nowIso));
       if (isTimestampWithinWindow(summary.FirstHumanInterventionAt, windowStartMs, nowMs)) {
         openIntervenedCandidates.push(toFirstReviewCohortCandidate(node, summary, "OPEN"));
@@ -402,7 +405,7 @@ export async function fetchFirstReviewFrontiers(params: {
         );
       }
       for (const candidate of openIntervenedCandidates) {
-        if (!candidate.author) continue;
+        if (!candidate.author || isBotActor({ login: candidate.author })) continue;
         const mergedCount =
           candidate.authorAssociation === "NONE" && mergedCountCache.has(candidate.author)
             ? mergedCountCache.get(candidate.author)
@@ -443,11 +446,12 @@ export async function fetchFirstReviewFrontiers(params: {
           if (!hasValidatedReadyVersion(entry.FirstTimerVersion)) {
             continue;
           }
-          const privilegedOrBot = isPrivilegedOrBotAuthor({
-            author: entry.Author,
-            authorType: entry.AuthorType,
-            authorAssociation: entry.AuthorAssociation,
-          });
+          const privilegedOrBot =
+            isPrivilegedOrBotAuthor({
+              author: entry.Author,
+              authorType: entry.AuthorType,
+              authorAssociation: entry.AuthorAssociation,
+            }) || isBotActor({ __typename: entry.AuthorType, login: entry.Author });
           if (privilegedOrBot || entry.IsFirstTimer === false) {
             knownNonFirstTimerNumbers.add(entry.Number);
           } else if (entry.IsFirstTimer === true) {
@@ -476,8 +480,9 @@ export async function fetchFirstReviewFrontiers(params: {
       .filter((node) => {
         if (!node.author?.login) return false;
         if (cachedFirstTimerSet.has(node.number)) return false;
+        if (isBotActor(node.author)) return false;
         if (includeAllAuthors) {
-          return !node.author.login.trim().toLowerCase().endsWith("[bot]");
+          return true;
         }
         return !knownNonFirstTimerNumbers.has(node.number);
       })
@@ -489,6 +494,7 @@ export async function fetchFirstReviewFrontiers(params: {
 
     const processMergedCandidate = (cand: FirstReviewCohortCandidate) => {
       if (!cand.intervention.FirstHumanInterventionAt) return;
+      if (isBotActor({ login: cand.author })) return;
       if (cachedFirstTimerSet.has(cand.number)) {
         const cachedCount = cand.author ? mergedCountCache.get(cand.author) : undefined;
         const enriched: FirstReviewCohortCandidate = {
@@ -545,6 +551,7 @@ export async function fetchFirstReviewFrontiers(params: {
     mergedFetched = resolvedMergedNodes.length;
 
     for (const { node, summary } of resolvedMergedNodes) {
+      if (isBotActor(node.author)) continue;
       cacheIndex.set(node.number, toMainstreamCacheEntry(node, summary, "MERGED", nowIso));
       processMergedCandidate(toFirstReviewCohortCandidate(node, summary, "MERGED"));
     }
