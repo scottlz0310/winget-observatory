@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.17.0] - 2026-12-22
+
 ### Changed
 
 - 「起票日ごとの待ち件数分布」の平均壁の厚み・内訳境界・表示下限の基準アンカーを、生の健康的大底から「初動前線 P50（全提出者・5 件以上）→ 初動前線 P50（初回提出者・旧スナップショット互換・5 件以上）→ 健康オープン PR の古い側 P95（5% 点・20 件以上）→ 168h 平滑正常底 → 生の健康的大底」のフォールバック付き前線基準（基準時点を通過済みの候補は次順位へフォールバック）へ引き上げた。平均壁の厚みはアンカー起票日の 00:00 JST を起点として区間内の健康 PR 密度を算出し、内訳サマリも健康・非健康それぞれを「アンカー以降 / より古い」の 4 区分で表示するようにした（`⚓ 健康的大底` は参考マーカーとして維持） (#252)
@@ -529,7 +531,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - Renovate 設定（`renovate.json`）
   - リポジトリドキュメント（`README.md`）
 
-[Unreleased]: https://github.com/scottlz0310/winget-observatory/compare/v0.16.0...HEAD
+[Unreleased]: https://github.com/scottlz0310/winget-observatory/compare/v0.17.0...HEAD
+[0.17.0]: https://github.com/scottlz0310/winget-observatory/compare/v0.16.0...v0.17.0
 [0.16.0]: https://github.com/scottlz0310/winget-observatory/compare/v0.15.0...v0.16.0
 [0.15.0]: https://github.com/scottlz0310/winget-observatory/compare/v0.14.0...v0.15.0
 [0.14.0]: https://github.com/scottlz0310/winget-observatory/compare/v0.13.0...v0.14.0
