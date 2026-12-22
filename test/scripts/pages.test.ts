@@ -509,9 +509,10 @@ describe("generateDashboardHtml", () => {
     expect(html).toContain("待機ラインの起票経過（日）");
     expect(html).not.toContain("正常底の起票経過（日）");
     expect(html).toContain('data-chart-filter="all"');
-    expect(html).toContain("全体（常連込み）");
+    expect(html).toContain("マージ正常底: 全体（常連込み）");
     expect(html).not.toContain("⚓ 全体（健康的大底）");
     expect(html).toContain('data-chart-filter="first-timer"');
+    expect(html).toContain("🌱 マージ正常底: 初回提出者のみ");
     const allChart = html
       .split('data-chart-view="all"')[1]
       .split('data-chart-view="first-timer"')[0];

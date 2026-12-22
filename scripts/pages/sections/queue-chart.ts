@@ -266,12 +266,12 @@ export function renderQueueChartSection(input: QueueChartSectionInput): string {
       DEFAULT_CHART_WINDOW);
 
   const populationToggleHtml = hasChartPopulationToggle
-    ? `<div class="sample-filter-bar" role="group" aria-label="統合時系列チャートの右軸母集団フィルタ">
+    ? `<div class="sample-filter-bar" role="group" aria-label="統合時系列チャートのマージ正常底母集団フィルタ">
           <button type="button" class="sample-filter-btn is-active" data-chart-filter="all" aria-pressed="true">
-            全体（常連込み）
+            マージ正常底: 全体（常連込み）
           </button>
           <button type="button" class="sample-filter-btn" data-chart-filter="first-timer" aria-pressed="false">
-            🌱 初回提出者のみ
+            🌱 マージ正常底: 初回提出者のみ
           </button>
         </div>`
     : "";
