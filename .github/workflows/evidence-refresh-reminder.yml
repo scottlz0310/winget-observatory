@@ -2,6 +2,7 @@ name: Evidence Refresh Reminder
 
 # verify-gate の根拠コーパス（90 日窓）の再取得と再構成を促す Issue を四半期ごとに起票する。
 # 1 日程度の遅延は問題にならないため、Cloudflare Workers ではなく Actions の schedule を使う。
+# 公開リポジトリは 60 日間コミットがないと schedule が自動で無効になる。その場合は手動で再有効化する。
 
 on:
   schedule:
@@ -33,7 +34,7 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GH_REPO: ${{ github.repository }}
         run: |
-          title="verify-gate エビデンス再取得・再構成 ($(date -u +%Y-%m))"
+          title="verify-gate エビデンス再取得・再構成 ($(TZ=Asia/Tokyo date +%Y-%m))"
 
           # 再実行や手動起動で同じ月の Issue を重複させない（close 済みも含める）
           existing=$(gh issue list --state all --label evidence-refresh --limit 100 --json title \
@@ -48,7 +49,7 @@ jobs:
 
           body="$RUNNER_TEMP/issue-body.md"
           {
-            echo "対象窓の目安: $(date -u -d '90 days ago' +%F) 〜 $(date -u +%F)"
+            echo "対象窓の目安: $(TZ=Asia/Tokyo date -d '90 days ago' +%F) 〜 $(TZ=Asia/Tokyo date +%F)"
             echo
             cat .github/evidence-refresh-reminder.md
           } > "$body"

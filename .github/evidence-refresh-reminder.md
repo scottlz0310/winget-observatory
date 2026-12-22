@@ -8,13 +8,15 @@
   gh workflow run collect-feedback.yml -f states=merged,closed -f lookback_days=90 -f fetch_budget=2000
   ```
 
-- [ ] 実行ログの `予算超過スキップ` が 0 件になるまで繰り返す（1 窓あたり約 3,600 件のため、2 回以上かかります）
+- [ ] 実行ログの `新規取得対象` が 0 件になるまで繰り返す（1 回の上限は 2,000 件、1 窓は約 3,600 件です）
+  - `予算超過スキップ` は未取得が残っていても 0 件になるため、完了の判定に使えません
+  - `ページング上限到達により未完了` の PR は毎回再取得されます。その件数だけが残る場合は完了です
 - [ ] コーパスを取得する（`bun run sync:dropbox --direction download --scope feedback`）
 
 ## 2. 集計
 
 > [!WARNING]
-> `review-feedback-report.md` は対象窓ではなく**蓄積コーパス全体**を集計します。件数をガイドへ転記する前に、`createdAt` で対象窓に絞ってください。
+> `review-feedback-report.md` は対象窓ではなく**蓄積コーパス全体**を集計します。件数をガイドへ転記する前に、収集クエリと同じ日付（`MERGED` は `mergedAt`、`CLOSED` は `updatedAt`）で対象窓に絞ってください。`createdAt` で絞ると値が歪みます。
 
 - [ ] 対象窓の件数（全件・`MERGED`・`CLOSED`・差し戻し・ブロッキング・指摘コメント）を集計する
 - [ ] カテゴリ別の発生頻度と、配布形式別の未マージ脱落率を集計する
