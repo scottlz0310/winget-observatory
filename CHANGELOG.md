@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- verify-gate の根拠コーパスの再取得と再構成を促す Issue を、四半期ごと（3・6・9・12 月の 1 日）に起票するワークフローを追加した
+
 ## [0.17.0] - 2026-12-22
 
 ### Changed
