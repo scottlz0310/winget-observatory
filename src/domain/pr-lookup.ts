@@ -181,7 +181,7 @@ export interface ObservatoryLookupContext {
    * ビルド時に解決済みの距離基準アンカー起票日時（ISO 8601）。
    * 優先順: 初回提出者・初動前線 P50（5 件以上）→ 全提出者・初動前線 P50（5 件以上）→
    * 健康オープン PR P95（20 件以上）→ 168h 平滑正常底 → 生の健康的大底。
-   * 省略時（旧コンテキスト）は mainstreamMedianCreatedAtIso → smoothedFrontMs → frontCreatedAtIso へフォールバック。
+   * 省略時・null・不正値時は未算出（frontierGapDays / frontierGapBasis ともに null）。
    */
   frontierAnchorIso?: string | null;
   /** frontierAnchorIso の算出元アンカー種別 */
