@@ -282,6 +282,77 @@ describe("resolveQueueAnchor", () => {
       dayStartMs: jstStartMs("2026-11-01"),
     });
   });
+
+  test("preferFirstTimerFrontier: true は初回提出者・初動前線 P50 を最優先し、母数不足時は全提出者以降へフォールバックする", () => {
+    const allAuthorsMs = Date.parse("2026-10-12T03:00:00Z");
+    const firstTimerMs = Date.parse("2026-10-16T03:00:00Z");
+    const smoothedMs = Date.parse("2026-10-14T03:00:00Z");
+    const denseDays = [day("2026-10-10", 10), day("2026-10-12", 20)];
+    const sparseDays = [day("2026-10-10", 5)];
+
+    expect(
+      resolveQueueAnchor({
+        initialFrontierMs: allAuthorsMs,
+        initialFrontierSampleCount: 50,
+        firstTimerInitialFrontierMs: firstTimerMs,
+        firstTimerInitialFrontierSampleCount: 12,
+        days: denseDays,
+        smoothedFrontMs: smoothedMs,
+        rawFrontCreatedAt: "2026-10-08T03:00:00Z",
+        preferFirstTimerFrontier: true,
+      }),
+    ).toEqual({
+      kind: "initial-frontier-first-timer",
+      createdMs: firstTimerMs,
+      date: "2026-10-16",
+      dayStartMs: jstStartMs("2026-10-16"),
+    });
+
+    // 初回提出者が 5 件未満なら全提出者へフォールバック
+    expect(
+      resolveQueueAnchor({
+        initialFrontierMs: allAuthorsMs,
+        initialFrontierSampleCount: 25,
+        firstTimerInitialFrontierMs: firstTimerMs,
+        firstTimerInitialFrontierSampleCount: 4,
+        days: denseDays,
+        smoothedFrontMs: smoothedMs,
+        rawFrontCreatedAt: "2026-10-08T03:00:00Z",
+        preferFirstTimerFrontier: true,
+      })?.kind,
+    ).toBe("initial-frontier");
+
+    // 双方 5 件未満なら健康 PR P95 → 平滑正常底 → 生の大底の順でフォールバック
+    expect(
+      resolveQueueAnchor({
+        initialFrontierMs: allAuthorsMs,
+        initialFrontierSampleCount: 3,
+        firstTimerInitialFrontierMs: firstTimerMs,
+        firstTimerInitialFrontierSampleCount: 2,
+        days: denseDays,
+        smoothedFrontMs: smoothedMs,
+        rawFrontCreatedAt: "2026-10-08T03:00:00Z",
+        preferFirstTimerFrontier: true,
+      })?.kind,
+    ).toBe("healthy-p95");
+
+    expect(
+      resolveQueueAnchor({
+        days: sparseDays,
+        smoothedFrontMs: smoothedMs,
+        rawFrontCreatedAt: "2026-10-08T03:00:00Z",
+        preferFirstTimerFrontier: true,
+      })?.kind,
+    ).toBe("smoothed-bottom");
+
+    expect(
+      resolveQueueAnchor({
+        days: sparseDays,
+        rawFrontCreatedAt: "2026-10-08T03:00:00Z",
+        preferFirstTimerFrontier: true,
+      })?.kind,
+    ).toBe("healthy-bottom");
+  });
 });
 
 describe("buildQueueHistogram", () => {

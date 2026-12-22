@@ -3,6 +3,7 @@
  * DOM や fetch などのブラウザ I/O には一切依存しない。
  */
 
+import type { QueueAnchorKind } from "../models/queue-distribution";
 import { DAY_MS, round1 } from "./formatters";
 import {
   AZURE_PIPELINE_PASSED_LABEL,
@@ -162,6 +163,37 @@ export function buildStatusBadgesHtml(evaluation: PrHealthEvaluation): string {
   return `<div class="pr-lookup-badges">${badges.join("")}</div>`;
 }
 
+const LOOKUP_DISTANCE_LABELS: Record<
+  QueueAnchorKind,
+  { metricSuffix: string; gapPrefix: string; reachedText: string }
+> = {
+  "initial-frontier-first-timer": {
+    metricSuffix: "初動前線との距離",
+    gapPrefix: "初動前線",
+    reachedText: "初動前線に到達済み",
+  },
+  "initial-frontier": {
+    metricSuffix: "初動前線（全提出者）との距離",
+    gapPrefix: "初動前線（全提出者）",
+    reachedText: "初動前線（全提出者）に到達済み",
+  },
+  "healthy-p95": {
+    metricSuffix: "健康PR下端(P95)との距離",
+    gapPrefix: "健康PR下端(P95)",
+    reachedText: "健康PR下端(P95)ライン到達済み",
+  },
+  "smoothed-bottom": {
+    metricSuffix: "平滑正常底との距離",
+    gapPrefix: "平滑正常底",
+    reachedText: "平滑正常底ライン到達済み",
+  },
+  "healthy-bottom": {
+    metricSuffix: "大底との距離",
+    gapPrefix: "大底",
+    reachedText: "大底ライン到達済み",
+  },
+};
+
 function buildNewPackageMetricsHtml(
   prData: LookupPrData,
   evaluation: PrHealthEvaluation,
@@ -201,18 +233,21 @@ function buildNewPackageMetricsHtml(
       "</div>";
   }
 
+  const distanceLabel =
+    (est.frontierGapBasis ? LOOKUP_DISTANCE_LABELS[est.frontierGapBasis] : undefined) ??
+    LOOKUP_DISTANCE_LABELS["initial-frontier-first-timer"];
   const gapText =
-    est.frontGapDays === null
+    est.frontierGapDays === null
       ? "未算出"
-      : est.frontGapDays <= 0
-        ? `大底ライン到達済み（${est.frontGapDays} 日）`
-        : `大底と差 ${est.frontGapDays} 日`;
+      : est.frontierGapDays <= 0
+        ? `${distanceLabel.reachedText}（${est.frontierGapDays} 日）`
+        : `${distanceLabel.gapPrefix}と差 ${est.frontierGapDays} 日`;
 
   return (
     '<div class="pr-lookup-metrics">' +
     `<div class="pr-lookup-metric"><div class="pr-lookup-metric-label">🎯 着地目安（本命予想バンド）</div><div class="pr-lookup-metric-value">${forecastHtml}</div></div>` +
     `<div class="pr-lookup-metric"><div class="pr-lookup-metric-label">🧱 前の起票日の待ち件数（概算）</div><div class="pr-lookup-metric-value">${aheadHtml}</div></div>` +
-    `<div class="pr-lookup-metric"><div class="pr-lookup-metric-label">⏱️ 経過時間 / 大底との距離</div><div class="pr-lookup-metric-value"><strong>${escapeLookupHtml(formatLookupElapsedText(evaluation))}</strong><div class="card-subtext">${escapeLookupHtml(gapText)}（起票: ${escapeLookupHtml(formatLookupJstDateTime(createdMs))} JST）</div></div></div>` +
+    `<div class="pr-lookup-metric"><div class="pr-lookup-metric-label">⏱️ 経過時間 / ${escapeLookupHtml(distanceLabel.metricSuffix)}</div><div class="pr-lookup-metric-value"><strong>${escapeLookupHtml(formatLookupElapsedText(evaluation))}</strong><div class="card-subtext">${escapeLookupHtml(gapText)}（起票: ${escapeLookupHtml(formatLookupJstDateTime(createdMs))} JST）</div></div></div>` +
     "</div>"
   );
 }

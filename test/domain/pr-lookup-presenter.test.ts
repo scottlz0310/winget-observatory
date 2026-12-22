@@ -115,4 +115,113 @@ describe("Domain: pr-lookup-presenter", () => {
     expect(res.html).toContain('class="pr-label-chip is-blocked">Needs-CLA</span>');
     expect(res.html).toContain('class="pr-label-chip ">Custom-Tag</span>');
   });
+
+  test("New-Package メトリクスは初動前線との距離を表示し、着地目安の正常底参考レンジを維持する", () => {
+    const now = Date.parse("2026-12-15T00:00:00Z");
+    const aheadPr = {
+      number: 461674,
+      title: "New package: Ahead.App",
+      state: "open" as const,
+      created_at: "2026-11-20T00:00:00Z",
+      labels: [{ name: "New-Package" }, { name: "Validation-Completed" }],
+    };
+
+    const res = renderLookupResultHtml(
+      aheadPr,
+      {
+        ...baseContext,
+        frontierAnchorIso: "2026-11-10T00:00:00Z",
+        frontierAnchorKind: "initial-frontier-first-timer",
+      },
+      now,
+    );
+    expect(res.html).toContain("⏱️ 経過時間 / 初動前線との距離");
+    expect(res.html).toContain("初動前線と差 10 日");
+    expect(res.html).not.toContain("大底との距離");
+    expect(res.html).toContain("前線: 12/22 〜 正常底: 12/30");
+
+    const reachedRes = renderLookupResultHtml(
+      { ...aheadPr, created_at: "2026-11-05T00:00:00Z" },
+      {
+        ...baseContext,
+        frontierAnchorIso: "2026-11-10T00:00:00Z",
+        frontierAnchorKind: "initial-frontier-first-timer",
+      },
+      now,
+    );
+    expect(reachedRes.html).toContain("初動前線に到達済み（-5 日）");
+  });
+
+  test("フォールバックアンカー種別ごとに距離見出しとサブテキストを切り替える", () => {
+    const now = Date.parse("2026-12-15T00:00:00Z");
+    const pr = {
+      number: 461675,
+      title: "New package: Fallback.App",
+      state: "open" as const,
+      created_at: "2026-11-20T00:00:00Z",
+      labels: [{ name: "New-Package" }, { name: "Validation-Completed" }],
+    };
+
+    const allAuthors = renderLookupResultHtml(
+      pr,
+      {
+        ...baseContext,
+        frontierAnchorIso: "2026-11-12T00:00:00Z",
+        frontierAnchorKind: "initial-frontier",
+      },
+      now,
+    );
+    expect(allAuthors.html).toContain("⏱️ 経過時間 / 初動前線（全提出者）との距離");
+    expect(allAuthors.html).toContain("初動前線（全提出者）と差 8 日");
+
+    const p95 = renderLookupResultHtml(
+      pr,
+      {
+        ...baseContext,
+        frontierAnchorIso: "2026-11-08T00:00:00Z",
+        frontierAnchorKind: "healthy-p95",
+      },
+      now,
+    );
+    expect(p95.html).toContain("⏱️ 経過時間 / 健康PR下端(P95)との距離");
+    expect(p95.html).toContain("健康PR下端(P95)と差 12 日");
+
+    const smoothed = renderLookupResultHtml(
+      pr,
+      {
+        ...baseContext,
+        frontierAnchorIso: "2026-11-05T00:00:00Z",
+        frontierAnchorKind: "smoothed-bottom",
+      },
+      now,
+    );
+    expect(smoothed.html).toContain("⏱️ 経過時間 / 平滑正常底との距離");
+    expect(smoothed.html).toContain("平滑正常底と差 15 日");
+
+    const rawBottom = renderLookupResultHtml(
+      pr,
+      {
+        ...baseContext,
+        frontierAnchorIso: "2026-11-01T00:00:00Z",
+        frontierAnchorKind: "healthy-bottom",
+      },
+      now,
+    );
+    expect(rawBottom.html).toContain("⏱️ 経過時間 / 大底との距離");
+    expect(rawBottom.html).toContain("大底と差 19 日");
+
+    const missing = renderLookupResultHtml(
+      pr,
+      {
+        ...baseContext,
+        mainstreamMedianCreatedAtIso: null,
+        mainstreamCohortCount: null,
+        smoothedFrontMs: null,
+        frontCreatedAtIso: null,
+      },
+      now,
+    );
+    expect(missing.html).toContain("⏱️ 経過時間 / 初動前線との距離");
+    expect(missing.html).toContain("未算出（起票:");
+  });
 });

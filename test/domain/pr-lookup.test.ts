@@ -200,11 +200,14 @@ describe("Domain: pr-lookup", () => {
       },
     };
 
-    test("照会 PR の起票日時から大底差・前待ち概算・着地予測バンドを算出する", () => {
+    test("照会 PR の起票日時から初動前線差・大底差・前待ち概算・着地予測バンドを算出する", () => {
       // 2026-11-20T00:00:00Z = JST 2026-11-20
       const est = calculatePrLookupEstimate("2026-11-20T00:00:00Z", context, NOW);
       expect(est.createdJstDate).toBe("2026-11-20");
-      // smoothedFront (11-05) との差 = 15.0 日
+      // 旧コンテキスト互換: mainstreamMedianCreatedAtIso (11-10, 50件) との差 = 10.0 日
+      expect(est.frontierGapDays).toBe(10);
+      expect(est.frontierGapBasis).toBe("initial-frontier-first-timer");
+      // 後方互換: smoothedFront (11-05) との差 = 15.0 日
       expect(est.frontGapDays).toBe(15);
       // 2026-11-20 より前の日 = 2026-11-10 のみ (20 + 3 = 23)
       expect(est.aheadHealthyEstimate).toBe(20);
@@ -213,12 +216,78 @@ describe("Domain: pr-lookup", () => {
       expect(est.sameDayTotal).toBe(35);
       // 前線: 11-20 + 32日 = 12-22
       expect(est.frontDateMs).toBe(Date.parse("2026-11-20T00:00:00Z") + 32 * DAY_MS);
-      // 正常底: NOW (12-15) + (11-20 - 11-05 = 15日) = 12-30
+      // 正常底: NOW (12-15) + (11-20 - 11-05 = 15日) = 12-30（168h 平滑正常底を最長参考レンジとして維持）
       expect(est.bottomDateMs).toBe(NOW + 15 * DAY_MS);
       // 本命候補: 11-20+38d (12-28), 11-20+42d (01-01), NOW+(11-20-11-10=10d) (12-25) → 中央値 12-28
       expect(est.mainstreamStartMs).toBe(NOW + 10 * DAY_MS);
       expect(est.mainstreamMedianMs).toBe(Date.parse("2026-11-20T00:00:00Z") + 38 * DAY_MS);
       expect(est.mainstreamEndMs).toBe(Date.parse("2026-11-20T00:00:00Z") + 42 * DAY_MS);
+    });
+
+    test("ビルド時解決済みの frontierAnchorIso / frontierAnchorKind を最優先し、古株大底スパイクの影響を受けない", () => {
+      const ctxWithPreResolved: ObservatoryLookupContext = {
+        ...context,
+        frontierAnchorIso: "2026-11-12T00:00:00Z",
+        frontierAnchorKind: "initial-frontier-first-timer",
+      };
+      const ctxWithAncientSpike: ObservatoryLookupContext = {
+        ...ctxWithPreResolved,
+        frontCreatedAtIso: "2026-09-21T00:00:00Z",
+        smoothedFrontMs: Date.parse("2026-09-25T00:00:00Z"),
+      };
+
+      const base = calculatePrLookupEstimate("2026-11-20T00:00:00Z", ctxWithPreResolved, NOW);
+      const spiked = calculatePrLookupEstimate("2026-11-20T00:00:00Z", ctxWithAncientSpike, NOW);
+
+      expect(base.frontierGapDays).toBe(8);
+      expect(base.frontierGapBasis).toBe("initial-frontier-first-timer");
+      expect(spiked.frontierGapDays).toBe(base.frontierGapDays);
+      expect(spiked.frontierGapBasis).toBe(base.frontierGapBasis);
+
+      // 前線より古い PR は負の日数（到達済み）になる
+      const reached = calculatePrLookupEstimate("2026-11-07T00:00:00Z", ctxWithPreResolved, NOW);
+      expect(reached.frontierGapDays).toBe(-5);
+      expect(reached.frontierGapBasis).toBe("initial-frontier-first-timer");
+    });
+
+    test("旧コンテキスト（frontierAnchorIso 未設定）時は コホート5件以上の初動前線 → 平滑正常底 → 生の大底 へフォールバックする", () => {
+      // コホート 4 件はスキップして平滑正常底へフォールバック
+      const lowCohort = calculatePrLookupEstimate(
+        "2026-11-20T00:00:00Z",
+        { ...context, mainstreamCohortCount: 4 },
+        NOW,
+      );
+      expect(lowCohort.frontierGapBasis).toBe("smoothed-bottom");
+      expect(lowCohort.frontierGapDays).toBe(15);
+
+      // 平滑正常底もなければ生の大底へフォールバック
+      const rawOnly = calculatePrLookupEstimate(
+        "2026-11-20T00:00:00Z",
+        {
+          ...context,
+          mainstreamMedianCreatedAtIso: null,
+          mainstreamCohortCount: null,
+          smoothedFrontMs: null,
+        },
+        NOW,
+      );
+      expect(rawOnly.frontierGapBasis).toBe("healthy-bottom");
+      expect(rawOnly.frontierGapDays).toBe(19);
+
+      // いずれも欠損なら null
+      const none = calculatePrLookupEstimate(
+        "2026-11-20T00:00:00Z",
+        {
+          ...context,
+          mainstreamMedianCreatedAtIso: null,
+          mainstreamCohortCount: null,
+          smoothedFrontMs: null,
+          frontCreatedAtIso: null,
+        },
+        NOW,
+      );
+      expect(none.frontierGapBasis).toBeNull();
+      expect(none.frontierGapDays).toBeNull();
     });
   });
 });
