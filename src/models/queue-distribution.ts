@@ -37,7 +37,11 @@ export interface QueueOlderBucket {
 
 /** 平均壁の厚み・分布内訳境界・表示下限の基準となるアンカーの種別（優先順） */
 export type QueueAnchorKind =
-  "initial-frontier" | "healthy-p95" | "smoothed-bottom" | "healthy-bottom";
+  | "initial-frontier"
+  | "initial-frontier-first-timer"
+  | "healthy-p95"
+  | "smoothed-bottom"
+  | "healthy-bottom";
 
 /** 解決済みの分布アンカー情報 */
 export interface QueueDistributionAnchor {

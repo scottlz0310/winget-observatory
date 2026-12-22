@@ -32,6 +32,11 @@ const ANCHOR_LABELS: Record<
     rangePrefix: "初動前線",
     subject: "初動前線",
   },
+  "initial-frontier-first-timer": {
+    short: "初動前線（初回提出者）",
+    rangePrefix: "初動前線（初回提出者）",
+    subject: "初動前線（初回提出者）",
+  },
   "healthy-p95": {
     short: "健康PR下端(P95)",
     rangePrefix: "健康PR下端(P95)",
@@ -259,6 +264,9 @@ export function renderQueueDistributionSection(params: {
   exitBreakdown?: ExitBreakdownResult;
   queueFrontiers?: QueueFrontiers;
   initialFrontierMs?: number | null;
+  initialFrontierSampleCount?: number | null;
+  firstTimerInitialFrontierMs?: number | null;
+  firstTimerInitialFrontierSampleCount?: number | null;
 }): string {
   const {
     distribution,
@@ -269,6 +277,9 @@ export function renderQueueDistributionSection(params: {
     exitBreakdown,
     queueFrontiers,
     initialFrontierMs,
+    initialFrontierSampleCount,
+    firstTimerInitialFrontierMs,
+    firstTimerInitialFrontierSampleCount,
   } = params;
   if (!distribution) {
     return `<section>${HEADING}
@@ -277,8 +288,15 @@ export function renderQueueDistributionSection(params: {
 
   const isGlobalMode = targetPrNum === null;
   const resolvedInitialFrontierMs = initialFrontierMs ?? queueFrontiers?.initial?.createdMs ?? null;
+  const resolvedInitialFrontierSampleCount =
+    initialFrontierSampleCount !== undefined
+      ? initialFrontierSampleCount
+      : queueFrontiers?.initial?.sampleCount;
   const histogram = buildQueueHistogram(distribution, {
     initialFrontierMs: resolvedInitialFrontierMs,
+    initialFrontierSampleCount: resolvedInitialFrontierSampleCount,
+    firstTimerInitialFrontierMs,
+    firstTimerInitialFrontierSampleCount,
     mergeFrontierMs: queueFrontiers?.merge?.createdMs ?? null,
     smoothedFrontMs,
   });

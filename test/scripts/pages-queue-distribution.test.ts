@@ -159,6 +159,29 @@ describe("renderQueueDistributionSection", () => {
     expect(html).not.toContain("通過しています");
   });
 
+  test("旧スナップショットの初回提出者限定・初動前線は「初動前線（初回提出者）」と明示区別し、コホート 5 件未満は P95 へフォールバックする", () => {
+    const ftHtml = renderQueueDistributionSection({
+      distribution,
+      smoothedFrontMs: null,
+      repo: "o/r",
+      targetPrNum: null,
+      firstTimerInitialFrontierMs: Date.parse("2026-10-11T15:30:00Z"),
+      firstTimerInitialFrontierSampleCount: 12,
+    });
+    expect(ftHtml).toContain("初動前線（初回提出者）〜観測時点の平均壁の厚み");
+    expect(ftHtml).toContain("初動前線（初回提出者）以降（2026-10-12〜）");
+
+    const lowCohortHtml = renderQueueDistributionSection({
+      distribution,
+      smoothedFrontMs: null,
+      repo: "o/r",
+      targetPrNum: null,
+      initialFrontierMs: Date.parse("2026-10-11T15:30:00Z"),
+      initialFrontierSampleCount: 4,
+    });
+    expect(lowCohortHtml).toContain("健康PR下端(P95)〜観測時点の平均壁の厚み");
+  });
+
   test("健康 PR 20 件未満では平滑正常底 → 大底の順にラベルを切り替えてフォールバックする", () => {
     const sparseDays = [
       { Date: "2026-10-10", Healthy: 3, Unhealthy: 2 },
@@ -180,7 +203,7 @@ describe("renderQueueDistributionSection", () => {
     expect(render()).toContain('class="queue-dist-healthy" style="width: 100.00%"');
   });
 
-  test("大底が基準 PR を通過した場合は注記する", () => {
+  test("大底が基準 PR（または観測時点）を通過した場合は注記する", () => {
     const html = render({
       FrontCreatedAt: "2026-10-20T00:00:00Z",
       Days: [{ Date: "2026-10-10", Healthy: 0, Unhealthy: 5 }],
@@ -189,6 +212,15 @@ describe("renderQueueDistributionSection", () => {
     expect(html).toContain("健康的大底は基準 PR の起票日時を通過しています。");
     expect(html).toContain("健康的大底は基準 PR の起票日時を通過済み");
     expect(html).not.toContain("⚓");
+
+    const globalPassedHtml = render(
+      {
+        FrontCreatedAt: "2026-10-20T00:00:00Z",
+        Days: [{ Date: "2026-10-10", Healthy: 0, Unhealthy: 5 }],
+      },
+      { targetPrNum: null },
+    );
+    expect(globalPassedHtml).toContain("健康的大底は観測時点以降のため平均壁の厚みは未算出");
   });
 
   test("常時展開カードで、サマリヘッダーに壁の厚み vs 消化ペースと内訳を常時表示する", () => {

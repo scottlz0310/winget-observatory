@@ -151,16 +151,22 @@ export function generateDashboardHtml(input: DashboardRenderInput): string {
     : undefined;
   const sameRepoDepths =
     depths && (!progress?.Repository || progress.Repository === depths.Repository) ? depths : null;
-  const legacyFirstTimerFrontierMs =
-    sameRepoDepths?.FirstReviewFrontier?.Mode === FIRST_REVIEW_MAINSTREAM_MODE &&
-    sameRepoDepths.FirstReviewFrontier.CohortCount > 0 &&
-    sameRepoDepths.FirstReviewFrontier.MedianCreatedAt
-      ? Date.parse(sameRepoDepths.FirstReviewFrontier.MedianCreatedAt)
-      : Number.NaN;
-  const distributionInitialFrontierMs =
-    queueFrontiers?.initial?.createdMs ??
-    initialFrontierObservation(sameRepoDepths)?.createdMs ??
-    (Number.isFinite(legacyFirstTimerFrontierMs) ? legacyFirstTimerFrontierMs : null);
+  const allAuthorsInitialObs =
+    queueFrontiers?.initial ?? initialFrontierObservation(sameRepoDepths);
+  const distributionInitialFrontierMs = allAuthorsInitialObs?.createdMs ?? null;
+  const distributionInitialFrontierSampleCount = allAuthorsInitialObs?.sampleCount ?? null;
+  const legacyFirstTimerFrontier =
+    sameRepoDepths?.FirstReviewFrontier?.Mode === FIRST_REVIEW_MAINSTREAM_MODE
+      ? sameRepoDepths.FirstReviewFrontier
+      : null;
+  const legacyFirstTimerFrontierMs = legacyFirstTimerFrontier?.MedianCreatedAt
+    ? Date.parse(legacyFirstTimerFrontier.MedianCreatedAt)
+    : Number.NaN;
+  const distributionFirstTimerInitialFrontierMs = Number.isFinite(legacyFirstTimerFrontierMs)
+    ? legacyFirstTimerFrontierMs
+    : null;
+  const distributionFirstTimerInitialFrontierSampleCount =
+    legacyFirstTimerFrontier?.CohortCount ?? null;
   const frontierSpeed = calculateFrontierSpeed(progress, depths, initialFrontierHistory, csvRows);
 
   // 直近 10 件の推移（差分付き、新しい順）
@@ -282,6 +288,9 @@ ${DASHBOARD_CSS}
       exitBreakdown,
       queueFrontiers,
       initialFrontierMs: distributionInitialFrontierMs,
+      initialFrontierSampleCount: distributionInitialFrontierSampleCount,
+      firstTimerInitialFrontierMs: distributionFirstTimerInitialFrontierMs,
+      firstTimerInitialFrontierSampleCount: distributionFirstTimerInitialFrontierSampleCount,
     })}
 
     ${chartAndExitHtml}

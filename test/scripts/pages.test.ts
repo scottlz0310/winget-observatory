@@ -1140,7 +1140,8 @@ describe("generateDashboardHtml", () => {
     expect(allAuthorsHtml).toContain("初動前線以降（2026-11-01〜）");
     expect(allAuthorsHtml).toContain("初動前線より古い: 健康 <strong>1</strong> 件");
 
-    // AllAuthorsFirstReviewFrontier が無い旧スナップショットでは FirstReviewFrontier（2026-10-30）を使う
+    // AllAuthorsFirstReviewFrontier が無い旧スナップショットでは FirstReviewFrontier（2026-10-30）を
+    // 「初動前線（初回提出者）」として明示区別して使う
     const legacyHtml = generateDashboardHtml({
       progress: baseProgress,
       depths: {
@@ -1164,6 +1165,34 @@ describe("generateDashboardHtml", () => {
       },
       csvRows: [],
     });
-    expect(legacyHtml).toContain("初動前線以降（2026-10-30〜）");
+    expect(legacyHtml).toContain("初動前線（初回提出者）〜観測時点の平均壁の厚み");
+    expect(legacyHtml).toContain("初動前線（初回提出者）以降（2026-10-30〜）");
+
+    // コホートが 5 件未満の極小初動前線はスキップし、健康 PR P95（2026-11-01）へフォールバックする
+    const tinyCohortHtml = generateDashboardHtml({
+      progress: baseProgress,
+      depths: {
+        DepthsVersion: 9,
+        Timestamp: "2026-12-22T00:00:00Z",
+        TimestampJst: "2026-12-22 09:00:00",
+        Repository: "microsoft/winget-pkgs",
+        TargetPr: null,
+        HealthyBottom: [],
+        AbsoluteBottom: [],
+        ExpressLane: [],
+        AllAuthorsFirstReviewFrontier: {
+          Mode: "cohort-median-7d",
+          WindowDays: 7,
+          CohortCount: 2,
+          OpenCount: 2,
+          MergedCount: 0,
+          MedianCreatedAt: "2026-09-21T03:00:00Z",
+          LagDays: 91.9,
+        },
+      },
+      csvRows: [],
+    });
+    expect(tinyCohortHtml).toContain("健康PR下端(P95)〜観測時点の平均壁の厚み");
+    expect(tinyCohortHtml).toContain("健康PR下端(P95)以降（2026-11-01〜）");
   });
 });

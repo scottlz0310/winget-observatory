@@ -110,15 +110,19 @@ describe("resolveQueueAnchor", () => {
   const richDays = [day("2026-10-10", 1), day("2026-11-01", 30)];
   const sparseDays = [day("2026-10-10", 5)];
 
-  test("優先順（初動前線 P50 → 健康 PR P95 → 168h 平滑正常底 → 生の大底）で解決する", () => {
+  test("優先順（全提出者初動前線 → 初回提出者初動前線 → 健康 PR P95 → 168h 平滑正常底 → 生の大底）で解決する", () => {
     const initialMs = Date.parse("2026-11-01T04:34:00Z"); // 2026-11-01 13:34 JST
+    const firstTimerInitialMs = Date.parse("2026-10-30T03:00:00Z"); // 2026-10-30 12:00 JST
     const smoothedMs = Date.parse("2026-10-15T11:30:00Z");
     const rawFrontIso = "2026-10-12T01:29:45Z";
 
-    // 1. 初動前線 P50
+    // 1. 全提出者・初動前線 P50（コホート 5 件以上）
     expect(
       resolveQueueAnchor({
         initialFrontierMs: initialMs,
+        initialFrontierSampleCount: 5,
+        firstTimerInitialFrontierMs: firstTimerInitialMs,
+        firstTimerInitialFrontierSampleCount: 10,
         days: richDays,
         smoothedFrontMs: smoothedMs,
         rawFrontCreatedAt: rawFrontIso,
@@ -130,7 +134,24 @@ describe("resolveQueueAnchor", () => {
       dayStartMs: jstStartMs("2026-11-01"),
     });
 
-    // 2. 初動前線なし → 健康 PR P95
+    // 2. 全提出者・初動前線なし → 初回提出者・初動前線 P50（旧スナップショット互換）
+    expect(
+      resolveQueueAnchor({
+        initialFrontierMs: null,
+        firstTimerInitialFrontierMs: firstTimerInitialMs,
+        firstTimerInitialFrontierSampleCount: 5,
+        days: richDays,
+        smoothedFrontMs: smoothedMs,
+        rawFrontCreatedAt: rawFrontIso,
+      }),
+    ).toEqual({
+      kind: "initial-frontier-first-timer",
+      createdMs: firstTimerInitialMs,
+      date: "2026-10-30",
+      dayStartMs: jstStartMs("2026-10-30"),
+    });
+
+    // 3. 初動前線なし → 健康 PR P95
     expect(
       resolveQueueAnchor({
         initialFrontierMs: null,
@@ -145,7 +166,7 @@ describe("resolveQueueAnchor", () => {
       dayStartMs: jstStartMs("2026-11-01"),
     });
 
-    // 3. 初動前線なし・健康 20 件未満 → 168h 平滑正常底
+    // 4. 初動前線なし・健康 20 件未満 → 168h 平滑正常底
     expect(
       resolveQueueAnchor({
         initialFrontierMs: null,
@@ -160,7 +181,7 @@ describe("resolveQueueAnchor", () => {
       dayStartMs: jstStartMs("2026-10-15"),
     });
 
-    // 4. 平滑正常底もなし → 生の健康的大底
+    // 5. 平滑正常底もなし → 生の健康的大底
     expect(
       resolveQueueAnchor({
         initialFrontierMs: null,
@@ -175,8 +196,91 @@ describe("resolveQueueAnchor", () => {
       dayStartMs: jstStartMs("2026-10-12"),
     });
 
-    // 5. すべて欠損 → null
+    // 6. すべて欠損 → null
     expect(resolveQueueAnchor({})).toBeNull();
+  });
+
+  test("初動前線のコホート件数が 5 件未満（0〜4 件・null）のときは次順位へフォールバックする", () => {
+    const initialMs = Date.parse("2026-09-21T03:00:00Z");
+    const firstTimerMs = Date.parse("2026-10-30T03:00:00Z");
+
+    // 全提出者 4 件・初回提出者 5 件 → 初回提出者へフォールバック
+    expect(
+      resolveQueueAnchor({
+        initialFrontierMs: initialMs,
+        initialFrontierSampleCount: 4,
+        firstTimerInitialFrontierMs: firstTimerMs,
+        firstTimerInitialFrontierSampleCount: 5,
+        days: richDays,
+      })?.kind,
+    ).toBe("initial-frontier-first-timer");
+
+    // 両方とも 5 件未満 → 健康 PR P95 へフォールバック
+    expect(
+      resolveQueueAnchor({
+        initialFrontierMs: initialMs,
+        initialFrontierSampleCount: 1,
+        firstTimerInitialFrontierMs: firstTimerMs,
+        firstTimerInitialFrontierSampleCount: 4,
+        days: richDays,
+      })?.kind,
+    ).toBe("healthy-p95");
+
+    // sampleCount が null / 0 でもスキップされる
+    expect(
+      resolveQueueAnchor({
+        initialFrontierMs: initialMs,
+        initialFrontierSampleCount: null,
+        firstTimerInitialFrontierMs: firstTimerMs,
+        firstTimerInitialFrontierSampleCount: 0,
+        days: richDays,
+      })?.kind,
+    ).toBe("healthy-p95");
+  });
+
+  test("baseMs 指定時は基準時点以降の候補を飛ばして次順位へフォールバックし、全候補通過時のみ生の大底を返す", () => {
+    const baseMs = Date.parse("2026-10-20T03:00:00Z");
+
+    // 初動前線が baseMs 以降 → 健康 PR P95（10-15 < 10-20）へフォールバック
+    expect(
+      resolveQueueAnchor({
+        initialFrontierMs: Date.parse("2026-11-01T03:00:00Z"),
+        initialFrontierSampleCount: 50,
+        days: [day("2026-10-15", 25)],
+        smoothedFrontMs: Date.parse("2026-10-14T03:00:00Z"),
+        rawFrontCreatedAt: "2026-10-10T03:00:00Z",
+        baseMs,
+      })?.kind,
+    ).toBe("healthy-p95");
+
+    // 初動前線・平滑正常底がいずれも baseMs 以降 → 生の健康的大底（10-10 < 10-20）へフォールバック
+    expect(
+      resolveQueueAnchor({
+        initialFrontierMs: Date.parse("2026-11-01T03:00:00Z"),
+        initialFrontierSampleCount: 50,
+        days: sparseDays,
+        smoothedFrontMs: Date.parse("2026-10-25T03:00:00Z"),
+        rawFrontCreatedAt: "2026-10-10T03:00:00Z",
+        baseMs,
+      })?.kind,
+    ).toBe("healthy-bottom");
+
+    // 生の大底まで含めて全候補が baseMs 以降 → healthy-bottom を返す（通過済み扱い）
+    expect(
+      resolveQueueAnchor({
+        initialFrontierMs: Date.parse("2026-11-05T03:00:00Z"),
+        initialFrontierSampleCount: 50,
+        days: [day("2026-10-10", 0, 5)],
+        smoothedFrontMs: Date.parse("2026-11-02T03:00:00Z"),
+        rawFrontCreatedAt: "2026-11-01T03:00:00Z",
+        baseMs,
+      }),
+    ).toEqual({
+      kind: "healthy-bottom",
+      createdMs: Date.parse("2026-11-01T03:00:00Z"),
+      date: "2026-11-01",
+      dayStartMs: jstStartMs("2026-11-01"),
+    });
   });
 });
 
@@ -365,19 +469,45 @@ describe("buildQueueHistogram", () => {
     expect(result.front).toEqual(marker as typeof result.front);
   });
 
-  test("初動前線が基準 PR の起票日時を通過した場合は density を null にする", () => {
-    const result = buildQueueHistogram(distribution("2026-10-10", days), {
+  test("基準 PR モードで初動前線が基準 PR を通過済みの場合は次候補（健康 PR P95／生の大底）へフォールバックし壁の厚みを維持する", () => {
+    // 健康 20 件以上あるため、通過済みの初動前線（11-05）を飛ばして健康 PR P95（10-10）へフォールバックする
+    const fallbackP95 = buildQueueHistogram(distribution("2026-10-10", days), {
       initialFrontierMs: Date.parse(jst("2026-11-05")),
+      initialFrontierSampleCount: 50,
     });
+    expect(fallbackP95.anchor.kind).toBe("healthy-p95");
+    expect(fallbackP95.anchor.date).toBe("2026-10-10");
+    expect(fallbackP95.density).not.toBeNull();
+    expect(fallbackP95.totals.healthySinceAnchor).toBe(87);
 
-    expect(result.anchor.kind).toBe("initial-frontier");
-    expect(result.density).toBeNull();
-    expect(result.front).toEqual({ bucket: "older" }); // startDay = 10-29 - 14 = 10-15
+    // 健康 20 件未満かつ平滑正常底も基準 PR 通過済み → 生の大底（10-10）へフォールバックして壁の厚みを維持する
+    const fallbackRawBottom = buildQueueHistogram(distribution("2026-10-10", sparseDays), {
+      initialFrontierMs: Date.parse(jst("2026-11-05")),
+      initialFrontierSampleCount: 50,
+      smoothedFrontMs: Date.parse(jst("2026-11-01")),
+    });
+    expect(fallbackRawBottom.anchor.kind).toBe("healthy-bottom");
+    expect(fallbackRawBottom.density).not.toBeNull();
+    expect(fallbackRawBottom.density?.healthyCount).toBe(12);
   });
 
-  test("大底が基準 PR の起票日時を通過した場合（健康 0 件）はマーカーを置かず density は null にする", () => {
-    const result = buildQueueHistogram(distribution("2026-11-05", [day("2026-10-20", 0, 5)]), null);
+  test("初動前線のコホートが 5 件未満の場合は健康 PR P95 へフォールバックし単発スパイクを防ぐ", () => {
+    const result = buildQueueHistogram(distribution("2026-10-10", days), {
+      initialFrontierMs: Date.parse(jst("2026-09-01")),
+      initialFrontierSampleCount: 2,
+    });
+    expect(result.anchor.kind).toBe("healthy-p95");
+    expect(result.anchor.date).toBe("2026-10-10");
+  });
 
+  test("大底まで含め全候補が基準 PR の起票日時を通過した場合（健康 0 件）はマーカーを置かず density は null にする", () => {
+    const result = buildQueueHistogram(distribution("2026-11-05", [day("2026-10-20", 0, 5)]), {
+      initialFrontierMs: Date.parse(jst("2026-11-10")),
+      initialFrontierSampleCount: 50,
+      smoothedFrontMs: Date.parse(jst("2026-11-06")),
+    });
+
+    expect(result.anchor.kind).toBe("healthy-bottom");
     expect(result.front).toBeNull();
     expect(result.density).toBeNull();
     expect(result.days.map((d) => d.Date)).toEqual([

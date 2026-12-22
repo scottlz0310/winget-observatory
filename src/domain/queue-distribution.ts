@@ -28,6 +28,9 @@ export const QUEUE_ANCHOR_LOOKBACK_DAYS = 14;
 /** 前線基準でマージ前線など補助ラインを含める場合の下限キャップ（アンカーより最大何日前まで） */
 export const QUEUE_ANCHOR_MAX_LOOKBACK_DAYS = 21;
 
+/** 初動前線 P50 をアンカー採用するための最小コホート件数（単発外れ値耐性を保つ下限） */
+export const INITIAL_FRONTIER_MIN_SAMPLE_COUNT = 5;
+
 /** 健康オープン PR の古い側 P95（5% 点）をフォールバック算出するための最小健康 PR 件数 */
 export const HEALTHY_P95_MIN_SAMPLE_COUNT = 20;
 
@@ -35,21 +38,41 @@ export const HEALTHY_P95_MIN_SAMPLE_COUNT = 20;
 export const HEALTHY_P95_OLDEST_RATIO = 0.05;
 
 export interface ResolveQueueAnchorParams {
-  /** プライマリ: 初動前線 P50（起票日時 UTC ミリ秒） */
+  /** プライマリ: 全提出者の初動前線 P50（起票日時 UTC ミリ秒） */
   initialFrontierMs?: number | null;
+  /** プライマリのコホート件数（指定時は minInitialFrontierSampleCount 以上を要求） */
+  initialFrontierSampleCount?: number | null;
+  /** 旧スナップショット互換: 初回提出者限定の初動前線 P50（起票日時 UTC ミリ秒） */
+  firstTimerInitialFrontierMs?: number | null;
+  /** 初回提出者限定のコホート件数（指定時は minInitialFrontierSampleCount 以上を要求） */
+  firstTimerInitialFrontierSampleCount?: number | null;
   /** セカンダリ算出用の起票日別分布 */
   days?: readonly QueueDayCount[];
   /** ターシャリ: 168h 平滑正常底（UTC ミリ秒） */
   smoothedFrontMs?: number | null;
   /** 最終フォールバック: 生の健康的大底の起票日時（UTC ミリ秒または ISO 文字列） */
   rawFrontCreatedAt?: number | string | null;
+  /**
+   * 観測時点または基準 PR の起票時刻（UTC ミリ秒）。
+   * 指定時は `createdMs < baseMs` を満たす候補のみを採用し、すでに基準 PR を通過済みの候補は
+   * 次の優先順位へフォールバックする（全候補が通過済みの場合は生の健康的大底へフォールバック）。
+   */
+  baseMs?: number | null;
+  /** 初動前線 P50 採用の最小コホート件数（既定 5） */
+  minInitialFrontierSampleCount?: number;
   /** 健康 PR P95 算出の最小健康 PR 件数（既定 20） */
   minP95SampleCount?: number;
 }
 
 export interface QueueHistogramOptions {
-  /** プライマリアンカー: 初動前線 P50（起票日時 UTC ミリ秒） */
+  /** プライマリアンカー: 全提出者の初動前線 P50（起票日時 UTC ミリ秒） */
   initialFrontierMs?: number | null;
+  /** 全提出者・初動前線のコホート件数 */
+  initialFrontierSampleCount?: number | null;
+  /** 旧スナップショット互換アンカー: 初回提出者限定の初動前線 P50（起票日時 UTC ミリ秒） */
+  firstTimerInitialFrontierMs?: number | null;
+  /** 初回提出者・初動前線のコホート件数 */
+  firstTimerInitialFrontierSampleCount?: number | null;
   /** 補助ライン: マージ前線 P50（起票日時 UTC ミリ秒。表示下限に収めるため参照） */
   mergeFrontierMs?: number | null;
   /** ターシャリフォールバック: 168h 平滑正常底（UTC ミリ秒） */
@@ -73,6 +96,15 @@ function parseOptionalMs(value: number | string | null | undefined): number | nu
   if (value === null || value === undefined) return null;
   const ms = typeof value === "number" ? value : Date.parse(value);
   return Number.isFinite(ms) ? ms : null;
+}
+
+function isBeforeBase(createdMs: number, baseMs: number | null): boolean {
+  return baseMs === null || createdMs < baseMs;
+}
+
+function meetsMinSampleCount(sampleCount: number | null | undefined, minCount: number): boolean {
+  if (sampleCount === undefined) return true;
+  return sampleCount !== null && Number.isFinite(sampleCount) && sampleCount >= minCount;
 }
 
 /**
@@ -103,26 +135,44 @@ export function calculateHealthyP95AnchorMs(
 }
 
 /**
- * 優先順（初動前線 P50 → 健康オープン PR P95 → 168h 平滑正常底 → 生の健康的大底）で
- * 分布・平均壁の厚みの基準アンカーを解決する。すべて欠損している場合は null。
+ * 優先順（全提出者・初動前線 P50 → 初回提出者・初動前線 P50 → 健康オープン PR P95 →
+ * 168h 平滑正常底 → 生の健康的大底）で分布・平均壁の厚みの基準アンカーを解決する。
+ * `baseMs` が指定された場合は `createdMs < baseMs` を満たす候補のみを採用し、
+ * 通過済みの候補は次順位へフォールバックする（全候補が通過済みの場合は生の健康的大底を返す）。
  */
 export function resolveQueueAnchor(
   params: ResolveQueueAnchorParams,
 ): QueueDistributionAnchor | null {
+  const baseMs = parseOptionalMs(params.baseMs);
+  const minInitialCount = params.minInitialFrontierSampleCount ?? INITIAL_FRONTIER_MIN_SAMPLE_COUNT;
+
   const initialMs = parseOptionalMs(params.initialFrontierMs);
-  if (initialMs !== null) {
+  if (
+    initialMs !== null &&
+    meetsMinSampleCount(params.initialFrontierSampleCount, minInitialCount) &&
+    isBeforeBase(initialMs, baseMs)
+  ) {
     return buildAnchor("initial-frontier", initialMs);
+  }
+
+  const firstTimerInitialMs = parseOptionalMs(params.firstTimerInitialFrontierMs);
+  if (
+    firstTimerInitialMs !== null &&
+    meetsMinSampleCount(params.firstTimerInitialFrontierSampleCount, minInitialCount) &&
+    isBeforeBase(firstTimerInitialMs, baseMs)
+  ) {
+    return buildAnchor("initial-frontier-first-timer", firstTimerInitialMs);
   }
 
   if (params.days && params.days.length > 0) {
     const p95Ms = calculateHealthyP95AnchorMs(params.days, params.minP95SampleCount);
-    if (p95Ms !== null) {
+    if (p95Ms !== null && isBeforeBase(p95Ms, baseMs)) {
       return buildAnchor("healthy-p95", p95Ms);
     }
   }
 
   const smoothedMs = parseOptionalMs(params.smoothedFrontMs);
-  if (smoothedMs !== null) {
+  if (smoothedMs !== null && isBeforeBase(smoothedMs, baseMs)) {
     return buildAnchor("smoothed-bottom", smoothedMs);
   }
 
@@ -168,7 +218,8 @@ export function buildQueueDistribution(params: {
 
 /**
  * 表示範囲より古い日を 1 行にまとめ、範囲内は 0 件の日も含む連続した日付にする。
- * アンカーは「初動前線 P50 → 健康 PR P95 → 168h 平滑正常底 → 生の大底」の優先順で解決し、
+ * アンカーは「初動前線 P50（全提出者）→ 初動前線 P50（初回提出者）→ 健康 PR P95 →
+ * 168h 平滑正常底 → 生の大底」の優先順（基準 PR 通過済み候補は次順位へフォールバック）で解決し、
  * 平均壁の厚みはアンカー起票日の JST 00:00〜観測時点（または基準 PR）区間の健康 PR 密度で算出する。
  */
 export function buildQueueHistogram(
@@ -190,13 +241,21 @@ export function buildQueueHistogram(
   const anchor =
     resolveQueueAnchor({
       initialFrontierMs: options.initialFrontierMs,
+      initialFrontierSampleCount: options.initialFrontierSampleCount,
+      firstTimerInitialFrontierMs: options.firstTimerInitialFrontierMs,
+      firstTimerInitialFrontierSampleCount: options.firstTimerInitialFrontierSampleCount,
       days: distribution.Days,
       smoothedFrontMs,
       rawFrontCreatedAt: Number.isFinite(frontMs) ? frontMs : baseMs,
+      baseMs,
     }) ?? buildAnchor("healthy-bottom", baseMs);
 
   let startDay: number;
-  if (anchor.kind === "initial-frontier" || anchor.kind === "healthy-p95") {
+  if (
+    anchor.kind === "initial-frontier" ||
+    anchor.kind === "initial-frontier-first-timer" ||
+    anchor.kind === "healthy-p95"
+  ) {
     const anchorDay = Math.min(toJstEpochDay(anchor.createdMs), baseDay);
     const mergeDay =
       mergeFrontierMs !== null ? Math.min(toJstEpochDay(mergeFrontierMs), baseDay) : null;
