@@ -1074,4 +1074,96 @@ describe("generateDashboardHtml", () => {
     expect(typeof renderOvertakeSection).toBe("function");
     expect(typeof renderRivalsSection).toBe("function");
   });
+
+  test("generateDashboardHtml は全提出者・初動前線 P50 を分布アンカーへ連携し、欠落時は FirstReviewFrontier へフォールバックする", () => {
+    const baseProgress = {
+      Timestamp: "2026-12-22T00:00:00Z", // 2026-12-22 09:00 JST
+      TimestampJst: "2026-12-22(火) 09:00",
+      Repository: "microsoft/winget-pkgs",
+      TargetPr: null,
+      FrontNumber: 438131,
+      FrontCreatedAt: "2026-09-21(月) 01:52",
+      TotalAhead: 120,
+      HealthyOpenCount: 101,
+      LookbackDays: 30,
+      QueueDistribution: {
+        BaseCreatedAt: "2026-12-22T00:00:00Z",
+        FrontNumber: 438131,
+        FrontCreatedAt: "2026-09-20T16:52:00Z",
+        UnhealthyOlderThanFront: 0,
+        Days: [
+          { Date: "2026-09-21", Healthy: 1, Unhealthy: 0 },
+          { Date: "2026-11-01", Healthy: 50, Unhealthy: 10 },
+          { Date: "2026-12-22", Healthy: 50, Unhealthy: 9 },
+        ],
+      },
+    };
+
+    const allAuthorsHtml = generateDashboardHtml({
+      progress: baseProgress,
+      depths: {
+        DepthsVersion: 9,
+        Timestamp: "2026-12-22T00:00:00Z",
+        TimestampJst: "2026-12-22 09:00:00",
+        Repository: "microsoft/winget-pkgs",
+        TargetPr: null,
+        HealthyBottom: [],
+        AbsoluteBottom: [],
+        ExpressLane: [],
+        AllAuthorsFirstReviewFrontier: {
+          Mode: "cohort-median-7d",
+          WindowDays: 7,
+          CohortCount: 120,
+          OpenCount: 80,
+          MergedCount: 40,
+          MedianCreatedAt: "2026-11-01T04:30:00Z", // 2026-11-01 13:30 JST
+          LagDays: 50.8,
+        },
+        FirstReviewFrontier: {
+          Mode: "cohort-median-7d",
+          WindowDays: 7,
+          CohortCount: 60,
+          OpenCount: 40,
+          MergedCount: 20,
+          MedianCreatedAt: "2026-10-30T03:00:00Z", // 2026-10-30 12:00 JST
+          LagDays: 52.9,
+        },
+      },
+      csvRows: [],
+    });
+
+    // AllAuthorsFirstReviewFrontier（2026-11-01）が優先され、09-21 古株 1 件は「より古い」に分離される
+    // 2026-11-01 00:00 JST 〜 2026-12-22 09:00 JST = 51.375 日、健康 100 件 -> 1.9 件/日
+    expect(allAuthorsHtml).toContain(
+      "初動前線〜観測時点の平均壁の厚み: <strong>約 1.9 件/日</strong>",
+    );
+    expect(allAuthorsHtml).toContain("初動前線以降（2026-11-01〜）");
+    expect(allAuthorsHtml).toContain("初動前線より古い: 健康 <strong>1</strong> 件");
+
+    // AllAuthorsFirstReviewFrontier が無い旧スナップショットでは FirstReviewFrontier（2026-10-30）を使う
+    const legacyHtml = generateDashboardHtml({
+      progress: baseProgress,
+      depths: {
+        DepthsVersion: 4,
+        Timestamp: "2026-12-22T00:00:00Z",
+        TimestampJst: "2026-12-22 09:00:00",
+        Repository: "microsoft/winget-pkgs",
+        TargetPr: null,
+        HealthyBottom: [],
+        AbsoluteBottom: [],
+        ExpressLane: [],
+        FirstReviewFrontier: {
+          Mode: "cohort-median-7d",
+          WindowDays: 7,
+          CohortCount: 60,
+          OpenCount: 40,
+          MergedCount: 20,
+          MedianCreatedAt: "2026-10-30T03:00:00Z",
+          LagDays: 52.9,
+        },
+      },
+      csvRows: [],
+    });
+    expect(legacyHtml).toContain("初動前線以降（2026-10-30〜）");
+  });
 });

@@ -17,7 +17,11 @@ import {
   smoothHealthyFront,
 } from "../../src/domain/frontier-smoothing";
 import { calculateFrontierSpeed } from "../../src/domain/frontier-speed";
-import { calculateQueueFrontiers } from "../../src/domain/queue-frontiers";
+import { FIRST_REVIEW_MAINSTREAM_MODE } from "../../src/domain/mainstream-cohort";
+import {
+  calculateQueueFrontiers,
+  initialFrontierObservation,
+} from "../../src/domain/queue-frontiers";
 import { escapeHtml } from "./formatters";
 import { PROJECT_INFO } from "./project-info";
 import {
@@ -145,6 +149,18 @@ export function generateDashboardHtml(input: DashboardRenderInput): string {
   const queueFrontiers = isGlobalMode
     ? calculateQueueFrontiers(progress, depths, initialFrontierHistory, csvRows)
     : undefined;
+  const sameRepoDepths =
+    depths && (!progress?.Repository || progress.Repository === depths.Repository) ? depths : null;
+  const legacyFirstTimerFrontierMs =
+    sameRepoDepths?.FirstReviewFrontier?.Mode === FIRST_REVIEW_MAINSTREAM_MODE &&
+    sameRepoDepths.FirstReviewFrontier.CohortCount > 0 &&
+    sameRepoDepths.FirstReviewFrontier.MedianCreatedAt
+      ? Date.parse(sameRepoDepths.FirstReviewFrontier.MedianCreatedAt)
+      : Number.NaN;
+  const distributionInitialFrontierMs =
+    queueFrontiers?.initial?.createdMs ??
+    initialFrontierObservation(sameRepoDepths)?.createdMs ??
+    (Number.isFinite(legacyFirstTimerFrontierMs) ? legacyFirstTimerFrontierMs : null);
   const frontierSpeed = calculateFrontierSpeed(progress, depths, initialFrontierHistory, csvRows);
 
   // 直近 10 件の推移（差分付き、新しい順）
@@ -265,6 +281,7 @@ ${DASHBOARD_CSS}
       velocity: metrics.velocity,
       exitBreakdown,
       queueFrontiers,
+      initialFrontierMs: distributionInitialFrontierMs,
     })}
 
     ${chartAndExitHtml}

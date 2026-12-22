@@ -12,6 +12,7 @@ import type { QueueFrontier, QueueFrontiers } from "../../../src/domain/queue-fr
 import type { VelocityMetrics } from "../../../src/models/dashboard";
 import type { ExitBreakdownResult } from "../../../src/models/exit-breakdown";
 import type {
+  QueueAnchorKind,
   QueueDistribution,
   QueueHistogram,
   QueueWallDensity,
@@ -21,6 +22,32 @@ import { isMatchingExitBreakdown } from "./pace";
 
 const HEADING = '<h2 class="section-title">🧱 起票日ごとの待ち件数分布</h2>';
 const WEEKDAYS = ["日", "月", "火", "水", "木", "金", "土"];
+
+const ANCHOR_LABELS: Record<
+  QueueAnchorKind,
+  { short: string; rangePrefix: string; subject: string }
+> = {
+  "initial-frontier": {
+    short: "初動前線",
+    rangePrefix: "初動前線",
+    subject: "初動前線",
+  },
+  "healthy-p95": {
+    short: "健康PR下端(P95)",
+    rangePrefix: "健康PR下端(P95)",
+    subject: "健康PR下端(P95)",
+  },
+  "smoothed-bottom": {
+    short: "平滑正常底",
+    rangePrefix: "平滑正常底",
+    subject: "平滑正常底",
+  },
+  "healthy-bottom": {
+    short: "大底",
+    rangePrefix: "大底",
+    subject: "健康的大底",
+  },
+};
 
 function frontierMarker(kind: "initial" | "merge", frontier: QueueFrontier | null) {
   if (!frontier) return null;
@@ -195,11 +222,21 @@ function renderWallVsPaceSummary(
   velocity?: VelocityMetrics,
   exitBreakdown?: ExitBreakdownResult,
 ): string {
-  const { density, totals } = histogram;
-  const spanTitle = isGlobalMode ? "大底〜観測時点の平均壁の厚み" : "大底〜基準 PR の平均壁の厚み";
-  const wallText = density
-    ? `${spanTitle}: <strong>約 ${density.healthyPerDay.toFixed(1)} 件/日</strong>（健康 ${formatNumber(totals.healthy)} 件 ÷ ${formatDensitySpan(density)}）`
-    : "健康的大底は基準 PR の起票日時を通過済み";
+  const { density, anchor } = histogram;
+  const label = ANCHOR_LABELS[anchor.kind];
+  const spanTitle = isGlobalMode
+    ? `${label.rangePrefix}〜観測時点の平均壁の厚み`
+    : `${label.rangePrefix}〜基準 PR の平均壁の厚み`;
+  let wallText: string;
+  if (density) {
+    const spanText = formatDensitySpan(density);
+    const tooltip = `${label.short}起票日（${density.anchorDate} 00:00 JST）以降に起票された健康 PR ${formatNumber(density.healthyCount)} 件 ÷ 同日 00:00 JST からの経過期間（${spanText}）`;
+    wallText = `<span title="${escapeHtml(tooltip)}">${escapeHtml(spanTitle)}: <strong>約 ${density.healthyPerDay.toFixed(1)} 件/日</strong>（${escapeHtml(label.short)}以降の健康 ${formatNumber(density.healthyCount)} 件 ÷ ${escapeHtml(spanText)}）</span>`;
+  } else {
+    wallText = isGlobalMode
+      ? `${escapeHtml(label.subject)}は観測時点以降のため平均壁の厚みは未算出`
+      : `${escapeHtml(label.subject)}は基準 PR の起票日時を通過済み`;
+  }
 
   let paceText = "現在の消化ペース: —";
   if (velocity && velocity.velocityPerDay !== null) {
@@ -221,6 +258,7 @@ export function renderQueueDistributionSection(params: {
   velocity?: VelocityMetrics;
   exitBreakdown?: ExitBreakdownResult;
   queueFrontiers?: QueueFrontiers;
+  initialFrontierMs?: number | null;
 }): string {
   const {
     distribution,
@@ -230,6 +268,7 @@ export function renderQueueDistributionSection(params: {
     velocity,
     exitBreakdown,
     queueFrontiers,
+    initialFrontierMs,
   } = params;
   if (!distribution) {
     return `<section>${HEADING}
@@ -237,8 +276,21 @@ export function renderQueueDistributionSection(params: {
   }
 
   const isGlobalMode = targetPrNum === null;
-  const histogram = buildQueueHistogram(distribution, smoothedFrontMs);
-  const { total, healthy, unhealthySinceFront, unhealthyOlderThanFront } = histogram.totals;
+  const resolvedInitialFrontierMs = initialFrontierMs ?? queueFrontiers?.initial?.createdMs ?? null;
+  const histogram = buildQueueHistogram(distribution, {
+    initialFrontierMs: resolvedInitialFrontierMs,
+    mergeFrontierMs: queueFrontiers?.merge?.createdMs ?? null,
+    smoothedFrontMs,
+  });
+  const {
+    total,
+    healthy,
+    healthySinceAnchor,
+    healthyOlderThanAnchor,
+    unhealthySinceAnchor,
+    unhealthyOlderThanAnchor,
+  } = histogram.totals;
+  const anchorShort = ANCHOR_LABELS[histogram.anchor.kind].short;
   const frontNote = histogram.front
     ? ""
     : '<p class="section-note queue-dist-note">健康的大底は基準 PR の起票日時を通過しています。</p>';
@@ -253,7 +305,7 @@ export function renderQueueDistributionSection(params: {
         <div class="queue-dist-summary-main">
           <div class="queue-dist-asymmetry">${wallVsPace}</div>
           ${queueFrontiers ? renderFrontierGap(queueFrontiers) : ""}
-          <div class="queue-dist-summary"><span class="queue-dist-key queue-dist-healthy"></span>健康 <strong>${formatNumber(healthy)}</strong> 件 ＋ <span class="queue-dist-key queue-dist-unhealthy"></span>非健康（大底以降） <strong>${formatNumber(unhealthySinceFront)}</strong> 件 ＋ 非健康（大底より古い） <strong>${formatNumber(unhealthyOlderThanFront)}</strong> 件 ＝ 合計 <strong>${formatNumber(total)}</strong> 件</div>
+          <div class="queue-dist-summary">${escapeHtml(anchorShort)}以降（${escapeHtml(histogram.anchor.date)}〜）: <span class="queue-dist-key queue-dist-healthy"></span>健康 <strong>${formatNumber(healthySinceAnchor)}</strong> 件 ＋ <span class="queue-dist-key queue-dist-unhealthy"></span>非健康 <strong>${formatNumber(unhealthySinceAnchor)}</strong> 件 ／ ${escapeHtml(anchorShort)}より古い: 健康 <strong>${formatNumber(healthyOlderThanAnchor)}</strong> 件 ＋ 非健康 <strong>${formatNumber(unhealthyOlderThanAnchor)}</strong> 件 ＝ 合計 <strong>${formatNumber(total)}</strong> 件（健康 ${formatNumber(healthy)} / 非健康 ${formatNumber(total - healthy)}）</div>
         </div>
       </div>
       <div class="queue-dist-body">
