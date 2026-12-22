@@ -11,6 +11,7 @@ import {
   calculateQueueFrontiers,
   initialFrontierObservation,
   mergeFrontierHistoryFields,
+  mergeFrontierMedian,
 } from "../../src/domain/queue-frontiers";
 import type { DepthsSnapshot } from "../../src/models/depths";
 import type { ProgressSnapshot, ProgressSnapshotSample } from "../../src/models/progress";
@@ -119,4 +120,58 @@ test("DepthsVersion 9 から 10 への定義変更をまたぐ初動前線履歴
   );
   expect(result.gapDays).toBe(9);
   expect(result.gapWeeklyChange).toBeNull();
+});
+
+test("mergeFrontierMedian は wingetbot・[bot]・AuthorType: Bot を除外し、定義キーに :nobot を付与する", () => {
+  const humanA: ProgressSnapshotSample = {
+    ...mergeSample,
+    Number: 10,
+    Author: "alice",
+    AuthorType: "User",
+    CreatedAt: "2026-10-10T00:00:00Z",
+  };
+  const humanB: ProgressSnapshotSample = {
+    ...mergeSample,
+    Number: 11,
+    Author: "bob",
+    AuthorType: "User",
+    CreatedAt: "2026-10-14T00:00:00Z",
+  };
+  const wingetbotSample: ProgressSnapshotSample = {
+    ...mergeSample,
+    Number: 12,
+    Author: "wingetbot",
+    AuthorType: "User",
+    CreatedAt: "2026-12-18T00:00:00Z",
+  };
+  const suffixBotSample: ProgressSnapshotSample = {
+    ...mergeSample,
+    Number: 13,
+    Author: "dependabot[bot]",
+    CreatedAt: "2026-12-18T01:00:00Z",
+  };
+  const graphqlBotSample: ProgressSnapshotSample = {
+    ...mergeSample,
+    Number: 14,
+    Author: "renovate",
+    AuthorType: "Bot",
+    CreatedAt: "2026-12-18T02:00:00Z",
+  };
+
+  const median = mergeFrontierMedian([
+    humanA,
+    humanB,
+    wingetbotSample,
+    suffixBotSample,
+    graphqlBotSample,
+  ]);
+  expect(median.sampleCount).toBe(2);
+  expect(median.createdMs).toBe(Date.parse("2026-10-12T00:00:00Z"));
+
+  const fields = mergeFrontierHistoryFields({
+    ...progress,
+    Samples: [humanA, wingetbotSample],
+  });
+  expect(fields.MergeFrontierDefinition).toMatch(/:nobot$/);
+  expect(fields.MergeFrontierCreatedAt).toBe("2026-10-10T00:00:00.000Z");
 });

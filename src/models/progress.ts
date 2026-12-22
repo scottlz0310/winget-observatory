@@ -160,6 +160,7 @@ export interface ProgressSnapshotSample {
   TurnDays: number;
   ReadyDays: number;
   Author?: string;
+  AuthorType?: string;
   IsFirstTimer?: boolean;
 }
 

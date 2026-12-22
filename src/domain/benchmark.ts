@@ -41,6 +41,7 @@ export function toSnapshotSamples(
     TurnDays: s.turnDays,
     ReadyDays: s.days,
     ...(s.author !== undefined ? { Author: s.author } : {}),
+    ...(s.authorType !== undefined ? { AuthorType: s.authorType } : {}),
     ...(s.isFirstTimer !== undefined ? { IsFirstTimer: s.isFirstTimer } : {}),
   }));
 }

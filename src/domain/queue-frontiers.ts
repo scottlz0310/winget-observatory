@@ -12,6 +12,7 @@ import {
 } from "./dashboard";
 import { CURRENT_FIRST_TIMER_VERSION } from "./first-timer";
 import { calculateNumericMedian, DAY_MS, HOUR_MS } from "./formatters";
+import { isBotActor } from "./intervention";
 import { FIRST_REVIEW_MAINSTREAM_MODE } from "./mainstream-cohort";
 import { QUEUE_BASIS_GLOBAL } from "./progress-csv";
 
@@ -40,6 +41,7 @@ export interface QueueFrontiers {
 
 export function mergeFrontierMedian(samples: readonly ProgressSnapshotSample[]) {
   const created = samples
+    .filter((sample) => !isBotActor({ __typename: sample.AuthorType, login: sample.Author }))
     .map((sample) => Date.parse(sample.CreatedAt))
     .filter(Number.isFinite)
     .sort((a, b) => a - b);
@@ -47,7 +49,7 @@ export function mergeFrontierMedian(samples: readonly ProgressSnapshotSample[]) 
 }
 
 function mergeDefinition(progress: Progress): string {
-  return `${CURRENT_FIRST_TIMER_VERSION}:${progress.Repository}:${progress.LookbackDays}:${SNAPSHOT_SAMPLE_LIMIT}`;
+  return `${CURRENT_FIRST_TIMER_VERSION}:${progress.Repository}:${progress.LookbackDays}:${SNAPSHOT_SAMPLE_LIMIT}:nobot`;
 }
 
 export function mergeFrontierHistoryFields(

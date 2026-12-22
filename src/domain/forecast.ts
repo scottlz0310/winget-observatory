@@ -12,7 +12,6 @@ import type {
   MainstreamFrontierSample,
   UnreviewedFrontierSample,
 } from "../models/forecast";
-import { CURRENT_DEPTHS_VERSION } from "./depths";
 import { DAY_MS, round1 } from "./formatters";
 import { FIRST_REVIEW_MAINSTREAM_MODE } from "./intervention";
 
@@ -22,7 +21,14 @@ export const MIN_HEALTHY_DEPTHS_VERSION = 7;
 /** 初回提出者の底の定義が現行と互換な最小バージョン（v7 以降不変） */
 export const MIN_FIRST_TIMER_DEPTHS_VERSION = 7;
 
-/** 主戦場ライン（初回提出者限定・初回介入コホート中央値）の定義が現行と互換な最小バージョン（v9 以降不変。v10 は全提出者側のボット除外のみ） */
+/** 未レビュー（完全未着手）正常底の定義が現行と互換な最小バージョン（v9 モデレーター介入版以降不変） */
+export const MIN_UNREVIEWED_DEPTHS_VERSION = 9;
+
+/**
+ * 主戦場ライン（初回提出者限定・初回介入コホート中央値）の最小互換バージョン。
+ * v10 の `isBotActor` 除外は初回提出者側にも適用されるが、`authorAssociation === "NONE"` かつ
+ * 初回条件を満たす GraphQL Bot / `wingetbot` は実態上極めて稀で影響が軽微なため、履歴連続性を優先して 9 に据え置く。
+ */
 export const MIN_MAINSTREAM_DEPTHS_VERSION = 9;
 
 /**
@@ -112,7 +118,7 @@ export function extractHealthyFrontierSamples(
  */
 export function extractUnreviewedFrontierSamples(
   snapshots: DepthsSnapshot[],
-  minDefinitionVersion = CURRENT_DEPTHS_VERSION,
+  minDefinitionVersion = MIN_UNREVIEWED_DEPTHS_VERSION,
 ): UnreviewedFrontierSample[] {
   return extractFrontierSamples(
     snapshots,

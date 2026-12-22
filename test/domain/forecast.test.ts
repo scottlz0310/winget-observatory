@@ -172,21 +172,21 @@ describe("Domain: calculateLifetimeForecast", () => {
 });
 
 describe("Domain: extractUnreviewedFrontierSamples", () => {
-  test("現行 DepthsVersion かつ UnreviewedBottom を持つスナップショットのみから CreatedAt 基準の観測列を時刻昇順で抽出し、旧バージョン（v7 以前）を混ぜない", () => {
+  test("MIN_UNREVIEWED_DEPTHS_VERSION（v9）以降かつ UnreviewedBottom を持つスナップショットのみから CreatedAt 基準の観測列を時刻昇順で抽出し、旧バージョン（v8 以前）を混ぜない", () => {
     const legacyWithoutUnreviewed = snapshot("2026-11-01T00:00:00Z", []);
-    const oldV7WithUnreviewed = snapshot("2026-11-01T02:00:00Z", [], CURRENT_DEPTHS_VERSION - 1);
-    oldV7WithUnreviewed.UnreviewedBottom = [
+    const oldV8WithUnreviewed = snapshot("2026-11-01T02:00:00Z", [], 8);
+    oldV8WithUnreviewed.UnreviewedBottom = [
       row(100, "2026-10-15T00:00:00Z", "2026-10-07T00:00:00Z"),
     ];
 
-    const s2 = snapshot("2026-11-02T08:00:00Z", []);
+    const s2 = snapshot("2026-11-02T08:00:00Z", [], CURRENT_DEPTHS_VERSION);
     s2.UnreviewedBottom = [row(200, "2026-10-25T00:00:00Z", "2026-10-10T00:00:00Z")];
-    const s1 = snapshot("2026-11-01T08:00:00Z", []);
+    const s1 = snapshot("2026-11-01T08:00:00Z", [], 9);
     s1.UnreviewedBottom = [row(150, "2026-10-20T00:00:00Z", "2026-10-09T00:00:00Z")];
 
     const samples = extractUnreviewedFrontierSamples([
       legacyWithoutUnreviewed,
-      oldV7WithUnreviewed,
+      oldV8WithUnreviewed,
       s2,
       s1,
     ]);
