@@ -168,9 +168,9 @@ const LOOKUP_DISTANCE_LABELS: Record<
   { metricSuffix: string; gapPrefix: string; reachedText: string }
 > = {
   "initial-frontier-first-timer": {
-    metricSuffix: "初動前線との距離",
-    gapPrefix: "初動前線",
-    reachedText: "初動前線に到達済み",
+    metricSuffix: "初動前線（初回提出者）との距離",
+    gapPrefix: "初動前線（初回提出者）",
+    reachedText: "初動前線（初回提出者）に到達済み",
   },
   "initial-frontier": {
     metricSuffix: "初動前線（全提出者）との距離",

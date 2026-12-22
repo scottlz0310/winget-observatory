@@ -213,9 +213,6 @@ export interface PrLookupEstimate {
   bottomDateMs: number | null;
 }
 
-/** 旧コンテキスト（frontierAnchorIso 未設定）時に初動前線 P50 を採用する最小コホート件数 */
-const MIN_LEGACY_FRONTIER_COHORT_COUNT = 5;
-
 function calcMedian(values: number[]): number | null {
   if (values.length === 0) return null;
   const sorted = [...values].sort((a, b) => a - b);
@@ -225,35 +222,12 @@ function calcMedian(values: number[]): number | null {
 
 function resolveLookupFrontierAnchor(
   context: ObservatoryLookupContext,
-  rawFrontMs: number | null,
 ): { anchorMs: number; basis: QueueAnchorKind } | null {
-  // 1. ビルド時に解決済みのフォールバック済みアンカーを最優先で使う（クライアント側の計算を軽量に保つ）
   if (context.frontierAnchorIso && context.frontierAnchorKind) {
     const preResolvedMs = Date.parse(context.frontierAnchorIso);
     if (Number.isFinite(preResolvedMs)) {
       return { anchorMs: preResolvedMs, basis: context.frontierAnchorKind };
     }
-  }
-
-  // 2. 旧コンテキスト互換: 初回提出者・初動前線 P50（コホート件数が未記録または 5 件以上）
-  if (context.mainstreamMedianCreatedAtIso) {
-    const mainstreamMs = Date.parse(context.mainstreamMedianCreatedAtIso);
-    const cohortOk =
-      context.mainstreamCohortCount === null ||
-      context.mainstreamCohortCount === undefined ||
-      (Number.isFinite(context.mainstreamCohortCount) &&
-        context.mainstreamCohortCount >= MIN_LEGACY_FRONTIER_COHORT_COUNT);
-    if (Number.isFinite(mainstreamMs) && cohortOk) {
-      return { anchorMs: mainstreamMs, basis: "initial-frontier-first-timer" };
-    }
-  }
-
-  // 3. 168h 平滑正常底 → 生の健康的大底
-  if (context.smoothedFrontMs !== null && Number.isFinite(context.smoothedFrontMs)) {
-    return { anchorMs: context.smoothedFrontMs, basis: "smoothed-bottom" };
-  }
-  if (rawFrontMs !== null && Number.isFinite(rawFrontMs)) {
-    return { anchorMs: rawFrontMs, basis: "healthy-bottom" };
   }
   return null;
 }
@@ -301,8 +275,8 @@ export function calculatePrLookupEstimate(
       ? round1((createdMs - effectiveFrontMs) / DAY_MS)
       : null;
 
-  // 距離基準アンカー（初動前線 P50 優先・フォールバック付き）との起票日差
-  const frontierAnchor = resolveLookupFrontierAnchor(context, rawFrontMs);
+  // ビルド時に解決済みの距離基準アンカー（未設定時は未算出）との起票日差
+  const frontierAnchor = resolveLookupFrontierAnchor(context);
   const frontierGapDays =
     frontierAnchor !== null ? round1((createdMs - frontierAnchor.anchorMs) / DAY_MS) : null;
   const frontierGapBasis = frontierAnchor?.basis ?? null;

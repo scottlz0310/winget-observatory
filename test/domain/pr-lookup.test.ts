@@ -180,6 +180,8 @@ describe("Domain: pr-lookup", () => {
       frontNumber: 450000,
       frontCreatedAtIso: "2026-11-01T00:00:00Z",
       smoothedFrontMs: Date.parse("2026-11-05T00:00:00Z"),
+      frontierAnchorIso: "2026-11-10T00:00:00Z",
+      frontierAnchorKind: "initial-frontier-first-timer",
       mainstreamMedianCreatedAtIso: "2026-11-10T00:00:00Z",
       mainstreamLagDays: 35,
       mainstreamCohortCount: 50,
@@ -204,7 +206,7 @@ describe("Domain: pr-lookup", () => {
       // 2026-11-20T00:00:00Z = JST 2026-11-20
       const est = calculatePrLookupEstimate("2026-11-20T00:00:00Z", context, NOW);
       expect(est.createdJstDate).toBe("2026-11-20");
-      // 旧コンテキスト互換: mainstreamMedianCreatedAtIso (11-10, 50件) との差 = 10.0 日
+      // ビルド時解決済みアンカー (11-10) との差 = 10.0 日
       expect(est.frontierGapDays).toBe(10);
       expect(est.frontierGapBasis).toBe("initial-frontier-first-timer");
       // 後方互換: smoothedFront (11-05) との差 = 15.0 日
@@ -224,7 +226,7 @@ describe("Domain: pr-lookup", () => {
       expect(est.mainstreamEndMs).toBe(Date.parse("2026-11-20T00:00:00Z") + 42 * DAY_MS);
     });
 
-    test("ビルド時解決済みの frontierAnchorIso / frontierAnchorKind を最優先し、古株大底スパイクの影響を受けない", () => {
+    test("ビルド時解決済みの frontierAnchorIso / frontierAnchorKind を使い、古株大底スパイクの影響を受けない", () => {
       const ctxWithPreResolved: ObservatoryLookupContext = {
         ...context,
         frontierAnchorIso: "2026-11-12T00:00:00Z",
@@ -250,44 +252,27 @@ describe("Domain: pr-lookup", () => {
       expect(reached.frontierGapBasis).toBe("initial-frontier-first-timer");
     });
 
-    test("旧コンテキスト（frontierAnchorIso 未設定）時は コホート5件以上の初動前線 → 平滑正常底 → 生の大底 へフォールバックする", () => {
-      // コホート 4 件はスキップして平滑正常底へフォールバック
-      const lowCohort = calculatePrLookupEstimate(
+    test("frontierAnchorIso 未設定・不正値または起票日時不正時は未算出（null）を返す", () => {
+      const missing = calculatePrLookupEstimate(
         "2026-11-20T00:00:00Z",
-        { ...context, mainstreamCohortCount: 4 },
+        { ...context, frontierAnchorIso: null, frontierAnchorKind: null },
         NOW,
       );
-      expect(lowCohort.frontierGapBasis).toBe("smoothed-bottom");
-      expect(lowCohort.frontierGapDays).toBe(15);
+      expect(missing.frontierGapBasis).toBeNull();
+      expect(missing.frontierGapDays).toBeNull();
 
-      // 平滑正常底もなければ生の大底へフォールバック
-      const rawOnly = calculatePrLookupEstimate(
+      const invalidAnchor = calculatePrLookupEstimate(
         "2026-11-20T00:00:00Z",
-        {
-          ...context,
-          mainstreamMedianCreatedAtIso: null,
-          mainstreamCohortCount: null,
-          smoothedFrontMs: null,
-        },
+        { ...context, frontierAnchorIso: "not-a-date", frontierAnchorKind: "initial-frontier" },
         NOW,
       );
-      expect(rawOnly.frontierGapBasis).toBe("healthy-bottom");
-      expect(rawOnly.frontierGapDays).toBe(19);
+      expect(invalidAnchor.frontierGapBasis).toBeNull();
+      expect(invalidAnchor.frontierGapDays).toBeNull();
 
-      // いずれも欠損なら null
-      const none = calculatePrLookupEstimate(
-        "2026-11-20T00:00:00Z",
-        {
-          ...context,
-          mainstreamMedianCreatedAtIso: null,
-          mainstreamCohortCount: null,
-          smoothedFrontMs: null,
-          frontCreatedAtIso: null,
-        },
-        NOW,
-      );
-      expect(none.frontierGapBasis).toBeNull();
-      expect(none.frontierGapDays).toBeNull();
+      const invalidCreatedAt = calculatePrLookupEstimate("not-a-date", context, NOW);
+      expect(invalidCreatedAt.createdJstDate).toBeNull();
+      expect(invalidCreatedAt.frontierGapBasis).toBeNull();
+      expect(invalidCreatedAt.frontierGapDays).toBeNull();
     });
   });
 });

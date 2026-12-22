@@ -135,8 +135,8 @@ describe("Domain: pr-lookup-presenter", () => {
       },
       now,
     );
-    expect(res.html).toContain("⏱️ 経過時間 / 初動前線との距離");
-    expect(res.html).toContain("初動前線と差 10 日");
+    expect(res.html).toContain("⏱️ 経過時間 / 初動前線（初回提出者）との距離");
+    expect(res.html).toContain("初動前線（初回提出者）と差 10 日");
     expect(res.html).not.toContain("大底との距離");
     expect(res.html).toContain("前線: 12/22 〜 正常底: 12/30");
 
@@ -149,7 +149,7 @@ describe("Domain: pr-lookup-presenter", () => {
       },
       now,
     );
-    expect(reachedRes.html).toContain("初動前線に到達済み（-5 日）");
+    expect(reachedRes.html).toContain("初動前線（初回提出者）に到達済み（-5 日）");
   });
 
   test("フォールバックアンカー種別ごとに距離見出しとサブテキストを切り替える", () => {
@@ -210,18 +210,8 @@ describe("Domain: pr-lookup-presenter", () => {
     expect(rawBottom.html).toContain("⏱️ 経過時間 / 大底との距離");
     expect(rawBottom.html).toContain("大底と差 19 日");
 
-    const missing = renderLookupResultHtml(
-      pr,
-      {
-        ...baseContext,
-        mainstreamMedianCreatedAtIso: null,
-        mainstreamCohortCount: null,
-        smoothedFrontMs: null,
-        frontCreatedAtIso: null,
-      },
-      now,
-    );
-    expect(missing.html).toContain("⏱️ 経過時間 / 初動前線との距離");
+    const missing = renderLookupResultHtml(pr, baseContext, now);
+    expect(missing.html).toContain("⏱️ 経過時間 / 初動前線（初回提出者）との距離");
     expect(missing.html).toContain("未算出（起票:");
   });
 });
