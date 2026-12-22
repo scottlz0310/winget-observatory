@@ -18,6 +18,7 @@ import {
 } from "../../src/domain/frontier-smoothing";
 import { calculateFrontierSpeed } from "../../src/domain/frontier-speed";
 import { FIRST_REVIEW_MAINSTREAM_MODE } from "../../src/domain/mainstream-cohort";
+import { resolveQueueAnchor } from "../../src/domain/queue-distribution";
 import {
   calculateQueueFrontiers,
   initialFrontierObservation,
@@ -172,6 +173,21 @@ export function generateDashboardHtml(input: DashboardRenderInput): string {
   // 直近 10 件の推移（差分付き、新しい順）
   const recentHistoryWithDeltas = metrics.historyWithDeltas.slice(-10).reverse();
 
+  const rawLookupFrontCreatedAt =
+    progress?.QueueDistribution?.FrontCreatedAt ??
+    sameRepoDepths?.HealthyBottom?.[0]?.CreatedAt ??
+    null;
+  const lookupFrontierAnchor = resolveQueueAnchor({
+    initialFrontierMs: distributionInitialFrontierMs,
+    initialFrontierSampleCount: distributionInitialFrontierSampleCount,
+    firstTimerInitialFrontierMs: distributionFirstTimerInitialFrontierMs,
+    firstTimerInitialFrontierSampleCount: distributionFirstTimerInitialFrontierSampleCount,
+    days: progress?.QueueDistribution?.Days,
+    smoothedFrontMs: smoothedFront?.createdMs ?? null,
+    rawFrontCreatedAt: rawLookupFrontCreatedAt,
+    preferFirstTimerFrontier: true,
+  });
+
   const lookupContext = {
     repo,
     observedAtIso: progress?.Timestamp ?? depths?.Timestamp ?? null,
@@ -179,6 +195,10 @@ export function generateDashboardHtml(input: DashboardRenderInput): string {
     frontCreatedAtIso:
       progress?.QueueDistribution?.FrontCreatedAt ?? depths?.HealthyBottom?.[0]?.CreatedAt ?? null,
     smoothedFrontMs: smoothedFront?.createdMs ?? null,
+    frontierAnchorIso: lookupFrontierAnchor
+      ? new Date(lookupFrontierAnchor.createdMs).toISOString()
+      : null,
+    frontierAnchorKind: lookupFrontierAnchor?.kind ?? null,
     mainstreamMedianCreatedAtIso: depths?.FirstReviewFrontier?.MedianCreatedAt ?? null,
     mainstreamLagDays: depths?.FirstReviewFrontier?.LagDays ?? null,
     mainstreamCohortCount: depths?.FirstReviewFrontier?.CohortCount ?? null,

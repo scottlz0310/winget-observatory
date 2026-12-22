@@ -300,6 +300,150 @@ describe("generateDashboardHtml: 全キュー観測モード (#141)", () => {
     expect(html).toContain("左軸は全オープン New-Package PR 総数");
     expect(html).not.toContain("左軸は基準 PR より前の待ち件数");
   });
+
+  test("observatory-lookup-context へビルド時解決済みの前線アンカー（初回提出者優先・フォールバック付き）を埋め込む", () => {
+    const extractLookupContext = (html: string): ObservatoryLookupContext => {
+      const match = html.match(
+        /<script type="application\/json" id="observatory-lookup-context">([\s\S]*?)<\/script>/,
+      );
+      expect(match).not.toBeNull();
+      return JSON.parse(match?.[1] ?? "{}") as ObservatoryLookupContext;
+    };
+
+    const baseProgress = {
+      Timestamp: "2026-12-15T00:00:00Z",
+      TimestampJst: "2026-12-15(火) 09:00",
+      Repository: "microsoft/winget-pkgs",
+      TargetPr: null,
+      PrTitle: null,
+      PrUrl: null,
+      PrState: null,
+      FrontNumber: 450000,
+      FrontCreatedAt: "2026-11-01(日) 09:00",
+      ActiveAhead: null,
+      TotalAhead: 1200,
+      HealthyOpenCount: 1050,
+      Behind: null,
+      TotalLifetimeDays: null,
+      TurnLatencyDays: null,
+      WaitDays: null,
+      CommitCount: null,
+      QueueDistribution: {
+        BaseCreatedAt: "2026-12-15T00:00:00Z",
+        FrontNumber: 450000,
+        FrontCreatedAt: "2026-11-01T00:00:00Z",
+        UnhealthyOlderThanFront: 5,
+        Days: [
+          { Date: "2026-11-01", Healthy: 10, Unhealthy: 2 },
+          { Date: "2026-11-05", Healthy: 30, Unhealthy: 1 },
+        ],
+      },
+    };
+
+    // 1. 初回提出者・全提出者ともに 5 件以上 → 初回提出者の初動前線 P50 を優先
+    const firstTimerCtx = extractLookupContext(
+      generateDashboardHtml({
+        progress: baseProgress,
+        depths: {
+          DepthsVersion: CURRENT_DEPTHS_VERSION,
+          Timestamp: "2026-12-15T00:00:00Z",
+          TimestampJst: "2026-12-15(火) 09:00",
+          Repository: "microsoft/winget-pkgs",
+          TargetPr: null,
+          FirstReviewFrontier: {
+            Mode: "cohort-median-7d",
+            WindowDays: 7,
+            CohortCount: 18,
+            OpenCount: 10,
+            MergedCount: 8,
+            MedianCreatedAt: "2026-11-12T00:00:00Z",
+            LagDays: 33,
+          },
+          AllAuthorsFirstReviewFrontier: {
+            Mode: "cohort-median-7d",
+            WindowDays: 7,
+            CohortCount: 45,
+            OpenCount: 25,
+            MergedCount: 20,
+            MedianCreatedAt: "2026-11-09T00:00:00Z",
+            LagDays: 36,
+          },
+        },
+        csvRows: [],
+      }),
+    );
+    expect(firstTimerCtx.frontierAnchorKind).toBe("initial-frontier-first-timer");
+    expect(firstTimerCtx.frontierAnchorIso).toBe("2026-11-12T00:00:00.000Z");
+
+    // 2. 初回提出者が 5 件未満 → 全提出者の初動前線 P50 へフォールバック
+    const allAuthorsCtx = extractLookupContext(
+      generateDashboardHtml({
+        progress: baseProgress,
+        depths: {
+          DepthsVersion: CURRENT_DEPTHS_VERSION,
+          Timestamp: "2026-12-15T00:00:00Z",
+          TimestampJst: "2026-12-15(火) 09:00",
+          Repository: "microsoft/winget-pkgs",
+          TargetPr: null,
+          FirstReviewFrontier: {
+            Mode: "cohort-median-7d",
+            WindowDays: 7,
+            CohortCount: 3,
+            OpenCount: 2,
+            MergedCount: 1,
+            MedianCreatedAt: "2026-11-12T00:00:00Z",
+            LagDays: 33,
+          },
+          AllAuthorsFirstReviewFrontier: {
+            Mode: "cohort-median-7d",
+            WindowDays: 7,
+            CohortCount: 45,
+            OpenCount: 25,
+            MergedCount: 20,
+            MedianCreatedAt: "2026-11-09T00:00:00Z",
+            LagDays: 36,
+          },
+        },
+        csvRows: [],
+      }),
+    );
+    expect(allAuthorsCtx.frontierAnchorKind).toBe("initial-frontier");
+    expect(allAuthorsCtx.frontierAnchorIso).toBe("2026-11-09T00:00:00.000Z");
+
+    // 3. 初動前線なし・健康 PR 20 件以上 → 健康 PR P95 へフォールバック
+    const p95Ctx = extractLookupContext(
+      generateDashboardHtml({
+        progress: baseProgress,
+        depths: {
+          DepthsVersion: CURRENT_DEPTHS_VERSION,
+          Timestamp: "2026-12-15T00:00:00Z",
+          TimestampJst: "2026-12-15(火) 09:00",
+          Repository: "microsoft/winget-pkgs",
+          TargetPr: null,
+        },
+        csvRows: [],
+      }),
+    );
+    expect(p95Ctx.frontierAnchorKind).toBe("healthy-p95");
+    expect(p95Ctx.frontierAnchorIso).not.toBeNull();
+
+    // 4. 初動前線なし・健康 PR 20 件未満・履歴なし → 生の健康的大底へフォールバック
+    const rawBottomCtx = extractLookupContext(
+      generateDashboardHtml({
+        progress: {
+          ...baseProgress,
+          QueueDistribution: {
+            ...baseProgress.QueueDistribution,
+            Days: [{ Date: "2026-11-01", Healthy: 5, Unhealthy: 1 }],
+          },
+        },
+        depths: null,
+        csvRows: [],
+      }),
+    );
+    expect(rawBottomCtx.frontierAnchorKind).toBe("healthy-bottom");
+    expect(rawBottomCtx.frontierAnchorIso).toBe("2026-11-01T00:00:00.000Z");
+  });
 });
 
 describe("renderLookupResultHtml: レーン別表示・補足バッジ (#225)", () => {

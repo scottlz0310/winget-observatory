@@ -58,6 +58,11 @@ export interface ResolveQueueAnchorParams {
    * 次の優先順位へフォールバックする（全候補が通過済みの場合は生の健康的大底へフォールバック）。
    */
   baseMs?: number | null;
+  /**
+   * true の場合は初回提出者限定の初動前線 P50 を全提出者より優先する（任意 PR 照会用）。
+   * 省略時・false は全提出者の初動前線 P50 を優先する（全キュー分布・壁の厚み用）。
+   */
+  preferFirstTimerFrontier?: boolean;
   /** 初動前線 P50 採用の最小コホート件数（既定 5） */
   minInitialFrontierSampleCount?: number;
   /** 健康 PR P95 算出の最小健康 PR 件数（既定 20） */
@@ -136,7 +141,8 @@ export function calculateHealthyP95AnchorMs(
 
 /**
  * 優先順（全提出者・初動前線 P50 → 初回提出者・初動前線 P50 → 健康オープン PR P95 →
- * 168h 平滑正常底 → 生の健康的大底）で分布・平均壁の厚みの基準アンカーを解決する。
+ * 168h 平滑正常底 → 生の健康的大底。`preferFirstTimerFrontier: true` 時は初回提出者を先頭）で
+ * 基準アンカーを解決する。
  * `baseMs` が指定された場合は `createdMs < baseMs` を満たす候補のみを採用し、
  * 通過済みの候補は次順位へフォールバックする（全候補が通過済みの場合は生の健康的大底を返す）。
  */
@@ -146,22 +152,28 @@ export function resolveQueueAnchor(
   const baseMs = parseOptionalMs(params.baseMs);
   const minInitialCount = params.minInitialFrontierSampleCount ?? INITIAL_FRONTIER_MIN_SAMPLE_COUNT;
 
-  const initialMs = parseOptionalMs(params.initialFrontierMs);
-  if (
-    initialMs !== null &&
-    meetsMinSampleCount(params.initialFrontierSampleCount, minInitialCount) &&
-    isBeforeBase(initialMs, baseMs)
-  ) {
-    return buildAnchor("initial-frontier", initialMs);
-  }
+  const allAuthorsCandidate = {
+    kind: "initial-frontier" as const,
+    ms: parseOptionalMs(params.initialFrontierMs),
+    sampleCount: params.initialFrontierSampleCount,
+  };
+  const firstTimerCandidate = {
+    kind: "initial-frontier-first-timer" as const,
+    ms: parseOptionalMs(params.firstTimerInitialFrontierMs),
+    sampleCount: params.firstTimerInitialFrontierSampleCount,
+  };
+  const frontierCandidates = params.preferFirstTimerFrontier
+    ? [firstTimerCandidate, allAuthorsCandidate]
+    : [allAuthorsCandidate, firstTimerCandidate];
 
-  const firstTimerInitialMs = parseOptionalMs(params.firstTimerInitialFrontierMs);
-  if (
-    firstTimerInitialMs !== null &&
-    meetsMinSampleCount(params.firstTimerInitialFrontierSampleCount, minInitialCount) &&
-    isBeforeBase(firstTimerInitialMs, baseMs)
-  ) {
-    return buildAnchor("initial-frontier-first-timer", firstTimerInitialMs);
+  for (const candidate of frontierCandidates) {
+    if (
+      candidate.ms !== null &&
+      meetsMinSampleCount(candidate.sampleCount, minInitialCount) &&
+      isBeforeBase(candidate.ms, baseMs)
+    ) {
+      return buildAnchor(candidate.kind, candidate.ms);
+    }
   }
 
   if (params.days && params.days.length > 0) {

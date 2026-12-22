@@ -4,7 +4,7 @@
  */
 
 import type { PipelineFrontMetrics } from "../models/progress";
-import type { QueueDistribution } from "../models/queue-distribution";
+import type { QueueAnchorKind, QueueDistribution } from "../models/queue-distribution";
 import { DAY_MS, formatJstDate, round1 } from "./formatters";
 import {
   AZURE_PIPELINE_PASSED_LABEL,
@@ -177,6 +177,15 @@ export interface ObservatoryLookupContext {
   mainstreamMedianCreatedAtIso: string | null;
   mainstreamLagDays: number | null;
   mainstreamCohortCount: number | null;
+  /**
+   * ビルド時に解決済みの距離基準アンカー起票日時（ISO 8601）。
+   * 優先順: 初回提出者・初動前線 P50（5 件以上）→ 全提出者・初動前線 P50（5 件以上）→
+   * 健康オープン PR P95（20 件以上）→ 168h 平滑正常底 → 生の健康的大底。
+   * 省略時・null・不正値時は未算出（frontierGapDays / frontierGapBasis ともに null）。
+   */
+  frontierAnchorIso?: string | null;
+  /** frontierAnchorIso の算出元アンカー種別 */
+  frontierAnchorKind?: QueueAnchorKind | null;
   totalMedianDays: number | null;
   totalP75Days: number | null;
   firstTimerMedianDays: number | null;
@@ -187,6 +196,11 @@ export interface ObservatoryLookupContext {
 
 export interface PrLookupEstimate {
   createdJstDate: string | null;
+  /** 距離基準アンカー（初回提出者・初動前線 P50 優先、フォールバック付き）との起票日差（日）。0 以下は到達済み */
+  frontierGapDays: number | null;
+  /** frontierGapDays の算出元アンカー種別（未算出時は null） */
+  frontierGapBasis: QueueAnchorKind | null;
+  /** 後方互換: 健康的大底（168h 平滑優先）との起票日差（日） */
   frontGapDays: number | null;
   aheadHealthyEstimate: number | null;
   aheadUnhealthyEstimate: number | null;
@@ -206,9 +220,21 @@ function calcMedian(values: number[]): number | null {
   return sorted.length % 2 === 1 ? sorted[mid] : (sorted[mid - 1] + sorted[mid]) / 2;
 }
 
+function resolveLookupFrontierAnchor(
+  context: ObservatoryLookupContext,
+): { anchorMs: number; basis: QueueAnchorKind } | null {
+  if (context.frontierAnchorIso && context.frontierAnchorKind) {
+    const preResolvedMs = Date.parse(context.frontierAnchorIso);
+    if (Number.isFinite(preResolvedMs)) {
+      return { anchorMs: preResolvedMs, basis: context.frontierAnchorKind };
+    }
+  }
+  return null;
+}
+
 /**
  * 配信済みキュー統計コンテキストと照会 PR の起票日時から、
- * 分布上の位置（前の概算待ち件数・大底との差）および着地予測バンドを算出する。
+ * 分布上の位置（前の概算待ち件数・初動前線との距離）および着地予測バンドを算出する。
  */
 export function calculatePrLookupEstimate(
   prCreatedAtIso: string,
@@ -219,6 +245,8 @@ export function calculatePrLookupEstimate(
   if (!Number.isFinite(createdMs)) {
     return {
       createdJstDate: null,
+      frontierGapDays: null,
+      frontierGapBasis: null,
       frontGapDays: null,
       aheadHealthyEstimate: null,
       aheadUnhealthyEstimate: null,
@@ -234,7 +262,7 @@ export function calculatePrLookupEstimate(
 
   const createdJstDate = formatJstDate(createdMs);
 
-  // 健康的大底（平滑値があれば優先、なければ生値）とのカレンダー差
+  // 健康的大底（168h 平滑値があれば優先、なければ生値。着地目安の正常底と後方互換用）
   const rawFrontMs = context.frontCreatedAtIso ? Date.parse(context.frontCreatedAtIso) : null;
   const effectiveFrontMs =
     context.smoothedFrontMs !== null && Number.isFinite(context.smoothedFrontMs)
@@ -246,6 +274,12 @@ export function calculatePrLookupEstimate(
     effectiveFrontMs !== null && Number.isFinite(effectiveFrontMs)
       ? round1((createdMs - effectiveFrontMs) / DAY_MS)
       : null;
+
+  // ビルド時に解決済みの距離基準アンカー（未設定時は未算出）との起票日差
+  const frontierAnchor = resolveLookupFrontierAnchor(context);
+  const frontierGapDays =
+    frontierAnchor !== null ? round1((createdMs - frontierAnchor.anchorMs) / DAY_MS) : null;
+  const frontierGapBasis = frontierAnchor?.basis ?? null;
 
   // 日別待ち件数分布から、照会 PR の起票日（JST）より前に並んでいる概算件数を集計
   let aheadHealthyEstimate: number | null = null;
@@ -305,6 +339,8 @@ export function calculatePrLookupEstimate(
 
   return {
     createdJstDate,
+    frontierGapDays,
+    frontierGapBasis,
     frontGapDays,
     aheadHealthyEstimate,
     aheadUnhealthyEstimate,
