@@ -102,9 +102,9 @@ describe("buildDashboard", () => {
       // 新指標: 前回比 Δ バッジ
       expect(html).toContain("delta-badge delta-progress");
       expect(html).toContain("-50"); // 待ち件数減少（進行）
-      // 待ち件数の推移・正常底統合チャート
+      // 待ち件数の推移・待機ライン統合チャート
       expect(html).toContain(
-        'aria-label="待ち件数と正常底の推移（統合時系列チャート・直近7日 (168h)）"',
+        'aria-label="待ち件数と待機ラインの推移（統合時系列チャート・直近7日 (168h)）"',
       );
       expect(html.match(/<polyline /g)?.length).toBeGreaterThanOrEqual(2);
       expect(html).toContain("+50"); // 前線番号増加（進行）
@@ -878,10 +878,10 @@ describe("buildDashboard: 過去実績との比較", () => {
 
       // 2. 統合チャート（2軸）
       expect(html).toContain(
-        'aria-label="待ち件数と正常底の推移（統合時系列チャート・直近7日 (168h)）"',
+        'aria-label="待ち件数と待機ラインの推移（統合時系列チャート・直近7日 (168h)）"',
       );
       expect(html).toContain("待ち件数"); // 左軸見出し
-      expect(html).toContain("正常底の起票経過（日）"); // 右軸見出し
+      expect(html).toContain("待機ラインの起票経過（日）"); // 右軸見出し
       expect(html).toContain("作成順の待ち件数");
       expect(html).toContain("更新順の順位（参考）");
       expect(html).toContain("🌱 マージ正常底（初回提出者のみ）起票経過");
