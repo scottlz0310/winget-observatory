@@ -102,3 +102,21 @@ test("旧設定に戻った後も定義変更をまたいだ 7 日前比を表�
   );
   expect(result.gapWeeklyChange).toBeNull();
 });
+
+test("DepthsVersion 9 から 10 への定義変更をまたぐ初動前線履歴では 7 日前比を算出しない", () => {
+  const v9Obs = initialFrontierObservation({ ...depths, DepthsVersion: 9 });
+  const v10Depths = { ...depths, DepthsVersion: 10 };
+  const v10Obs = initialFrontierObservation(v10Depths);
+
+  expect(v9Obs?.definition).not.toBe(v10Obs?.definition);
+  if (v9Obs?.createdMs == null) throw new Error("v9 テスト観測を取得できません");
+
+  const result = calculateQueueFrontiers(
+    progress,
+    v10Depths,
+    [{ ...v9Obs, observedMs: v9Obs.observedMs - 7 * DAY_MS }],
+    [mergedRow(7, { MergeFrontierCreatedAt: "2026-10-14T04:00:00Z" })],
+  );
+  expect(result.gapDays).toBe(9);
+  expect(result.gapWeeklyChange).toBeNull();
+});

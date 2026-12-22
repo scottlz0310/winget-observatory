@@ -240,6 +240,24 @@ describe("Domain: extractMainstreamFrontierSamples", () => {
     expect(forecast.gapDays).toBe(9);
     expect(forecast.steadyEtaDays).toBe(9);
   });
+
+  test("v9 以降（v9 / 現行 v10）の初回提出者主戦場ライン履歴を連続抽出し、v8 以前は除外する", () => {
+    const v8 = mainstreamSnap("2026-12-19T00:00:00Z", "2026-11-01T00:00:00Z", 40, 8);
+    const v9 = mainstreamSnap("2026-12-20T00:00:00Z", "2026-11-02T00:00:00Z", 42, 9);
+    const v10 = mainstreamSnap(
+      "2026-12-21T00:00:00Z",
+      "2026-11-03T00:00:00Z",
+      45,
+      CURRENT_DEPTHS_VERSION,
+    );
+
+    const samples = extractMainstreamFrontierSamples([v8, v9, v10]);
+    expect(samples.map((s) => s.cohortCount)).toEqual([42, 45]);
+    expect(samples.map((s) => s.createdMs)).toEqual([
+      Date.parse("2026-11-02T00:00:00Z"),
+      Date.parse("2026-11-03T00:00:00Z"),
+    ]);
+  });
 });
 
 describe("Domain: calculateFirstReviewForecast", () => {

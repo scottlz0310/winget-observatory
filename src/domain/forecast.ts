@@ -22,8 +22,8 @@ export const MIN_HEALTHY_DEPTHS_VERSION = 7;
 /** 初回提出者の底の定義が現行と互換な最小バージョン（v7 以降不変） */
 export const MIN_FIRST_TIMER_DEPTHS_VERSION = 7;
 
-/** 主戦場ライン（初回介入コホート中央値）の最小定義バージョン */
-export const MIN_MAINSTREAM_DEPTHS_VERSION = CURRENT_DEPTHS_VERSION;
+/** 主戦場ライン（初回提出者限定・初回介入コホート中央値）の定義が現行と互換な最小バージョン（v9 以降不変。v10 は全提出者側のボット除外のみ） */
+export const MIN_MAINSTREAM_DEPTHS_VERSION = 9;
 
 /**
  * depths-history.jsonl（1 行 1 JSON、先頭に BOM があり得る）を DepthsSnapshot の配列にパースする。
