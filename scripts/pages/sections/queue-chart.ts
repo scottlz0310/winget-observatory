@@ -1,4 +1,4 @@
-// 統合時系列チャート（待ち件数の推移＋正常底の進行）セクションの描画モジュール
+// 統合時系列チャート（待ち件数の推移＋待機ラインの推移）セクションの描画モジュール
 
 import {
   CHART_WINDOW_OPTIONS,
@@ -184,7 +184,7 @@ function renderDualQueueChart(
   return renderDualAxisLineChartSvg({
     title,
     leftAxisLabel: "待ち件数",
-    rightAxisLabel: "正常底の起票経過（日）",
+    rightAxisLabel: "待機ラインの起票経過（日）",
     series: filterSeriesByWindow(series, durationMs),
     rightDecimals: 1,
     protectRightAxisSpikes: true,
@@ -223,14 +223,14 @@ export function renderQueueChartSection(input: QueueChartSectionInput): string {
   for (const opt of CHART_WINDOW_OPTIONS) {
     const allSvg = renderDualQueueChart(
       allSeries,
-      `待ち件数と正常底の推移（統合時系列チャート・${opt.label}）`,
+      `待ち件数と待機ラインの推移（統合時系列チャート・${opt.label}）`,
       opt.durationMs,
     );
     const ftSvg =
       healthySeries !== null && firstTimerSeries !== null
         ? renderDualQueueChart(
             firstTimerOnlySeries,
-            `待ち件数と正常底の推移（統合時系列チャート・初回提出者のみ・${opt.label}）`,
+            `待ち件数と待機ラインの推移（統合時系列チャート・初回提出者のみ・${opt.label}）`,
             opt.durationMs,
           )
         : null;
@@ -240,7 +240,7 @@ export function renderQueueChartSection(input: QueueChartSectionInput): string {
       (healthySeries !== null && firstTimerSeries !== null
         ? renderDualQueueChart(
             combinedFallbackSeries,
-            `待ち件数と正常底の推移（統合時系列チャート・${opt.label}）`,
+            `待ち件数と待機ラインの推移（統合時系列チャート・${opt.label}）`,
             opt.durationMs,
           )
         : null);
@@ -268,7 +268,7 @@ export function renderQueueChartSection(input: QueueChartSectionInput): string {
   const populationToggleHtml = hasChartPopulationToggle
     ? `<div class="sample-filter-bar" role="group" aria-label="統合時系列チャートの右軸母集団フィルタ">
           <button type="button" class="sample-filter-btn is-active" data-chart-filter="all" aria-pressed="true">
-            ⚓ 全体（健康的大底）
+            全体（常連込み）
           </button>
           <button type="button" class="sample-filter-btn" data-chart-filter="first-timer" aria-pressed="false">
             🌱 初回提出者のみ
@@ -309,9 +309,9 @@ export function renderQueueChartSection(input: QueueChartSectionInput): string {
     : "左軸は基準 PR より前の待ち件数（作成順の待ち件数・更新順の順位）";
 
   return `<section data-chart-section>
-        <h2 class="section-title">📉 待ち件数の推移（キュー推移と正常底の進行の統合時系列）</h2>
+        <h2 class="section-title">📉 待ち件数の推移（キュー推移と待機ラインの統合時系列）</h2>
         <p class="section-note">
-          ${leftAxisDesc}、右軸は各待機ラインの起票経過日数（⚓ マージ正常底・全体 ／ 🌱 マージ正常底・初回提出者のみ、👀 初動前線・初回提出者 7日介入中央値）です。横軸は観測時刻の実時間比例で、右軸の単発スパイクは上端クリップ（▲）で保護しています（点のホバーで実測値・PR 番号を確認可能）。
+          ${leftAxisDesc}、右軸は各待機ラインの起票経過日数（👀 初動前線・初回提出者 7日介入中央値、参考: ⚓ マージ正常底・全体 ／ 🌱 マージ正常底・初回提出者のみ）です。横軸は観測時刻の実時間比例で、右軸の単発スパイクは上端クリップ（▲）で保護しています（点のホバーで実測値・PR 番号を確認可能）。
         </p>
         ${controlsHtml}
         ${chartBodyHtml}
