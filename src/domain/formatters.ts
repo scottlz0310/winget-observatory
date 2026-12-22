@@ -20,6 +20,14 @@ export function toJstEpochDay(timeMs: number): number {
 }
 
 /**
+ * UTC ミリ秒を、その時刻が属する JST (UTC+9) 暦日の 00:00:00 JST に対応する UTC ミリ秒へ切り捨てる。
+ */
+export function toJstStartOfDayMs(timeMs: number): number {
+  if (!Number.isFinite(timeMs)) return Number.NaN;
+  return toJstEpochDay(timeMs) * DAY_MS - JST_OFFSET_MS;
+}
+
+/**
  * 数値配列の中央値を計算する（昇順ソート済み配列を受け取り、0 件は null、偶数件は中央 2 件の平均）。
  */
 export function calculateNumericMedian(sortedValues: readonly number[]): number | null {

@@ -525,6 +525,7 @@ export const DASHBOARD_CSS = `    :root {
     .queue-dist-summary {
       font-size: 0.8125rem;
       color: var(--text-muted);
+      line-height: 1.5;
       margin-bottom: 0;
     }
     .queue-dist-toggle-hint {

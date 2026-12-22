@@ -13,6 +13,7 @@ import {
   round1,
   round2,
   toJstEpochDay,
+  toJstStartOfDayMs,
 } from "../../src/domain/formatters";
 
 describe("Domain: formatters constants & rounding", () => {
@@ -53,6 +54,19 @@ describe("Domain: JST date & datetime formatters", () => {
     [Number.POSITIVE_INFINITY, "-"],
   ])("formatJstDate(%p) は %s を返す", (timeMs, expected) => {
     expect(formatJstDate(timeMs)).toBe(expected);
+  });
+
+  test.each([
+    [Date.parse("2026-11-06T14:59:59Z"), Date.parse("2026-11-06T00:00:00+09:00")],
+    [Date.parse("2026-11-06T15:00:00Z"), Date.parse("2026-11-07T00:00:00+09:00")],
+    [Date.parse("2026-11-01T04:34:29Z"), Date.parse("2026-11-01T00:00:00+09:00")],
+  ])("toJstStartOfDayMs(%p) は JST 00:00:00 の UTC ミリ秒を返す", (timeMs, expected) => {
+    expect(toJstStartOfDayMs(timeMs)).toBe(expected);
+  });
+
+  test("toJstStartOfDayMs は非有限値で NaN を返す", () => {
+    expect(Number.isNaN(toJstStartOfDayMs(Number.NaN))).toBe(true);
+    expect(Number.isNaN(toJstStartOfDayMs(Number.POSITIVE_INFINITY))).toBe(true);
   });
 
   test.each([
