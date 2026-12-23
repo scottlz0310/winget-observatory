@@ -476,6 +476,29 @@ describe("buildDashboard: マージ時期の予想", () => {
     }
   });
 
+  test("分割前と月次の両方の履歴を読み込み、履歴ファイルは公開しない", () => {
+    const line = JSON.stringify(snapshot("2026-11-07T00:00:00Z", 10, "2026-10-10T00:00:00Z"));
+    const { tempDir, dataDir, outputDir } = setup(`${line}\n`);
+    const monthlyPath = join(dataDir, "depths-history-2026-12.jsonl");
+    try {
+      writeFileSync(monthlyPath, `${line}\n`, "utf-8");
+      buildDashboard({ dataDir, outputDir });
+      expect(existsSync(join(outputDir, "data", "depths-history.jsonl"))).toBeFalse();
+      expect(existsSync(join(outputDir, "data", "depths-history-2026-12.jsonl"))).toBeFalse();
+
+      // 月次ファイルを読んでいれば、そこの壊れた行で中断する
+      writeFileSync(monthlyPath, "{ broken\n", "utf-8");
+      expect(() => buildDashboard({ dataDir, outputDir })).toThrow("depths-history-2026-12.jsonl");
+
+      // 分割前のファイルも引き続き読む
+      writeFileSync(monthlyPath, `${line}\n`, "utf-8");
+      writeFileSync(join(dataDir, "depths-history.jsonl"), "{ broken\n", "utf-8");
+      expect(() => buildDashboard({ dataDir, outputDir })).toThrow("depths-history.jsonl");
+    } finally {
+      rmSync(tempDir, { recursive: true, force: true });
+    }
+  });
+
   test("履歴 JSONL が壊れている場合は空の予想を出さずパス付きで中断する", () => {
     const { tempDir, dataDir, outputDir } = setup("{ broken\n");
     try {

@@ -171,6 +171,7 @@ GitHub Actions ワークフロー（[.github/workflows/observe.yml](.github/work
   - `scripts/build-pages.ts` により生成された HTML ダッシュボードが GitHub Pages へ直接デプロイされます。
   - `actions/deploy-pages` を使用するため、Git コミットや `gh-pages` ブランチの作成を行わずクリーンに公開されます。
   - 最新のダッシュボードと推移データは <https://scottlz0310.github.io/winget-observatory/> で公開されます（人間が読む場所は Pages に一本化しており、リポジトリ内に生成物のドキュメントは置きません）。
+  - キュー境界の履歴は観測月（UTC）ごとの `data/depths-history-YYYY-MM.jsonl` に追記します（分割前の `depths-history.jsonl` も読み込みます）。正本は Dropbox にあり、容量が大きいため Pages では公開しません。
   - ダッシュボード最下部のフッターに、本リポジトリ・生成時のバージョン（リリースページ）・`CHANGELOG.md`（未リリース分を含む変更履歴）へのリンクと RAW データへのリンクを表示します。バージョンとリポジトリ URL は root `package.json` の `version` / `repository` から読み込みます。
   - ダッシュボードには、過去のマージ実績との比較（中央値・75%点・最大、基準 PR の位置づけ）、初回提出者コホート実績（通算・Turn Latency）、追い越しの比較、直前のライバル PR、比較に使ったサンプル一覧、2×2 待機ライン比較マトリクス（全体／初回提出者一括トグル付き）、例外・特殊境界（真の大底・特急レーン）も表示します。
   - ダッシュボードの最上部には、統合処理バンド（前線・本命中央値バンド・正常底）による着地予測ヒーローカードとタイムラインを配置し、折りたたみ詳細で 2 仮説比較（① 順位消化、② 作成順）も確認できます。
@@ -196,15 +197,15 @@ GitHub Actions ワークフロー（[.github/workflows/observe.yml](.github/work
 
 スクリプトはパラメータ引数のほか、環境変数による既定値の上書きに対応しています。
 
-| 環境変数                     | 説明                                    | デフォルト値                |
-| ---------------------------- | --------------------------------------- | --------------------------- |
-| `GITHUB_TOKEN` / `GH_TOKEN`  | GitHub API アクセストークン（**必須**） | なし                        |
-| `WINGET_TARGET_PR`           | 観測対象の PR 番号                      | `464302`                    |
-| `WINGET_REPOSITORY`          | 対象リポジトリ                          | `microsoft/winget-pkgs`     |
-| `WINGET_LOG_PATH`            | 履歴 CSV 保存先パス                     | `data/progress-history.csv` |
-| `WINGET_DEPTHS_HISTORY_PATH` | キュー境界 JSONL 保存先パス             | `data/depths-history.jsonl` |
-| `WINGET_SNAPSHOT_PATH`       | 最新進捗 JSON 保存先パス                | `data/latest-progress.json` |
-| `WINGET_DEPTHS_OUTPUT_PATH`  | 最新境界 JSON 保存先パス                | `data/latest-depths.json`   |
+| 環境変数                     | 説明                                                                          | デフォルト値                |
+| ---------------------------- | ----------------------------------------------------------------------------- | --------------------------- |
+| `GITHUB_TOKEN` / `GH_TOKEN`  | GitHub API アクセストークン（**必須**）                                       | なし                        |
+| `WINGET_TARGET_PR`           | 観測対象の PR 番号                                                            | `464302`                    |
+| `WINGET_REPOSITORY`          | 対象リポジトリ                                                                | `microsoft/winget-pkgs`     |
+| `WINGET_LOG_PATH`            | 履歴 CSV 保存先パス                                                           | `data/progress-history.csv` |
+| `WINGET_DEPTHS_HISTORY_PATH` | キュー境界 JSONL 保存先パス（実際の追記先は `-YYYY-MM` を付けた月次ファイル） | `data/depths-history.jsonl` |
+| `WINGET_SNAPSHOT_PATH`       | 最新進捗 JSON 保存先パス                                                      | `data/latest-progress.json` |
+| `WINGET_DEPTHS_OUTPUT_PATH`  | 最新境界 JSON 保存先パス                                                      | `data/latest-depths.json`   |
 
 ### GitHub API 認証について
 
