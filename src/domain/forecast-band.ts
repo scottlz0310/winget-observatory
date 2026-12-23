@@ -22,7 +22,7 @@ import { calculateFirstReviewForecast, MIN_MAINSTREAM_DEPTHS_VERSION } from "./f
 import { buildForecastSource, calculateForecastComparison } from "./forecast-comparison";
 import { calculateNumericMedian, DAY_MS, round1 } from "./formatters";
 import { extractFrontObservations, smoothHealthyFront } from "./frontier-smoothing";
-import { FIRST_REVIEW_MAINSTREAM_MODE } from "./intervention";
+import { FIRST_REVIEW_MAINSTREAM_MODE, selectMainstreamFrontier } from "./intervention";
 
 const positiveDays = (value: unknown): number | undefined =>
   typeof value === "number" && Number.isFinite(value) && value > 0 ? value : undefined;
@@ -75,14 +75,15 @@ export function buildForecastBandSource(input: {
   const hasCompatibleInterventionVersion =
     (depths?.DepthsVersion ?? 0) >= MIN_MAINSTREAM_DEPTHS_VERSION;
 
+  const mainstreamFrontier = depths ? selectMainstreamFrontier(depths) : undefined;
   let samples = mainstreamFrontierSamples ?? [];
   if (
     samples.length === 0 &&
     hasCompatibleInterventionVersion &&
-    depths?.FirstReviewFrontier &&
-    depths.Timestamp
+    mainstreamFrontier &&
+    depths?.Timestamp
   ) {
-    const frontier = depths.FirstReviewFrontier;
+    const frontier = mainstreamFrontier;
     const tsMs = Date.parse(depths.Timestamp);
     const createdMs = frontier.MedianCreatedAt ? Date.parse(frontier.MedianCreatedAt) : Number.NaN;
     if (

@@ -15,7 +15,7 @@ import {
   shouldReevaluateCachedSample,
 } from "./first-timer";
 import { DAY_MS } from "./formatters";
-import { classifyPrIntervention } from "./intervention";
+import { CURRENT_INTERVENTION_VERSION, classifyPrIntervention } from "./intervention";
 import {
   DEFAULT_METADATA_REFRESH_BUDGET,
   selectMetadataRefreshCandidates,
@@ -217,7 +217,14 @@ export async function refreshMissingInterventionTimestamps(params: {
   const targets: CachedSampleEntry[] = [];
   for (const entry of cacheIndex.values()) {
     if (entry.Type !== "sample") continue;
-    if (entry.FirstHumanInterventionAt !== undefined) continue;
+    // null（介入なし）は除外条件が増えても変わらないため、日時を持つ旧定義の値だけを取り直す
+    if (
+      entry.FirstHumanInterventionAt === null ||
+      (entry.FirstHumanInterventionAt !== undefined &&
+        entry.InterventionVersion === CURRENT_INTERVENTION_VERSION)
+    ) {
+      continue;
+    }
     const mergedMs = Date.parse(entry.MergedAt);
     if (Number.isFinite(mergedMs) && mergedMs < cutoffMs) continue;
     targets.push(entry);
@@ -294,10 +301,12 @@ export async function refreshMissingInterventionTimestamps(params: {
       cacheIndex.set(existing.Number, {
         ...existing,
         FirstHumanInterventionAt: firstHumanInterventionAt,
+        InterventionVersion: CURRENT_INTERVENTION_VERSION,
       });
       const sample = sampleByNumber.get(existing.Number);
       if (sample) {
         sample.firstHumanInterventionAt = firstHumanInterventionAt;
+        sample.interventionVersion = CURRENT_INTERVENTION_VERSION;
       }
       updatedCount++;
     }

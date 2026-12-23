@@ -122,6 +122,12 @@ test("DepthsVersion 9 から 10 への定義変更をまたぐ初動前線履歴
   expect(result.gapWeeklyChange).toBeNull();
 });
 
+test("DepthsVersion 11 の初動前線は 10 と同じ定義として比較する", () => {
+  const v10 = initialFrontierObservation({ ...depths, DepthsVersion: 10 });
+  const v11 = initialFrontierObservation({ ...depths, DepthsVersion: 11 });
+  expect(v11?.definition).toBe(v10?.definition);
+});
+
 test("mergeFrontierMedian は wingetbot・[bot]・AuthorType: Bot を除外し、定義キーに :nobot を付与する", () => {
   const humanA: ProgressSnapshotSample = {
     ...mergeSample,

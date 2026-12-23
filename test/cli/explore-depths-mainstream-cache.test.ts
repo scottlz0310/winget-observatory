@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { GitHubApiClient } from "../../src/api/github";
 import { fetchFirstReviewFrontiers, parseArgs } from "../../src/cli/explore-depths";
+import { CURRENT_DEPTHS_VERSION } from "../../src/domain/depths";
 import { parseMainstreamCache } from "../../src/domain/mainstream-cache";
 
 const MODERATORS: ReadonlySet<string> = new Set(["stephengillie"]);
@@ -380,7 +381,7 @@ describe("CLI: explore-depths 主戦場ライン差分キャッシュ（Issue #1
       // キャッシュにもボット PR は保存されない
       const cached = parseMainstreamCache(readFileSync(cachePath, "utf-8"));
       expect(cached.map((e) => e.Number).sort((a, b) => a - b)).toEqual([700005, 700013]);
-      expect(cached.every((e) => e.DepthsVersion === 10)).toBeTrue();
+      expect(cached.every((e) => e.DepthsVersion === CURRENT_DEPTHS_VERSION)).toBeTrue();
     } finally {
       rmSync(tmpDir, { recursive: true, force: true });
     }

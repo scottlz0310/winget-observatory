@@ -63,6 +63,14 @@ export function mergeFrontierHistoryFields(
   };
 }
 
+/**
+ * 速度比較で同一定義とみなす DepthsVersion。v11 の事務コマンド除外は全提出者の P50 への影響が
+ * 小さいため、v10 の履歴と比較を続ける。
+ */
+function comparableInitialVersion(version: number): number {
+  return version === 11 ? 10 : version;
+}
+
 export function initialFrontierObservation(depths: Depths | null): FrontierObservation | null {
   const frontier = depths?.AllAuthorsFirstReviewFrontier;
   if (
@@ -78,7 +86,7 @@ export function initialFrontierObservation(depths: Depths | null): FrontierObser
   return {
     observedMs,
     createdMs: frontier.CohortCount > 0 && Number.isFinite(createdMs) ? createdMs : null,
-    definition: `${depths.Repository}:${depths.DepthsVersion}:${frontier.Mode}:${frontier.WindowDays}`,
+    definition: `${depths.Repository}:${comparableInitialVersion(depths.DepthsVersion)}:${frontier.Mode}:${frontier.WindowDays}`,
     sampleCount: frontier.CohortCount,
   };
 }

@@ -101,6 +101,7 @@ export interface MergedCandidateSample {
   firstTimerVersion?: number;
   /** 初回人間介入日時（ISO 8601）。null は介入なし即マージ、undefined は未計測 */
   firstHumanInterventionAt?: string | null;
+  interventionVersion?: number;
 }
 
 export interface ProgressPercentileMetrics {

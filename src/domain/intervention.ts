@@ -18,7 +18,13 @@ export {
   FIRST_REVIEW_COHORT_ITEM_LIMIT,
   FIRST_REVIEW_COHORT_WINDOW_DAYS,
   FIRST_REVIEW_MAINSTREAM_MODE,
+  isFirstTimerFrontierSkewed,
+  MAX_FIRST_TIMER_FRONTIER_LEAD_DAYS,
+  selectMainstreamFrontier,
 } from "./mainstream-cohort";
+
+/** 保存済みの初回介入日時を再計算する判定世代（2: 事務的な Policy コマンドを除外） */
+export const CURRENT_INTERVENTION_VERSION = 2;
 
 /**
  * `stephengillie` 等が個人アカウント経由で投稿する自動検証ログの識別マーカー。
@@ -152,6 +158,24 @@ export function isCiRerunCommandComment(body: string | null | undefined): boolea
   }
   const normalized = stripHtmlComments(body).trim();
   return CI_RERUN_COMMAND_PATTERN.test(normalized);
+}
+
+/** モデレーターが CLA の中継やラベル状態の戻しに使う、レビューを伴わない Policy Bot コマンド */
+const ADMINISTRATIVE_POLICY_COMMAND_PATTERN = /^\[Policy\]\s+(?:CLA\s+Signed|Reset\s+Feedback)$/i;
+
+/**
+ * 事務的な `[Policy]` コマンドの行だけで構成されるコメントかどうかを判定する。
+ * `[Policy] Needs-Author-Feedback` 等の差し戻し判断や、説明文・引用を併記したコメントは false を返す。
+ */
+export function isAdministrativePolicyCommandComment(body: string | null | undefined): boolean {
+  if (typeof body !== "string") {
+    return false;
+  }
+  const lines = stripHtmlComments(body)
+    .split(/\r?\n/)
+    .map((line) => line.trim())
+    .filter(Boolean);
+  return lines.length > 0 && lines.every((l) => ADMINISTRATIVE_POLICY_COMMAND_PATTERN.test(l));
 }
 
 const EXPLICIT_EDIT_LINE_PATTERN = /^(?:\*{1,2}|_{1,2})?edit\s*:/i;
@@ -376,7 +400,7 @@ function isMaintainerComment(
  * - 公式メンテナ／モデレーター（`moderators` 名簿掲載または特権 `authorAssociation`）による
  *   人間レビュー・手動コメントのみを介入とみなす（ボット・作成者本人・一般ユーザーは除外）。
  * - `(Deterministic automation` / `(Automated message` を含む未編集コメント、CI 再実行コマンド単体（`@wingetbot run`）、
- *   および第三者 Assignees の付与単体はいずれも介入判定・`FirstHumanInterventionAt` から除外する。
+ *   事務的な Policy コマンド（`[Policy] CLA Signed` / `[Policy] Reset Feedback`）、および第三者 Assignees の付与単体はいずれも介入判定・`FirstHumanInterventionAt` から除外する。
  * - 自動コメントでも、第三者の人間による手動追記（`Edit:` 等）または投稿後編集がある場合は人間コメントとして検知する。
  */
 export function classifyPrIntervention(
@@ -403,7 +427,7 @@ export function classifyPrIntervention(
       }
       continue;
     }
-    if (isCiRerunCommandComment(c.body)) {
+    if (isCiRerunCommandComment(c.body) || isAdministrativePolicyCommandComment(c.body)) {
       continue;
     }
     if (!isBotActor(c.author) && !isSameActorLogin(c.author?.login, prAuthorLogin)) {

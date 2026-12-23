@@ -11,6 +11,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - verify-gate の根拠コーパスの再取得と再構成を促す Issue を、四半期ごと（3・6・9・12 月の 1 日）に起票するワークフローを追加した
 
+### Fixed
+
+- モデレーターの事務コマンド（`[Policy] CLA Signed` / `[Policy] Reset Feedback` だけのコメント）を人間介入に数えないようにした。起票直後の PR が初回レビュー扱いになり、初回提出者の初動前線 P50 が急跳ねしていた。`DepthsVersion` は 11。保存済みの初回介入日時は段階的に再計算する (#262)
+- 初回提出者の初動前線 P50 が全提出者より 7 日を超えて新しい場合は、任意 PR 照会と予測に全提出者の値を使うようにした (#262)
+
 ## [0.17.0] - 2026-12-22
 
 ### Changed

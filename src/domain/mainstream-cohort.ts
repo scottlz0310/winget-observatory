@@ -9,6 +9,7 @@ import type {
   PrInterventionSummary,
 } from "../models/depths";
 import { calculateNumericMedian, DAY_MS, round1 } from "./formatters";
+import { INITIAL_FRONTIER_MIN_SAMPLE_COUNT } from "./queue-distribution";
 import { WAITLINE_ITEM_LIMIT } from "./waitline";
 
 /** 主戦場ライン（初回介入コホート中央値）のモード識別子 */
@@ -19,6 +20,37 @@ export const FIRST_REVIEW_COHORT_WINDOW_DAYS = 7;
 
 /** スナップショットに保存するコホート内訳アイテムの最大件数 */
 export const FIRST_REVIEW_COHORT_ITEM_LIMIT = WAITLINE_ITEM_LIMIT;
+
+/** 初回提出者の前線 P50 が全提出者より新しくてもよい上限（日）。超える場合は全提出者の値を使う */
+export const MAX_FIRST_TIMER_FRONTIER_LEAD_DAYS = 7;
+
+interface FrontierPair {
+  FirstReviewFrontier?: FirstReviewFrontier;
+  AllAuthorsFirstReviewFrontier?: FirstReviewFrontier;
+}
+
+/**
+ * 初回提出者の前線が、全提出者の前線より極端に新日側へ振れているかを判定する。
+ * 母数が減った窓に特定の一括操作が集中すると、初回提出者の中央値だけが跳ねるため。
+ * 全提出者側の母数が少なく代替にできない場合は false。
+ */
+export function isFirstTimerFrontierSkewed(snapshot: FrontierPair): boolean {
+  const firstTimer = snapshot.FirstReviewFrontier;
+  const all = snapshot.AllAuthorsFirstReviewFrontier;
+  if (!firstTimer?.MedianCreatedAt || !all?.MedianCreatedAt) return false;
+  if (all.Mode !== firstTimer.Mode || all.CohortCount < INITIAL_FRONTIER_MIN_SAMPLE_COUNT) {
+    return false;
+  }
+  const leadMs = Date.parse(firstTimer.MedianCreatedAt) - Date.parse(all.MedianCreatedAt);
+  return leadMs > MAX_FIRST_TIMER_FRONTIER_LEAD_DAYS * DAY_MS;
+}
+
+/** 予測・照会に使う主戦場ライン。通常は初回提出者、偏っている場合は全提出者を返す */
+export function selectMainstreamFrontier(snapshot: FrontierPair): FirstReviewFrontier | undefined {
+  return isFirstTimerFrontierSkewed(snapshot)
+    ? snapshot.AllAuthorsFirstReviewFrontier
+    : snapshot.FirstReviewFrontier;
+}
 
 export interface FirstReviewCohortCandidate {
   number: number;

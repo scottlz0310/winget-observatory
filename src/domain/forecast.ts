@@ -13,7 +13,7 @@ import type {
   UnreviewedFrontierSample,
 } from "../models/forecast";
 import { DAY_MS, round1 } from "./formatters";
-import { FIRST_REVIEW_MAINSTREAM_MODE } from "./intervention";
+import { FIRST_REVIEW_MAINSTREAM_MODE, selectMainstreamFrontier } from "./intervention";
 
 /** マージ正常底（健康的大底）の定義が現行と互換な最小バージョン（v7 以降不変） */
 export const MIN_HEALTHY_DEPTHS_VERSION = 7;
@@ -21,13 +21,17 @@ export const MIN_HEALTHY_DEPTHS_VERSION = 7;
 /** 初回提出者の底の定義が現行と互換な最小バージョン（v7 以降不変） */
 export const MIN_FIRST_TIMER_DEPTHS_VERSION = 7;
 
-/** 未レビュー（完全未着手）正常底の定義が現行と互換な最小バージョン（v9 モデレーター介入版以降不変） */
+/**
+ * 未レビュー（完全未着手）正常底の定義が現行と互換な最小バージョン（v9 モデレーター介入版）。
+ * v11 で事務コマンドだけの PR は未レビューに戻るが、履歴連続性を優先して 9 に据え置く。
+ */
 export const MIN_UNREVIEWED_DEPTHS_VERSION = 9;
 
 /**
  * 主戦場ライン（初回提出者限定・初回介入コホート中央値）の最小互換バージョン。
  * v10 の `isBotActor` 除外は初回提出者側にも適用されるが、`authorAssociation === "NONE"` かつ
  * 初回条件を満たす GraphQL Bot / `wingetbot` は実態上極めて稀で影響が軽微なため、履歴連続性を優先して 9 に据え置く。
+ * v11 の事務コマンド除外も同様に据え置き、旧定義で生じた急跳ねは `selectMainstreamFrontier` で抑える。
  */
 export const MIN_MAINSTREAM_DEPTHS_VERSION = 9;
 
@@ -141,7 +145,7 @@ export function extractMainstreamFrontierSamples(
   const samples: MainstreamFrontierSample[] = [];
   for (const snapshot of snapshots) {
     if ((snapshot.DepthsVersion ?? 0) < minDefinitionVersion) continue;
-    const frontier = snapshot.FirstReviewFrontier;
+    const frontier = selectMainstreamFrontier(snapshot);
     if (!frontier || frontier.Mode !== FIRST_REVIEW_MAINSTREAM_MODE) continue;
     if (frontier.CohortCount <= 0 || !frontier.MedianCreatedAt) continue;
     const timestampMs = Date.parse(snapshot.Timestamp);

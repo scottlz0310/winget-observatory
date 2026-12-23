@@ -27,7 +27,7 @@ import {
   shouldReevaluateSkippedCandidate,
 } from "./first-timer";
 import { DAY_MS, round2 } from "./formatters";
-import { classifyPrIntervention } from "./intervention";
+import { CURRENT_INTERVENTION_VERSION, classifyPrIntervention } from "./intervention";
 import { fromCachedSample, indexSampleCache, toCachedSample } from "./sample-cache";
 import { simulateReadySince } from "./timeline";
 
@@ -254,7 +254,9 @@ async function fetchUncachedCandidateSample(
         ? { authorAssociation: sampleData.authorAssociation }
         : {}),
       firstTimerVersion: CURRENT_FIRST_TIMER_VERSION,
-      ...(firstHumanInterventionAt !== undefined ? { firstHumanInterventionAt } : {}),
+      ...(firstHumanInterventionAt !== undefined
+        ? { firstHumanInterventionAt, interventionVersion: CURRENT_INTERVENTION_VERSION }
+        : {}),
     };
 
     return { kind: "sample", sample, cacheEntry: toCachedSample(sample) };
