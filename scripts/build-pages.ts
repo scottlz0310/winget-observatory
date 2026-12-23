@@ -3,6 +3,7 @@
 
 import { copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
+import { DEFAULT_REPOSITORY } from "../src/cli/args";
 import { listDepthsHistoryPaths } from "../src/cli/depths-history-io";
 import {
   extractFirstTimerFrontierSamples,
@@ -138,12 +139,14 @@ export function buildDashboard(options: BuildOptions): { htmlPath: string } {
     .map(initialFrontierObservation)
     .filter((entry) => entry !== null);
 
+  // 別リポジトリを指定して再構成した行は、表示中の系列につなげない
+  const dashboardRepository = depths?.Repository ?? rawProgress?.Repository ?? DEFAULT_REPOSITORY;
   const backfillSnapshots = readOptionalParsed(
     join(dataDir, DEPTHS_BACKFILL_FILE),
     "再構成した前線系列",
     parseDepthsHistory,
     [],
-  );
+  ).filter((entry) => entry.Repository === dashboardRepository);
   const frontierBackfill =
     backfillSnapshots.length > 0
       ? {
