@@ -30,12 +30,13 @@ export interface BackfillPr {
   title: string;
   url: string;
   createdAt: string;
-  closedAt: string | null;
   mergedAt: string | null;
   isDraft: boolean;
   author: string | null;
   authorType?: string;
   authorAssociation?: string;
+  /** close / reopen の履歴（古い順） */
+  stateEvents: ReadonlyArray<{ __typename: "ClosedEvent" | "ReopenedEvent"; createdAt: string }>;
 }
 
 /** 作者ごとのマージ済み PR（起票が古い順に取得できた分）と総数 */
@@ -48,7 +49,10 @@ const atOrBefore = (iso: string | null | undefined, atMs: number): boolean =>
   Boolean(iso) && Date.parse(iso as string) <= atMs;
 
 export function isOpenAt(pr: BackfillPr, atMs: number): boolean {
-  return atOrBefore(pr.createdAt, atMs) && !atOrBefore(pr.closedAt, atMs);
+  if (!atOrBefore(pr.createdAt, atMs)) return false;
+  // reopen すると現在の closedAt は消えるため、履歴から T 時点の状態を復元する
+  const last = pr.stateEvents.findLast((e) => atOrBefore(e.createdAt, atMs));
+  return last?.__typename !== "ClosedEvent";
 }
 
 function isMergedWithin(pr: BackfillPr, fromMs: number, atMs: number): boolean {

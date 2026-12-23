@@ -14,7 +14,6 @@ query SearchBackfillPrs($query: String!, $after: String) {
         title
         url
         createdAt
-        closedAt
         mergedAt
         isDraft
         author {
@@ -22,6 +21,20 @@ query SearchBackfillPrs($query: String!, $after: String) {
           login
         }
         authorAssociation
+        timelineItems(first: 100, itemTypes: [CLOSED_EVENT, REOPENED_EVENT]) {
+          pageInfo {
+            hasNextPage
+          }
+          nodes {
+            __typename
+            ... on ClosedEvent {
+              createdAt
+            }
+            ... on ReopenedEvent {
+              createdAt
+            }
+          }
+        }
       }
     }
   }

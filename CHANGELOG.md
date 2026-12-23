@@ -19,6 +19,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- 前線系列の再構成で、close していた期間のある reopen 済み PR を、その期間も open とみなしていた。close / reopen の履歴から各時点の状態を復元する (#266)
 - モデレーターの事務コマンド（`[Policy] CLA Signed` / `[Policy] Reset Feedback` だけのコメント）を人間介入に数えないようにした。起票直後の PR が初回レビュー扱いになり、初回提出者の初動前線 P50 が急跳ねしていた。`DepthsVersion` は 11。保存済みの初回介入日時は段階的に再計算する (#262)
 - 初回提出者の初動前線 P50 が全提出者より 7 日を超えて新しい場合は、任意 PR 照会と予測に全提出者の値を使うようにした (#262)
 

@@ -100,11 +100,14 @@ interface SearchResponse {
       title: string;
       url: string;
       createdAt: string;
-      closedAt: string | null;
       mergedAt: string | null;
       isDraft: boolean;
       author: { __typename: string; login: string } | null;
       authorAssociation: string;
+      timelineItems: {
+        pageInfo: { hasNextPage: boolean };
+        nodes: BackfillPr["stateEvents"];
+      };
     }>;
   };
 }
@@ -139,17 +142,20 @@ async function searchAll(
     }
     for (const node of search.nodes) {
       if (!node.number) continue;
+      if (node.timelineItems.pageInfo.hasNextPage) {
+        throw new Error(`PR #${node.number} の close / reopen 履歴が 100 件を超えています`);
+      }
       found.set(node.number, {
         number: node.number,
         title: node.title,
         url: node.url,
         createdAt: node.createdAt,
-        closedAt: node.closedAt,
         mergedAt: node.mergedAt,
         isDraft: node.isDraft,
         author: node.author?.login ?? null,
         authorType: node.author?.__typename,
         authorAssociation: node.authorAssociation,
+        stateEvents: node.timelineItems.nodes,
       });
     }
     after = search.pageInfo.hasNextPage ? search.pageInfo.endCursor : null;
