@@ -1283,3 +1283,19 @@ describe("runCollectReviewFeedback integration", () => {
     }
   });
 });
+
+describe("collect-review-feedback の集計期間引数", () => {
+  test("開始日と終了日を受け取る", () => {
+    const options = parseArgs(["--report-since", "2026-08-30", "--report-until", "2026-11-26"]);
+    expect(options.reportSince).toBe("2026-08-30");
+    expect(options.reportUntil).toBe("2026-11-26");
+  });
+
+  test.each([
+    [["--report-since", "2026-02-30"], "実在する日付"],
+    [["--report-until", "2026/11/26"], "実在する日付"],
+    [["--report-since", "2026-11-26", "--report-until", "2026-08-30"], "以前の日付"],
+  ])("不正な指定を拒否する: %j", (argv, message) => {
+    expect(() => parseArgs(argv)).toThrow(message);
+  });
+});

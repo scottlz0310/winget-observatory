@@ -16,6 +16,8 @@ import {
 } from "../domain/review-feedback";
 import {
   formatReviewFeedbackMarkdown,
+  isWithinReportPeriod,
+  summarizeMergeDurations,
   summarizeReviewFeedback,
 } from "../domain/review-feedback-report";
 import type {
@@ -65,6 +67,15 @@ function parseStatesArg(raw: string): ReviewFeedbackStateFilter[] {
   return unique;
 }
 
+/** 実在する暦日の YYYY-MM-DD だけを受け付ける */
+function parseDateArg(raw: string, name: string): string {
+  const ms = Date.parse(`${raw}T00:00:00Z`);
+  if (Number.isNaN(ms) || new Date(ms).toISOString().slice(0, 10) !== raw) {
+    throw new Error(`${name} には YYYY-MM-DD 形式の実在する日付を指定してください: ${raw}`);
+  }
+  return raw;
+}
+
 export function parseArgs(argv: string[]): CollectReviewFeedbackOptions {
   let repository = process.env.WINGET_REPOSITORY ?? DEFAULT_REPOSITORY;
   let lookbackDays = 90;
@@ -83,6 +94,8 @@ export function parseArgs(argv: string[]): CollectReviewFeedbackOptions {
   let firstTimerOnly = false;
   let blockingOnly = false;
   let reclassify = false;
+  let reportSince: string | undefined;
+  let reportUntil: string | undefined;
 
   for (let i = 0; i < argv.length; i++) {
     const arg = argv[i];
@@ -100,6 +113,10 @@ export function parseArgs(argv: string[]): CollectReviewFeedbackOptions {
       outputPath = readOptionValue(argv, i++, "ファイルパス");
     } else if (arg === "--report-path") {
       reportPath = readOptionValue(argv, i++, "ファイルパス");
+    } else if (arg === "--report-since") {
+      reportSince = parseDateArg(readOptionValue(argv, i++, "YYYY-MM-DD"), arg);
+    } else if (arg === "--report-until") {
+      reportUntil = parseDateArg(readOptionValue(argv, i++, "YYYY-MM-DD"), arg);
     } else if (arg === "--installer-type") {
       installerTypes = parseCsvList(readOptionValue(argv, i++, "InstallerType のカンマ区切り"));
     } else if (arg === "--nested-installer-type") {
@@ -127,6 +144,10 @@ export function parseArgs(argv: string[]): CollectReviewFeedbackOptions {
     }
   }
 
+  if (reportSince && reportUntil && reportSince > reportUntil) {
+    throw new Error("--report-since には --report-until 以前の日付を指定してください");
+  }
+
   return {
     repository,
     lookbackDays,
@@ -145,6 +166,8 @@ export function parseArgs(argv: string[]): CollectReviewFeedbackOptions {
     firstTimerOnly,
     blockingOnly,
     reclassify,
+    reportSince,
+    reportUntil,
   };
 }
 
@@ -230,11 +253,18 @@ export async function runCollectReviewFeedback(
     options.states.map((s) => s.toUpperCase() as ReviewFeedbackPrState),
   );
   const normalizedRepo = options.repository.trim().toLowerCase();
-  const candidateFeedbackRecords = allEntries.filter(
-    (entry): entry is ReviewFeedbackRecord =>
-      entry.entryType === "feedback" &&
+  const period =
+    options.reportSince || options.reportUntil
+      ? { since: options.reportSince, until: options.reportUntil }
+      : undefined;
+  const reportEntries = allEntries.filter(
+    (entry) =>
       entry.repository.trim().toLowerCase() === normalizedRepo &&
-      allowedStates.has(entry.state),
+      allowedStates.has(entry.state) &&
+      (!period || isWithinReportPeriod(entry, period)),
+  );
+  const candidateFeedbackRecords = reportEntries.filter(
+    (entry): entry is ReviewFeedbackRecord => entry.entryType === "feedback",
   );
 
   const records = filterReviewFeedbackRecords(candidateFeedbackRecords, {
@@ -246,10 +276,25 @@ export async function runCollectReviewFeedback(
     blockingOnly: options.blockingOnly,
   });
 
+  // 指摘なしのエントリには配布形式などの情報がなく同じ条件で絞れないため、絞り込み時は比較しない
+  const hasRecordFilter =
+    options.installerTypes.length > 0 ||
+    options.nestedInstallerTypes.length > 0 ||
+    options.portableOnly ||
+    options.privilegedOnly ||
+    options.firstTimerOnly ||
+    options.blockingOnly;
+  const mergeDurations =
+    allowedStates.has("MERGED") && !hasRecordFilter
+      ? summarizeMergeDurations(reportEntries)
+      : undefined;
+
   const summary = summarizeReviewFeedback({
     repository: options.repository,
     records,
     generatedAt: now.toISOString(),
+    period,
+    mergeDurations,
   });
 
   const markdownReport = formatReviewFeedbackMarkdown({

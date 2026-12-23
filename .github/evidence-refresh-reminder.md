@@ -15,12 +15,15 @@
 
 ## 2. 集計
 
-> [!WARNING]
-> `review-feedback-report.md` は対象窓ではなく**蓄積コーパス全体**を集計します。件数をガイドへ転記する前に、収集クエリと同じ日付（`MERGED` は `mergedAt`、`CLOSED` は `updatedAt`）で対象窓に絞ってください。`createdAt` で絞ると値が歪みます。
+- [ ] 対象窓を指定して集計し直す（日付は UTC で、両端を含みます）
 
-- [ ] 対象窓の件数（全件・`MERGED`・`CLOSED`・差し戻し・ブロッキング・指摘コメント）を集計する
-- [ ] カテゴリ別の発生頻度と、配布形式別の未マージ脱落率を集計する
-- [ ] 差し戻しの有無別の起票→マージ中央値を集計する（レポートには出力されません。`no-feedback` 行も使います）
+  ```bash
+  bun run collect:feedback --fetch-budget 0 --states merged,closed \
+    --report-since YYYY-MM-DD --report-until YYYY-MM-DD
+  ```
+
+- [ ] `data/review-feedback-report.md` から、件数、カテゴリ別の発生頻度、差し戻しの有無別の起票→マージ中央値を転記する
+- [ ] 配布形式別の未マージ脱落率と、状態別のカテゴリ件数を集計する（`--states merged` と `--states closed` を分けて実行します）
 - [ ] 前回の値と比べ、増減の大きいカテゴリと `uncategorized` の新しい論点を確認する
 
 ## 3. 再構成

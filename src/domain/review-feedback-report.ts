@@ -6,12 +6,21 @@ import type {
   CategorySummaryRow,
   FeedbackTriggerKind,
   InstallerTypeSummaryRow,
+  MergeDurationRow,
   ReviewFeedbackCategoryId,
+  ReviewFeedbackCorpusEntry,
+  ReviewFeedbackPeriod,
   ReviewFeedbackPrState,
   ReviewFeedbackRecord,
   ReviewFeedbackSummary,
 } from "../models/review-feedback";
-import { formatJstDate, formatJstDateTime, round1 } from "./formatters";
+import {
+  calculateNumericMedian,
+  DAY_MS,
+  formatJstDate,
+  formatJstDateTime,
+  round1,
+} from "./formatters";
 import {
   CATEGORY_LABELS,
   classifyFeedbackCommentSeverity,
@@ -37,6 +46,65 @@ const TRIGGER_LABELS: Record<FeedbackTriggerKind, string> = {
   "closed-maintainer-feedback": "CLOSED メンテナ指摘コメント",
 };
 
+const MERGE_DURATION_LABELS: Record<MergeDurationRow["group"], string> = {
+  "no-feedback": "差し戻しなし（定型運用ノイズのみ含む）",
+  feedback: "差し戻しあり全体",
+  blocking: "うちブロッキング差し戻しあり",
+  "non-blocking": "うち非ブロッキング助言のみ",
+};
+
+/**
+ * エントリが集計対象期間に入るかを判定する。基準日は収集クエリと同じく MERGED は mergedAt、
+ * それ以外は updatedAt（UTC の暦日）。起票日で絞ると右打ち切りで値が歪むため使わない。
+ */
+export function isWithinReportPeriod(
+  entry: ReviewFeedbackCorpusEntry,
+  period: ReviewFeedbackPeriod,
+): boolean {
+  const iso = entry.state === "MERGED" ? (entry.mergedAt ?? entry.updatedAt) : entry.updatedAt;
+  const date = new Date(iso).toISOString().slice(0, 10);
+  return (
+    (period.since === undefined || date >= period.since) &&
+    (period.until === undefined || date <= period.until)
+  );
+}
+
+function isBlockingRecord(record: ReviewFeedbackRecord): boolean {
+  return record.hasBlockingFeedback ?? hasBlockingFeedbackItems(record.feedbackItems);
+}
+
+/** MERGED エントリを差し戻しの有無で分け、起票→マージ所要日数の中央値を返す */
+export function summarizeMergeDurations(
+  entries: readonly ReviewFeedbackCorpusEntry[],
+): MergeDurationRow[] {
+  const durations: Record<MergeDurationRow["group"], number[]> = {
+    "no-feedback": [],
+    feedback: [],
+    blocking: [],
+    "non-blocking": [],
+  };
+  for (const entry of entries) {
+    if (entry.state !== "MERGED" || entry.mergedAt === null) continue;
+    if (entry.entryType === "no-feedback" && entry.skipReason === "not-new-package-title") continue;
+    const days = (Date.parse(entry.mergedAt) - Date.parse(entry.createdAt)) / DAY_MS;
+    if (!Number.isFinite(days) || days < 0) continue;
+    if (entry.entryType === "no-feedback") {
+      durations["no-feedback"].push(days);
+      continue;
+    }
+    durations.feedback.push(days);
+    durations[isBlockingRecord(entry) ? "blocking" : "non-blocking"].push(days);
+  }
+  return (Object.keys(durations) as MergeDurationRow["group"][]).map((group) => {
+    const value = calculateNumericMedian(durations[group].sort((a, b) => a - b));
+    return {
+      group,
+      count: durations[group].length,
+      medianDays: value === null ? null : round1(value),
+    };
+  });
+}
+
 /**
  * 収集済みフィードバックレコード群からカテゴリ別トレンド・インストーラー種別内訳を集計する。
  */
@@ -45,8 +113,17 @@ export function summarizeReviewFeedback(params: {
   records: readonly ReviewFeedbackRecord[];
   generatedAt: string;
   samplePrLimitPerCategory?: number;
+  period?: ReviewFeedbackPeriod;
+  mergeDurations?: MergeDurationRow[];
 }): ReviewFeedbackSummary {
-  const { repository, records, generatedAt, samplePrLimitPerCategory = 10 } = params;
+  const {
+    repository,
+    records,
+    generatedAt,
+    samplePrLimitPerCategory = 10,
+    period,
+    mergeDurations,
+  } = params;
   const totalFeedbackPrs = records.length;
 
   const stateCounts: Record<ReviewFeedbackPrState, number> = {
@@ -83,11 +160,7 @@ export function summarizeReviewFeedback(params: {
 
   for (const rec of sortedRecords) {
     stateCounts[rec.state]++;
-    const hasBlocking =
-      rec.hasBlockingFeedback !== undefined
-        ? rec.hasBlockingFeedback
-        : hasBlockingFeedbackItems(rec.feedbackItems);
-    if (hasBlocking) {
+    if (isBlockingRecord(rec)) {
       blockingPrCount++;
     } else {
       nonBlockingOnlyPrCount++;
@@ -167,6 +240,8 @@ export function summarizeReviewFeedback(params: {
   return {
     repository,
     generatedAt,
+    ...(period ? { period } : {}),
+    ...(mergeDurations ? { mergeDurations } : {}),
     totalFeedbackPrs,
     blockingPrCount,
     nonBlockingOnlyPrCount,
@@ -213,6 +288,11 @@ export function formatReviewFeedbackMarkdown(params: {
   lines.push(`# ${summary.repository} 初回提出 PR メンテナ差し戻し指摘レポート`);
   lines.push("");
   lines.push(`- 生成日時: ${formatJstDateTime(summary.generatedAt)} (${summary.generatedAt})`);
+  if (summary.period) {
+    lines.push(
+      `- 対象期間（UTC）: ${summary.period.since ?? "指定なし"} 〜 ${summary.period.until ?? "指定なし"}（MERGED は mergedAt、それ以外は updatedAt）`,
+    );
+  }
   lines.push(
     `- 抽出 PR 件数: **${summary.totalFeedbackPrs} 件**（MERGED: ${summary.stateCounts.MERGED} / OPEN: ${summary.stateCounts.OPEN} / CLOSED: ${summary.stateCounts.CLOSED}）`,
   );
@@ -225,6 +305,19 @@ export function formatReviewFeedbackMarkdown(params: {
   lines.push(`- ポータブル配布形式（portable / zip+portable）: ${summary.portablePrCount} 件`);
   lines.push(`- 初回提出者（生涯マージ 1 以下）判定済み: ${summary.firstTimeAuthorPrCount} 件`);
   lines.push("");
+
+  if (summary.mergeDurations) {
+    lines.push("## 差し戻しの有無別の起票→マージ中央値（MERGED）");
+    lines.push("");
+    lines.push("| 区分 | 件数 | 中央値（日） |");
+    lines.push("| :--- | ---: | ---: |");
+    for (const row of summary.mergeDurations) {
+      lines.push(
+        `| ${MERGE_DURATION_LABELS[row.group]} | ${row.count} | ${row.medianDays?.toFixed(1) ?? "—"} |`,
+      );
+    }
+    lines.push("");
+  }
 
   lines.push("## 差し戻しトリガー内訳");
   lines.push("");
