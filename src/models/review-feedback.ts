@@ -200,10 +200,28 @@ export interface InstallerTypeSummaryRow {
   ratioPercent: number;
 }
 
+/** 集計対象期間（UTC の暦日 YYYY-MM-DD、両端を含む。省略した側は無制限） */
+export interface ReviewFeedbackPeriod {
+  since?: string;
+  until?: string;
+}
+
+/** 差し戻しの有無別の起票→マージ所要日数 */
+export interface MergeDurationRow {
+  group: "no-feedback" | "feedback" | "blocking" | "non-blocking";
+  count: number;
+  /** 対象が 0 件のときは null */
+  medianDays: number | null;
+}
+
 /** 収集結果の全体サマリー */
 export interface ReviewFeedbackSummary {
   repository: string;
   generatedAt: string;
+  /** 期間指定で絞った場合のみ */
+  period?: ReviewFeedbackPeriod;
+  /** MERGED を集計対象にし、レコードの絞り込みがない場合のみ */
+  mergeDurations?: MergeDurationRow[];
   totalFeedbackPrs: number;
   blockingPrCount: number;
   nonBlockingOnlyPrCount: number;
@@ -253,5 +271,7 @@ export interface CollectReviewFeedbackOptions {
   firstTimerOnly: boolean;
   blockingOnly: boolean;
   reclassify: boolean;
+  reportSince?: string;
+  reportUntil?: string;
   now?: Date;
 }

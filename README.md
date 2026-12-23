@@ -100,7 +100,7 @@ bun run collect:feedback --fetch-budget 0 --portable-only
 bun run collect:feedback --states merged,open,closed --lookback-days 60
 ```
 
-**主なオプション:** `--repo` / `--repository` / `--lookback-days`（既定 90）/ `--states`（`merged` / `open` / `closed` のカンマ区切り、既定 `merged`）/ `--fetch-budget`（既定 200、`0` でキャッシュ再集計のみ）/ `--fetch-limit`（既定 2000）/ `--reclassify`（API ゼロで既存コーパスを最新ルールへ再分類）/ `--blocking-only`（非ブロッキング助言のみの PR を除外）/ `--installer-type` / `--nested-installer-type` / `--portable-only` / `--privileged-only`（`MEMBER`・`COLLABORATOR`・`OWNER` のみ限定）/ `--first-timer-only` / `--output-path`（既定 `data/review-feedback.jsonl`）/ `--report-path`（既定 `data/review-feedback-report.md`）/ `--no-report` / `--no-write` / `--as-json`
+**主なオプション:** `--repo` / `--repository` / `--lookback-days`（既定 90）/ `--states`（`merged` / `open` / `closed` のカンマ区切り、既定 `merged`）/ `--fetch-budget`（既定 200、`0` でキャッシュ再集計のみ）/ `--fetch-limit`（既定 2000）/ `--reclassify`（API ゼロで既存コーパスを最新ルールへ再分類）/ `--report-since` / `--report-until`（レポートの集計期間。UTC の `YYYY-MM-DD`、両端を含み、`MERGED` は `mergedAt`、それ以外は `updatedAt` で絞る。コーパスは全件保持）/ `--blocking-only`（非ブロッキング助言のみの PR を除外）/ `--installer-type` / `--nested-installer-type` / `--portable-only` / `--privileged-only`（`MEMBER`・`COLLABORATOR`・`OWNER` のみ限定）/ `--first-timer-only` / `--output-path`（既定 `data/review-feedback.jsonl`）/ `--report-path`（既定 `data/review-feedback-report.md`）/ `--no-report` / `--no-write` / `--as-json`
 
 **収集コーパスに基づく初回提出ガイド・テンプレート:**
 

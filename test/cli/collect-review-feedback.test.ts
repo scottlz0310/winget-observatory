@@ -1283,3 +1283,73 @@ describe("runCollectReviewFeedback integration", () => {
     }
   });
 });
+
+describe("collect-review-feedback の集計期間引数", () => {
+  test("開始日と終了日を受け取る", () => {
+    const options = parseArgs(["--report-since", "2026-08-30", "--report-until", "2026-11-26"]);
+    expect(options.reportSince).toBe("2026-08-30");
+    expect(options.reportUntil).toBe("2026-11-26");
+  });
+
+  test.each([
+    [["--report-since", "2026-02-30"], "実在する日付"],
+    [["--report-until", "2026/11/26"], "実在する日付"],
+    [["--report-since", "2026-11-26", "--report-until", "2026-08-30"], "以前の日付"],
+  ])("不正な指定を拒否する: %j", (argv, message) => {
+    expect(() => parseArgs(argv)).toThrow(message);
+  });
+});
+
+describe("collect-review-feedback の期間指定による再集計", () => {
+  const entry = (number: number, mergedAt: string) => ({
+    schemaVersion: 2,
+    entryType: "no-feedback",
+    skipReason: "no-rejection-trigger",
+    repository: "microsoft/winget-pkgs",
+    number,
+    title: "New package: Example.App version 1.0.0",
+    state: "MERGED",
+    createdAt: "2026-09-01T00:00:00Z",
+    updatedAt: mergedAt,
+    mergedAt,
+    closedAt: mergedAt,
+    collectedAt: "2026-12-01T00:00:00Z",
+  });
+
+  test.each<[string, string[], number | undefined]>([
+    ["絞り込みなしは期間内だけを中央値に使う", [], 1],
+    ["レコードの絞り込み時は中央値を出さない", ["--portable-only"], undefined],
+  ])("%s", async (_name, filterArgs, expectedCount) => {
+    const tmpDir = mkdtempSync(join(tmpdir(), "winget-feedback-period-"));
+    const outputPath = join(tmpDir, "review-feedback.jsonl");
+    const entries = [entry(1, "2026-09-11T00:00:00Z"), entry(2, "2026-10-11T00:00:00Z")];
+    writeFileSync(outputPath, `${entries.map((e) => JSON.stringify(e)).join("\n")}\n`);
+    const unused = async (): Promise<never> => {
+      throw new Error("--fetch-budget 0 では API を呼ばない");
+    };
+
+    try {
+      const result = await runCollectReviewFeedback(
+        parseArgs([
+          "--fetch-budget",
+          "0",
+          "--report-since",
+          "2026-09-01",
+          "--report-until",
+          "2026-09-30",
+          "--output-path",
+          outputPath,
+          ...filterArgs,
+        ]),
+        { searchIssuesDetailed: unused, graphql: unused, getRateLimit: unused },
+        () => {},
+      );
+
+      expect(result.summary.period).toEqual({ since: "2026-09-01", until: "2026-09-30" });
+      expect(result.summary.mergeDurations?.[0].count).toBe(expectedCount);
+      expect(result.allEntries).toHaveLength(2);
+    } finally {
+      rmSync(tmpDir, { recursive: true, force: true });
+    }
+  });
+});
