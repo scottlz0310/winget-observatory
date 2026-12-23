@@ -178,6 +178,17 @@ describe("Domain: intervention-speed (#228)", () => {
     ).toThrow("FirstHumanInterventionAt が文字列または null ではありません");
   });
 
+  test("sample-cache が InterventionVersion を往復し、整数以外を拒否する", () => {
+    const cached = toCachedSample(makeSample({ number: 12, interventionVersion: 2 }));
+    expect(cached.InterventionVersion).toBe(2);
+    expect(fromCachedSample(cached).interventionVersion).toBe(2);
+    for (const invalid of ["2", 1.5, null]) {
+      expect(() =>
+        parseSampleCache(JSON.stringify({ ...cached, InterventionVersion: invalid })),
+      ).toThrow("InterventionVersion が整数ではありません");
+    }
+  });
+
   test("refreshMissingInterventionTimestamps が未計測キャッシュのみを段階補完する", async () => {
     const cachedUnmeasured: CachedSampleEntry = {
       Type: "sample",

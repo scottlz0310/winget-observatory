@@ -180,6 +180,9 @@ function validateEntry(parsed: unknown, lineNumber: number): SampleCacheEntry {
         return fail("FirstTimerVersion が整数ではありません");
       }
     }
+    if (entry.InterventionVersion !== undefined && !Number.isInteger(entry.InterventionVersion)) {
+      return fail("InterventionVersion が整数ではありません");
+    }
     return entry as unknown as SampleCacheEntry;
   }
   return fail(`種別が不正です: ${String(entry.Type)}`);
