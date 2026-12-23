@@ -62,7 +62,9 @@ export function isWithinReportPeriod(
   period: ReviewFeedbackPeriod,
 ): boolean {
   const iso = entry.state === "MERGED" ? (entry.mergedAt ?? entry.updatedAt) : entry.updatedAt;
-  const date = new Date(iso).toISOString().slice(0, 10);
+  const ms = Date.parse(iso);
+  if (!Number.isFinite(ms)) return false;
+  const date = new Date(ms).toISOString().slice(0, 10);
   return (
     (period.since === undefined || date >= period.since) &&
     (period.until === undefined || date <= period.until)

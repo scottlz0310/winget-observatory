@@ -23,6 +23,7 @@
   ```
 
 - [ ] `data/review-feedback-report.md` から、件数、カテゴリ別の発生頻度、差し戻しの有無別の起票→マージ中央値を転記する
+- [ ] 全件数と `CLOSED` の総件数（指摘なしを含む）はレポートに出力されないため、`data/review-feedback.jsonl` を対象窓で絞って数える
 - [ ] 配布形式別の未マージ脱落率と、状態別のカテゴリ件数を集計する（`--states merged` と `--states closed` を分けて実行します）
 - [ ] 前回の値と比べ、増減の大きいカテゴリと `uncategorized` の新しい論点を確認する
 

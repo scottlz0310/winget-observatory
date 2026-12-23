@@ -29,6 +29,8 @@ describe("レポートの集計期間", () => {
     ["終了日の翌日", { mergedAt: "2026-09-21T00:00:00Z" }, false],
     ["CLOSED は updatedAt", { state: "CLOSED", updatedAt: "2026-09-15T00:00:00Z" }, true],
     ["CLOSED は起票日を使わない", { state: "CLOSED", createdAt: "2026-09-15T00:00:00Z" }, false],
+    ["壊れた日時は対象外", { mergedAt: "invalid" }, false],
+    ["空の日時は対象外", { state: "CLOSED", updatedAt: "" }, false],
   ])("%s", (_name, overrides, expected) => {
     expect(isWithinReportPeriod(entry(overrides), period)).toBe(expected);
   });
