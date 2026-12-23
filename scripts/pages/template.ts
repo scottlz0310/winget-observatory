@@ -17,6 +17,10 @@ import {
   smoothHealthyFront,
 } from "../../src/domain/frontier-smoothing";
 import { calculateFrontierSpeed } from "../../src/domain/frontier-speed";
+import {
+  isFirstTimerFrontierSkewed,
+  selectMainstreamFrontier,
+} from "../../src/domain/intervention";
 import { FIRST_REVIEW_MAINSTREAM_MODE } from "../../src/domain/mainstream-cohort";
 import { resolveQueueAnchor } from "../../src/domain/queue-distribution";
 import {
@@ -157,7 +161,8 @@ export function generateDashboardHtml(input: DashboardRenderInput): string {
   const distributionInitialFrontierMs = allAuthorsInitialObs?.createdMs ?? null;
   const distributionInitialFrontierSampleCount = allAuthorsInitialObs?.sampleCount ?? null;
   const legacyFirstTimerFrontier =
-    sameRepoDepths?.FirstReviewFrontier?.Mode === FIRST_REVIEW_MAINSTREAM_MODE
+    sameRepoDepths?.FirstReviewFrontier?.Mode === FIRST_REVIEW_MAINSTREAM_MODE &&
+    !isFirstTimerFrontierSkewed(sameRepoDepths)
       ? sameRepoDepths.FirstReviewFrontier
       : null;
   const legacyFirstTimerFrontierMs = legacyFirstTimerFrontier?.MedianCreatedAt
@@ -188,6 +193,8 @@ export function generateDashboardHtml(input: DashboardRenderInput): string {
     preferFirstTimerFrontier: true,
   });
 
+  const lookupMainstream = depths ? selectMainstreamFrontier(depths) : undefined;
+
   const lookupContext = {
     repo,
     observedAtIso: progress?.Timestamp ?? depths?.Timestamp ?? null,
@@ -199,9 +206,9 @@ export function generateDashboardHtml(input: DashboardRenderInput): string {
       ? new Date(lookupFrontierAnchor.createdMs).toISOString()
       : null,
     frontierAnchorKind: lookupFrontierAnchor?.kind ?? null,
-    mainstreamMedianCreatedAtIso: depths?.FirstReviewFrontier?.MedianCreatedAt ?? null,
-    mainstreamLagDays: depths?.FirstReviewFrontier?.LagDays ?? null,
-    mainstreamCohortCount: depths?.FirstReviewFrontier?.CohortCount ?? null,
+    mainstreamMedianCreatedAtIso: lookupMainstream?.MedianCreatedAt ?? null,
+    mainstreamLagDays: lookupMainstream?.LagDays ?? null,
+    mainstreamCohortCount: lookupMainstream?.CohortCount ?? null,
     totalMedianDays: progress?.TotalMedianDays ?? null,
     totalP75Days: progress?.TotalP75Days ?? null,
     firstTimerMedianDays: progress?.FirstTimerMedianDays ?? null,

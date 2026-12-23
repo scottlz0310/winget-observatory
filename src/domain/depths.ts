@@ -37,8 +37,9 @@ export function getThirdPartyAssignees(
  * - 8: 人間介入純化版（全指標で介入判定を人間レビュー・手動コメントのみに統一し、特権自動指摘・アサインのみ・(Automated message・@wingetbot run 単体を除外）
  * - 9: モデレーター介入版（介入判定の人間アクターを doc/Moderation.md 現役モデレーター名簿または MEMBER / OWNER / COLLABORATOR に限定し、一般ユーザーのコメント・レビューを除外）
  * - 10: 全提出者初動前線ボット除外版（AllAuthorsFirstReviewFrontier 収集から __typename === "Bot"・[bot]・既知純粋ボット wingetbot を isBotActor で除外）
+ * - 11: 事務コマンド除外版（`[Policy] CLA Signed` / `[Policy] Reset Feedback` だけのコメントを人間介入から除外）
  */
-export const CURRENT_DEPTHS_VERSION = 10;
+export const CURRENT_DEPTHS_VERSION = 11;
 
 /**
  * タイトル文字列をコンソール/表示用に切り詰める（45文字超は先頭42文字 + "..."）。

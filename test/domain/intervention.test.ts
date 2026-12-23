@@ -8,6 +8,7 @@ import {
   FIRST_REVIEW_MAINSTREAM_MODE,
   type FirstReviewCohortCandidate,
   hasDeterministicAutomationManualEdit,
+  isAdministrativePolicyCommandComment,
   isAutomationComment,
   isBotActor,
   isCiRerunCommandComment,
@@ -164,6 +165,56 @@ describe("Domain: intervention helpers", () => {
     },
   ])("isAutomationComment: $name -> $expected", ({ body, expected }) => {
     expect(isAutomationComment(body)).toBe(expected);
+  });
+
+  test.each<[string, string | null | undefined, boolean]>([
+    ["CLA Signed", "[Policy] CLA Signed", true],
+    ["Reset Feedback", "[Policy] Reset Feedback", true],
+    ["2 行の組", "[Policy] CLA Signed\r\n[Policy] Reset Feedback", true],
+    ["大文字小文字と前後空白", "  [policy]   cla   signed \n\n", true],
+    ["HTML コメント併記", "<!-- x -->\n[Policy] CLA Signed", true],
+    ["差し戻し判断", "[Policy] Needs-Author-Feedback", false],
+    ["差し戻し判断との併記", "[Policy] CLA Signed\n[Policy] Needs-Author-Feedback", false],
+    ["説明文の併記", "[Policy] CLA Signed\nPlease fix the URL.", false],
+    ["同じ行の追記", "[Policy] CLA Signed, but the hash is wrong", false],
+    ["引用行", "> [Policy] CLA Signed", false],
+    ["空文字", "", false],
+    ["undefined", undefined, false],
+  ])("isAdministrativePolicyCommandComment: %s", (_name, body, expected) => {
+    expect(isAdministrativePolicyCommandComment(body)).toBe(expected);
+  });
+
+  test.each([
+    ["事務コマンドだけなら未介入", [], undefined],
+    [
+      "後続のレビューは介入になる",
+      [
+        {
+          submittedAt: "2026-12-20T00:00:00Z",
+          authorAssociation: "MEMBER",
+          author: { login: "maintainer" },
+        },
+      ],
+      "2026-12-20T00:00:00.000Z",
+    ],
+  ])("classifyPrIntervention: %s", (_name, reviews, expectedAt) => {
+    const summary = classifyPrIntervention(
+      {
+        author: { login: "submitter" },
+        reviews,
+        comments: [
+          {
+            createdAt: "2026-12-18T00:00:00Z",
+            body: "[Policy] CLA Signed",
+            author: { login: "maintainer" },
+          },
+        ],
+      },
+      TEST_MODERATORS,
+    );
+    expect(summary.ManualCommentCount).toBe(0);
+    expect(summary.Intervened).toBe(expectedAt !== undefined);
+    expect(summary.FirstHumanInterventionAt).toBe(expectedAt);
   });
 
   test.each<{

@@ -54,6 +54,9 @@ export function toCachedSample(sample: MergedCandidateSample): CachedSampleEntry
     ...(sample.firstHumanInterventionAt !== undefined
       ? { FirstHumanInterventionAt: sample.firstHumanInterventionAt }
       : {}),
+    ...(sample.interventionVersion !== undefined
+      ? { InterventionVersion: sample.interventionVersion }
+      : {}),
   };
 }
 
@@ -82,6 +85,9 @@ export function fromCachedSample(entry: CachedSampleEntry): MergedCandidateSampl
       : {}),
     ...(entry.FirstHumanInterventionAt !== undefined
       ? { firstHumanInterventionAt: entry.FirstHumanInterventionAt }
+      : {}),
+    ...(entry.InterventionVersion !== undefined
+      ? { interventionVersion: entry.InterventionVersion }
       : {}),
   };
 }
@@ -173,6 +179,9 @@ function validateEntry(parsed: unknown, lineNumber: number): SampleCacheEntry {
       ) {
         return fail("FirstTimerVersion が整数ではありません");
       }
+    }
+    if (entry.InterventionVersion !== undefined && !Number.isInteger(entry.InterventionVersion)) {
+      return fail("InterventionVersion が整数ではありません");
     }
     return entry as unknown as SampleCacheEntry;
   }

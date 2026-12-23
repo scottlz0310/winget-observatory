@@ -375,6 +375,35 @@ describe("generateDashboardHtml: 全キュー観測モード (#141)", () => {
     expect(firstTimerCtx.frontierAnchorKind).toBe("initial-frontier-first-timer");
     expect(firstTimerCtx.frontierAnchorIso).toBe("2026-11-12T00:00:00.000Z");
 
+    // 初回提出者だけが 7 日を超えて新日側へ振れた場合は、距離も本命バンドも全提出者の値を使う
+    const frontier = (medianCreatedAt: string) => ({
+      Mode: "cohort-median-7d" as const,
+      WindowDays: 7,
+      CohortCount: 100,
+      OpenCount: 80,
+      MergedCount: 20,
+      MedianCreatedAt: medianCreatedAt,
+      LagDays: 30,
+    });
+    const skewedCtx = extractLookupContext(
+      generateDashboardHtml({
+        progress: baseProgress,
+        depths: {
+          DepthsVersion: CURRENT_DEPTHS_VERSION,
+          Timestamp: "2026-12-15T00:00:00Z",
+          TimestampJst: "2026-12-15(火) 09:00",
+          Repository: "microsoft/winget-pkgs",
+          TargetPr: null,
+          FirstReviewFrontier: frontier("2026-12-05T00:00:00Z"),
+          AllAuthorsFirstReviewFrontier: frontier("2026-11-02T00:00:00Z"),
+        },
+        csvRows: [],
+      }),
+    );
+    expect(skewedCtx.frontierAnchorKind).toBe("initial-frontier");
+    expect(skewedCtx.frontierAnchorIso).toBe("2026-11-02T00:00:00.000Z");
+    expect(skewedCtx.mainstreamMedianCreatedAtIso).toBe("2026-11-02T00:00:00Z");
+
     // 2. 初回提出者が 5 件未満 → 全提出者の初動前線 P50 へフォールバック
     const allAuthorsCtx = extractLookupContext(
       generateDashboardHtml({

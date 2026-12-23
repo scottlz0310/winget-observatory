@@ -37,6 +37,8 @@ export interface CachedSampleEntry {
   FirstTimerVersion?: number;
   /** 初回人間介入日時（ISO 8601）。null は「計測済み・事前介入なし即マージ」、undefined は「未計測（旧版キャッシュ）」 */
   FirstHumanInterventionAt?: string | null;
+  /** FirstHumanInterventionAt を算出した判定世代。未設定は旧定義 */
+  InterventionVersion?: number;
 }
 
 /** 条件不成立などで統計から除いた PR 1 件。再取得を避けるために記録する */

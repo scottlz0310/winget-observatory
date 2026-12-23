@@ -178,6 +178,17 @@ describe("Domain: intervention-speed (#228)", () => {
     ).toThrow("FirstHumanInterventionAt が文字列または null ではありません");
   });
 
+  test("sample-cache が InterventionVersion を往復し、整数以外を拒否する", () => {
+    const cached = toCachedSample(makeSample({ number: 12, interventionVersion: 2 }));
+    expect(cached.InterventionVersion).toBe(2);
+    expect(fromCachedSample(cached).interventionVersion).toBe(2);
+    for (const invalid of ["2", 1.5, null]) {
+      expect(() =>
+        parseSampleCache(JSON.stringify({ ...cached, InterventionVersion: invalid })),
+      ).toThrow("InterventionVersion が整数ではありません");
+    }
+  });
+
   test("refreshMissingInterventionTimestamps が未計測キャッシュのみを段階補完する", async () => {
     const cachedUnmeasured: CachedSampleEntry = {
       Type: "sample",
@@ -237,5 +248,43 @@ describe("Domain: intervention-speed (#228)", () => {
     const updated = cacheIndex.get(201) as CachedSampleEntry;
     expect(updated.FirstHumanInterventionAt).toBe("2026-12-08T12:00:00.000Z");
     expect(samples[0].firstHumanInterventionAt).toBe("2026-12-08T12:00:00.000Z");
+  });
+
+  test.each<[string, Partial<CachedSampleEntry>, boolean]>([
+    ["旧定義の日時", { FirstHumanInterventionAt: "2026-12-02T00:00:00Z" }, true],
+    [
+      "現行定義の日時",
+      { FirstHumanInterventionAt: "2026-12-02T00:00:00Z", InterventionVersion: 2 },
+      false,
+    ],
+    ["介入なし", { FirstHumanInterventionAt: null }, false],
+  ])("保存済みの介入日時の再計算対象: %s", async (_name, fields, refreshed) => {
+    const entry: CachedSampleEntry = {
+      ...toCachedSample(makeSample({ number: 301 })),
+      MergedAt: "2026-12-10T00:00:00Z",
+      ...fields,
+    };
+    const cacheIndex = new Map<number, SampleCacheEntry>([[301, entry]]);
+
+    const result = await refreshMissingInterventionTimestamps({
+      cacheIndex,
+      repository: "microsoft/winget-pkgs",
+      moderatorLogins: new Set(["mod-user"]),
+      now: new Date("2026-12-15T00:00:00Z"),
+      client: {
+        graphql: async () =>
+          ({
+            repository: {
+              pr_0: { author: { login: "user1" }, reviews: { nodes: [] }, comments: { nodes: [] } },
+            },
+          }) as never,
+      },
+    });
+
+    expect(result.updatedCount).toBe(refreshed ? 1 : 0);
+    const stored = fromCachedSample(cacheIndex.get(301) as CachedSampleEntry);
+    expect(stored.interventionVersion).toBe(
+      refreshed ? 2 : (entry.InterventionVersion ?? undefined),
+    );
   });
 });
