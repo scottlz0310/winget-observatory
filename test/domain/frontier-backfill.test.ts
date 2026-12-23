@@ -4,6 +4,7 @@ import {
   isCohortCandidateAt,
   isFirstTimerAt,
   isHealthyAt,
+  isOpenAt,
   measureBackfillError,
   truncateInterventionInput,
 } from "../../src/domain/frontier-backfill";
@@ -56,6 +57,21 @@ describe("過去時点の復元", () => {
     ],
   ])("主戦場ラインの対象: %s", (_name, patch, expected) => {
     expect(isCohortCandidateAt({ ...pr, ...patch }, at)).toBe(expected);
+  });
+
+  // マージの 1 秒後に ClosedEvent が記録される実データがある
+  test.each([
+    ["マージの直前", "2026-11-09T11:59:59Z", true, true],
+    ["マージと同時刻（ClosedEvent の前）", "2026-11-09T12:00:00Z", false, true],
+    ["主戦場ラインの窓の外", "2026-11-20T00:00:00Z", false, false],
+  ])("ClosedEvent が遅れるマージ: %s", (_name, time, open, candidate) => {
+    const merged = {
+      ...pr,
+      mergedAt: "2026-11-09T12:00:00Z",
+      stateEvents: [closed("2026-11-09T12:00:01Z")],
+    };
+    expect(isOpenAt(merged, Date.parse(time))).toBe(open);
+    expect(isCohortCandidateAt(merged, Date.parse(time))).toBe(candidate);
   });
 
   test.each([

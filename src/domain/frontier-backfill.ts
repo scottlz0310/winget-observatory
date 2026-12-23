@@ -49,7 +49,8 @@ const atOrBefore = (iso: string | null | undefined, atMs: number): boolean =>
   Boolean(iso) && Date.parse(iso as string) <= atMs;
 
 export function isOpenAt(pr: BackfillPr, atMs: number): boolean {
-  if (!atOrBefore(pr.createdAt, atMs)) return false;
+  // ClosedEvent はマージ時刻より遅れて記録されることがあるため、マージは mergedAt で判定する
+  if (!atOrBefore(pr.createdAt, atMs) || atOrBefore(pr.mergedAt, atMs)) return false;
   // reopen すると現在の closedAt は消えるため、履歴から T 時点の状態を復元する
   const last = pr.stateEvents.findLast((e) => atOrBefore(e.createdAt, atMs));
   return last?.__typename !== "ClosedEvent";
