@@ -10,6 +10,7 @@ import {
   fetchFirstTimerBottom as directFetchFirstTimerBottom,
   fetchHealthyBottoms as directFetchHealthyBottoms,
 } from "../../src/cli/depths-bottom-collector";
+import { listDepthsHistoryPaths } from "../../src/cli/depths-history-io";
 import {
   INTERVENTION_BATCH_SIZE as DIRECT_INTERVENTION_BATCH_SIZE,
   fetchInterventionFrontiers as directFetchInterventionFrontiers,
@@ -170,8 +171,11 @@ describe("CLI: explore-depths", () => {
       expect(savedJson.TargetPr.Number).toBe(464302);
       expect(savedJson.FirstTimerBottom[0].CommitCount).toBe(1);
 
-      expect(existsSync(historyPath)).toBe(true);
-      const lines = readFileSync(historyPath, "utf-8").trim().split("\n");
+      // 指定パスそのものではなく、観測月のファイルへ追記する
+      expect(existsSync(historyPath)).toBe(false);
+      const [monthlyPath] = listDepthsHistoryPaths(tempDir);
+      expect(monthlyPath).toMatch(/depths-history-\d{4}-\d{2}\.jsonl$/);
+      const lines = readFileSync(monthlyPath, "utf-8").trim().split("\n");
       expect(lines.length).toBe(1);
       const savedLine = JSON.parse(lines[0]);
       expect(savedLine.Repository).toBe("microsoft/winget-pkgs");

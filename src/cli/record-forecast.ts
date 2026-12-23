@@ -28,6 +28,7 @@ import {
   resolveDefaultDataDir,
   resolveDefaultTargetPr,
 } from "./args";
+import { listDepthsHistoryPaths } from "./depths-history-io";
 
 export { resolveDefaultDataDir };
 
@@ -160,11 +161,8 @@ export async function runRecordForecast(
     "キュー境界スナップショット",
     join(dataDir, "latest-depths.json"),
   );
-  const depthsHistory = readText(
-    "キュー境界履歴",
-    join(dataDir, "depths-history.jsonl"),
-    parseDepthsHistory,
-    [],
+  const depthsHistory = listDepthsHistoryPaths(dataDir).flatMap((path) =>
+    readText("キュー境界履歴", path, parseDepthsHistory, []),
   );
   const csvRows = readText("履歴 CSV", join(dataDir, "progress-history.csv"), parseCsvRows, []);
 

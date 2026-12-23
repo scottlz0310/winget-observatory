@@ -3,6 +3,10 @@
 
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
+import {
+  expectedMonthlyHistoryNames,
+  selectMonthlyHistoryNames,
+} from "../src/domain/depths-history";
 import { DROPBOX_ROOT, DropboxClient } from "./lib/dropbox";
 
 export type SyncScope = "observe" | "feedback" | "all";
@@ -40,6 +44,23 @@ export function resolveTargetFiles(scope: SyncScope): string[] {
     return [...OBSERVE_TARGET_FILES, ...FEEDBACK_TARGET_FILES];
   }
   return [...OBSERVE_TARGET_FILES];
+}
+
+/**
+ * 月次に分割した履歴ファイルのうち、同期対象を返す。
+ * ダウンロードは分割開始月から今月まで（無いファイルはスキップされる）。
+ * アップロードは追記され得る最新の月だけを送り、締めた月は送り直さない。
+ */
+export function resolveMonthlyHistoryTargets(params: {
+  scope: SyncScope;
+  direction: "upload" | "download";
+  localFiles: readonly string[];
+  now: Date;
+}): string[] {
+  if (params.scope === "feedback") return [];
+  return params.direction === "download"
+    ? expectedMonthlyHistoryNames(params.now)
+    : selectMonthlyHistoryNames(params.localFiles).slice(-1);
 }
 
 export function parseArgs(args: string[], cwd: string = process.cwd()): SyncOptions {
@@ -135,7 +156,15 @@ export async function downloadMetricsFiles(
 
 async function main(): Promise<void> {
   const options = parseArgs(process.argv.slice(2));
-  const targetFiles = resolveTargetFiles(options.scope);
+  const targetFiles = [
+    ...resolveTargetFiles(options.scope),
+    ...resolveMonthlyHistoryTargets({
+      scope: options.scope,
+      direction: options.direction,
+      localFiles: existsSync(options.dataDir) ? readdirSync(options.dataDir) : [],
+      now: new Date(),
+    }),
+  ];
   console.log(
     `[Dropbox Sync] モード: ${options.direction}, スコープ: ${options.scope}, 対象ディレクトリ: ${options.dataDir}`,
   );

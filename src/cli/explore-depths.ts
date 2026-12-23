@@ -1,5 +1,5 @@
 import { appendFileSync, existsSync, mkdirSync, writeFileSync } from "node:fs";
-import { dirname, resolve } from "node:path";
+import { basename, dirname, join, resolve } from "node:path";
 import { GitHubApiClient } from "../api/github";
 import {
   buildAbsoluteBaseQuery,
@@ -9,6 +9,7 @@ import {
   formatDepthsRow,
   formatTargetPrInfo,
 } from "../domain/depths";
+import { DEPTHS_HISTORY_FILE, monthlyHistoryName } from "../domain/depths-history";
 import { summarizeInterventionFrontier } from "../domain/intervention";
 import type { ModeratorRoster, ModeratorRosterSource } from "../domain/moderators";
 import type {
@@ -369,7 +370,12 @@ export async function runExploreDepths(
   if (!options.noHistory) {
     const historyPath = options.historyPath
       ? resolve(process.cwd(), options.historyPath)
-      : resolve(defaultDataDir, "depths-history.jsonl");
+      : resolve(defaultDataDir, DEPTHS_HISTORY_FILE);
+    // 1 ファイルが肥大化しないよう、観測月ごとのファイルへ追記する
+    const monthlyPath = join(
+      dirname(historyPath),
+      monthlyHistoryName(basename(historyPath), snapshot.Timestamp),
+    );
 
     const historyDir = dirname(historyPath);
     if (!existsSync(historyDir)) {
@@ -378,10 +384,10 @@ export async function runExploreDepths(
 
     try {
       const line = `${JSON.stringify(snapshot)}\n`;
-      appendFileSync(historyPath, line, "utf-8");
+      appendFileSync(monthlyPath, line, "utf-8");
     } catch (err: unknown) {
       const message = err instanceof Error ? err.message : String(err);
-      throw new Error(`キュー境界履歴 (JSONL) の保存に失敗しました (${historyPath}): ${message}`);
+      throw new Error(`キュー境界履歴 (JSONL) の保存に失敗しました (${monthlyPath}): ${message}`);
     }
   }
 

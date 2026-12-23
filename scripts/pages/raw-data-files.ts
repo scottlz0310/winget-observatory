@@ -3,6 +3,5 @@ export const RAW_DATA_FILES = [
   "progress-history.csv",
   "latest-progress.json",
   "latest-depths.json",
-  "depths-history.jsonl",
   "forecast-history.jsonl",
 ] as const;

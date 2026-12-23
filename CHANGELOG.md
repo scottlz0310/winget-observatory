@@ -12,6 +12,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - verify-gate の根拠コーパスの再取得と再構成を促す Issue を、四半期ごと（3・6・9・12 月の 1 日）に起票するワークフローを追加した
 - `collect-review-feedback` に集計期間の指定（`--report-since` / `--report-until`）と、差し戻しの有無別の起票→マージ中央値の出力を追加した (#259)
 
+### Changed
+
+- キュー境界の履歴を観測月ごとの `depths-history-YYYY-MM.jsonl` に追記するようにし、Pages での履歴ファイルの公開をやめた。過去の行は削除せず、Dropbox に保持する (#242)
+
 ### Fixed
 
 - モデレーターの事務コマンド（`[Policy] CLA Signed` / `[Policy] Reset Feedback` だけのコメント）を人間介入に数えないようにした。起票直後の PR が初回レビュー扱いになり、初回提出者の初動前線 P50 が急跳ねしていた。`DepthsVersion` は 11。保存済みの初回介入日時は段階的に再計算する (#262)
