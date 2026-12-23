@@ -80,7 +80,8 @@ export function resolveSyncTargets(params: {
   if (scope === "backfill") {
     return direction === "upload"
       ? [DEPTHS_BACKFILL_FILE, DEPTHS_BACKFILL_REPORT_FILE]
-      : [DEPTHS_HISTORY_FILE, ...expectedMonthlyHistoryNames(now)];
+      : // 既存の再構成結果も取得し、CLI が今回の範囲だけを置き換えて書き戻せるようにする
+        [DEPTHS_HISTORY_FILE, ...expectedMonthlyHistoryNames(now), DEPTHS_BACKFILL_FILE];
   }
   const readOnly = direction === "download" && scope !== "feedback" ? [DEPTHS_BACKFILL_FILE] : [];
   return [...resolveTargetFiles(scope), ...resolveMonthlyHistoryTargets(params), ...readOnly];

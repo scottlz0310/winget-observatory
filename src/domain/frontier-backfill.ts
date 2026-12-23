@@ -178,6 +178,17 @@ export function createBackfillSnapshot(params: {
   };
 }
 
+/** 同じリポジトリ・観測時刻の行を今回の結果で置き換え、ほかの行は残して時刻順に返す */
+export function mergeBackfillSnapshots(
+  existing: readonly DepthsSnapshot[],
+  rebuilt: readonly DepthsSnapshot[],
+): DepthsSnapshot[] {
+  const byKey = new Map(
+    [...existing, ...rebuilt].map((s) => [`${s.Repository} ${Date.parse(s.Timestamp)}`, s]),
+  );
+  return [...byKey.values()].sort((a, b) => Date.parse(a.Timestamp) - Date.parse(b.Timestamp));
+}
+
 const SERIES = [
   ["初動前線", extractMainstreamFrontierSamples],
   ["健康的大底", extractHealthyFrontierSamples],
@@ -216,13 +227,15 @@ export function formatBackfillReport(params: {
   from: string;
   to: string;
   rows: number;
+  totalRows: number;
   errors: SeriesError[];
 }): string {
   return [
     "# 前線系列の再構成レポート",
     "",
-    `- 対象期間: ${params.from} 〜 ${params.to}`,
-    `- 再構成した観測: ${params.rows} 件`,
+    `- 今回の処理範囲: ${params.from} 〜 ${params.to}`,
+    `- 今回再構成した観測: ${params.rows} 件（保存ファイル全体: ${params.totalRows} 件）`,
+    "- 下の誤差は今回の処理範囲だけを集計したものです。",
     "",
     "| 系列 | 比較できた観測 | 誤差の中央値（日） | 誤差の最大（日） |",
     "| --- | ---: | ---: | ---: |",

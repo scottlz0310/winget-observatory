@@ -2,7 +2,7 @@ name: Backfill Frontier Series
 
 # 定義の版で欠けている過去区間の前線系列を GitHub から取り直して再構成し、
 # Dropbox App folder (/data/) の depths-backfill.jsonl へ保存する手動ワークフロー。
-# 既存の観測履歴は読むだけで、書き換えない。次回の observe.yml からダッシュボードに反映される。
+# 既存の観測履歴は読むだけで、書き換えない。期間を分けて実行すると、結果は保存済みの行に追加される。次回の observe.yml からダッシュボードに反映される。
 
 on:
   workflow_dispatch:

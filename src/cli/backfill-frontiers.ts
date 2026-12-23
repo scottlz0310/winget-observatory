@@ -1,7 +1,7 @@
 #!/usr/bin/env bun
 // 定義の版で欠けている過去区間の前線系列を GitHub から取り直して再構成する（一度だけ実行する想定）
 
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { buildAuthorMergesQuery, SEARCH_BACKFILL_PRS_QUERY } from "../api/backfill-queries";
 import { GitHubApiClient, parseRepository, resolvePrInterventionWithPaging } from "../api/github";
@@ -19,6 +19,7 @@ import {
   isHealthyAt,
   isOpenAt,
   measureBackfillError,
+  mergeBackfillSnapshots,
   reconstructFrontiers,
 } from "../domain/frontier-backfill";
 import { FIRST_REVIEW_COHORT_WINDOW_DAYS } from "../domain/intervention";
@@ -292,18 +293,21 @@ export async function runBackfill(
     );
   }
 
+  // 期間を分けて実行しても前の区間が消えないよう、今回分だけを置き換える
+  const backfillPath = join(dataDir, DEPTHS_BACKFILL_FILE);
+  const merged = mergeBackfillSnapshots(
+    existsSync(backfillPath) ? parseDepthsHistory(readFileSync(backfillPath, "utf-8")) : [],
+    rebuilt,
+  );
   const report = formatBackfillReport({
     from: new Date(start).toISOString(),
     to: new Date(end).toISOString(),
     rows: rebuilt.length,
+    totalRows: merged.length,
     errors: measureBackfillError(targets, rebuilt),
   });
   mkdirSync(dataDir, { recursive: true });
-  writeFileSync(
-    join(dataDir, DEPTHS_BACKFILL_FILE),
-    rebuilt.map((s) => `${JSON.stringify(s)}\n`).join(""),
-    "utf-8",
-  );
+  writeFileSync(backfillPath, merged.map((s) => `${JSON.stringify(s)}\n`).join(""), "utf-8");
   writeFileSync(join(dataDir, DEPTHS_BACKFILL_REPORT_FILE), report, "utf-8");
   log(report);
   return rebuilt;

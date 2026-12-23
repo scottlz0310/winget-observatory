@@ -99,6 +99,34 @@ describe("backfill-frontiers", () => {
     }
   });
 
+  test("期間を分けて実行しても前の区間を残し、同じ区間の再実行では重複しない", async () => {
+    const dataDir = mkdtempSync(join(tmpdir(), "backfill-split-"));
+    const history = ["2026-11-06T00:00:00Z", "2026-11-07T00:00:00Z"]
+      .map((Timestamp) => `${JSON.stringify({ DepthsVersion: 5, Timestamp, Repository: "o/r" })}\n`)
+      .join("");
+    writeFileSync(join(dataDir, "depths-history.jsonl"), history, "utf-8");
+    const run = (day: string) =>
+      runBackfill(
+        parseArgs(["--repository", "o/r", "--data-dir", dataDir, "--from", day, "--to", day]),
+        mockClient(),
+        () => {},
+        async () => ({ logins: new Set(["moderator"]), source: "moderation-doc" }),
+      );
+    try {
+      for (const day of ["2026-11-06", "2026-11-07", "2026-11-07"]) await run(day);
+      const saved = readFileSync(join(dataDir, "depths-backfill.jsonl"), "utf-8")
+        .trim()
+        .split("\n")
+        .map((line) => JSON.parse(line).Timestamp);
+      expect(saved).toEqual(["2026-11-06T00:00:00.000Z", "2026-11-07T00:00:00.000Z"]);
+      expect(readFileSync(join(dataDir, "depths-backfill-report.md"), "utf-8")).toContain(
+        "今回の処理範囲: 2026-11-07",
+      );
+    } finally {
+      rmSync(dataDir, { recursive: true, force: true });
+    }
+  });
+
   test.each([
     [5000, 0],
     [100, 1],
@@ -123,7 +151,7 @@ describe("backfill-frontiers", () => {
     ["observe", "download", true],
     ["observe", "upload", false],
     ["backfill", "upload", true],
-    ["backfill", "download", false],
+    ["backfill", "download", true],
   ])("再構成ファイルの同期: scope=%s direction=%s → %p", (scope, direction, included) => {
     const targets = resolveSyncTargets({
       scope,
