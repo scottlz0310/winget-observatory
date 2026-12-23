@@ -4,12 +4,14 @@
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import {
+  DEPTHS_HISTORY_FILE,
   expectedMonthlyHistoryNames,
   selectMonthlyHistoryNames,
 } from "../src/domain/depths-history";
+import { DEPTHS_BACKFILL_FILE, DEPTHS_BACKFILL_REPORT_FILE } from "../src/domain/frontier-backfill";
 import { DROPBOX_ROOT, DropboxClient } from "./lib/dropbox";
 
-export type SyncScope = "observe" | "feedback" | "all";
+export type SyncScope = "observe" | "feedback" | "backfill" | "all";
 
 export interface SyncOptions {
   direction: "upload" | "download";
@@ -63,6 +65,27 @@ export function resolveMonthlyHistoryTargets(params: {
     : selectMonthlyHistoryNames(params.localFiles).slice(-1);
 }
 
+/**
+ * 方向まで含めた同期対象を返す。
+ * 再構成ファイルは backfill だけがアップロードし、定期観測は読むだけにする
+ * （定期観測が古いコピーで上書きしないため）。
+ */
+export function resolveSyncTargets(params: {
+  scope: SyncScope;
+  direction: "upload" | "download";
+  localFiles: readonly string[];
+  now: Date;
+}): string[] {
+  const { scope, direction, now } = params;
+  if (scope === "backfill") {
+    return direction === "upload"
+      ? [DEPTHS_BACKFILL_FILE, DEPTHS_BACKFILL_REPORT_FILE]
+      : [DEPTHS_HISTORY_FILE, ...expectedMonthlyHistoryNames(now)];
+  }
+  const readOnly = direction === "download" && scope !== "feedback" ? [DEPTHS_BACKFILL_FILE] : [];
+  return [...resolveTargetFiles(scope), ...resolveMonthlyHistoryTargets(params), ...readOnly];
+}
+
 export function parseArgs(args: string[], cwd: string = process.cwd()): SyncOptions {
   let direction: "upload" | "download" | undefined;
   let dataDir = resolve(cwd, "data");
@@ -90,8 +113,10 @@ export function parseArgs(args: string[], cwd: string = process.cwd()): SyncOpti
       dataDir = resolve(cwd, requireValue(i++, arg));
     } else if (arg === "--scope") {
       const val = requireValue(i++, arg);
-      if (val !== "observe" && val !== "feedback" && val !== "all") {
-        throw new Error(`無効な scope: ${val}（observe, feedback, all のいずれかを指定）`);
+      if (val !== "observe" && val !== "feedback" && val !== "backfill" && val !== "all") {
+        throw new Error(
+          `無効な scope: ${val}（observe, feedback, backfill, all のいずれかを指定）`,
+        );
       }
       scope = val;
     } else if (arg === "--dry-run") {
@@ -156,15 +181,12 @@ export async function downloadMetricsFiles(
 
 async function main(): Promise<void> {
   const options = parseArgs(process.argv.slice(2));
-  const targetFiles = [
-    ...resolveTargetFiles(options.scope),
-    ...resolveMonthlyHistoryTargets({
-      scope: options.scope,
-      direction: options.direction,
-      localFiles: existsSync(options.dataDir) ? readdirSync(options.dataDir) : [],
-      now: new Date(),
-    }),
-  ];
+  const targetFiles = resolveSyncTargets({
+    scope: options.scope,
+    direction: options.direction,
+    localFiles: existsSync(options.dataDir) ? readdirSync(options.dataDir) : [],
+    now: new Date(),
+  });
   console.log(
     `[Dropbox Sync] モード: ${options.direction}, スコープ: ${options.scope}, 対象ディレクトリ: ${options.dataDir}`,
   );

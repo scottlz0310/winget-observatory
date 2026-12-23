@@ -44,6 +44,8 @@ export interface DualAxisSeries extends ChartSeries {
   strokeWidth?: number;
   /** 線の破線パターン（例: "4 2"） */
   strokeDasharray?: string;
+  /** 凡例に出さない（同じ系列の再構成区間など） */
+  hideFromLegend?: boolean;
 }
 
 export interface DualAxisLineChartOptions {
@@ -321,8 +323,9 @@ export function renderDualAxisLineChartSvg(options: DualAxisLineChartOptions): s
     .join("");
 
   // 凡例（上部に2段構成で配置して重複を避ける）
-  const leftS = series.filter((s) => s.axis === "left");
-  const rightS = series.filter((s) => s.axis === "right");
+  const legendSeries = series.filter((s) => !s.hideFromLegend);
+  const leftS = legendSeries.filter((s) => s.axis === "left");
+  const rightS = legendSeries.filter((s) => s.axis === "right");
 
   const renderLegendRow = (items: typeof series, rowY: number, startX: number) => {
     const useCompact = items.length >= 3;

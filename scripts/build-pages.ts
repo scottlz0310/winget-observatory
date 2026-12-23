@@ -10,6 +10,7 @@ import {
   extractMainstreamFrontierSamples,
   parseDepthsHistory,
 } from "../src/domain/forecast";
+import { DEPTHS_BACKFILL_FILE } from "../src/domain/frontier-backfill";
 import { parseCsvRows } from "../src/domain/progress-csv";
 import { initialFrontierObservation } from "../src/domain/queue-frontiers";
 import {
@@ -137,6 +138,21 @@ export function buildDashboard(options: BuildOptions): { htmlPath: string } {
     .map(initialFrontierObservation)
     .filter((entry) => entry !== null);
 
+  const backfillSnapshots = readOptionalParsed(
+    join(dataDir, DEPTHS_BACKFILL_FILE),
+    "再構成した前線系列",
+    parseDepthsHistory,
+    [],
+  );
+  const frontierBackfill =
+    backfillSnapshots.length > 0
+      ? {
+          healthy: extractHealthyFrontierSamples(backfillSnapshots),
+          firstTimer: extractFirstTimerFrontierSamples(backfillSnapshots),
+          mainstream: extractMainstreamFrontierSamples(backfillSnapshots),
+        }
+      : undefined;
+
   const sampleCacheEntries = readOptionalParsed<SampleCacheEntry[]>(
     join(dataDir, "merged-samples.jsonl"),
     "マージ済みサンプルキャッシュ",
@@ -160,6 +176,7 @@ export function buildDashboard(options: BuildOptions): { htmlPath: string } {
     firstTimerFrontierSamples,
     mainstreamFrontierSamples,
     initialFrontierHistory,
+    frontierBackfill,
     firstTimerFastestRanking,
   });
   const htmlPath = join(outputDir, "index.html");

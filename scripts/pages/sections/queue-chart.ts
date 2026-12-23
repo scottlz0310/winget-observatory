@@ -12,6 +12,7 @@ import { DAY_MS, formatJstDateTime } from "../../../src/domain/formatters";
 import type { HistoryRecord } from "../../../src/models/dashboard";
 import type {
   FirstTimerFrontierSample,
+  FrontierBackfillSamples,
   HealthyFrontierSample,
   MainstreamFrontierSample,
 } from "../../../src/models/forecast";
@@ -22,6 +23,8 @@ export interface QueueChartSectionInput {
   healthyFrontierSamples: HealthyFrontierSample[];
   firstTimerFrontierSamples: FirstTimerFrontierSample[];
   mainstreamFrontierSamples: MainstreamFrontierSample[];
+  /** 定義の版で欠けている区間を後から再構成した値 */
+  backfill?: FrontierBackfillSamples;
   isGlobalMode?: boolean;
 }
 
@@ -150,21 +153,53 @@ function buildQueueChartSeries(input: QueueChartSectionInput) {
         }
       : null;
 
+  // 再構成値は実測が始まる前の区間だけを、同じ色の破線で描く
+  const rebuilt = (
+    base: DualAxisSeries | null,
+    samples: ReadonlyArray<{ timestampMs: number; createdMs: number }>,
+  ): DualAxisSeries[] => {
+    if (!base) return [];
+    const firstRecorded = Math.min(...base.points.map((p) => p.x));
+    const points = samples
+      .filter((s) => s.timestampMs < firstRecorded)
+      .map((s) => {
+        const ageDays = (s.timestampMs - s.createdMs) / DAY_MS;
+        return {
+          x: s.timestampMs,
+          y: ageDays,
+          tooltip: `${formatJstDateTime(s.timestampMs)} JST / ${base.label}（再構成）: ${ageDays.toFixed(1)} 日`,
+        };
+      });
+    return points.length > 0
+      ? [{ ...base, points, strokeDasharray: "3 3", hideFromLegend: true }]
+      : [];
+  };
+  const healthyRebuilt = rebuilt(healthySeries, input.backfill?.healthy ?? []);
+  const firstTimerRebuilt = rebuilt(firstTimerSeries, input.backfill?.firstTimer ?? []);
+  const mainstreamRebuilt = rebuilt(mainstreamSeries, input.backfill?.mainstream ?? []);
+
   const allSeries: DualAxisSeries[] = [
     ...baseLeftSeries,
     ...(healthySeries ? [healthySeries] : firstTimerSeries ? [firstTimerSeries] : []),
+    ...(healthySeries ? healthyRebuilt : firstTimerRebuilt),
     ...(mainstreamSeries ? [mainstreamSeries] : []),
+    ...mainstreamRebuilt,
   ];
   const firstTimerOnlySeries: DualAxisSeries[] = [
     ...baseLeftSeries,
     ...(firstTimerSeries ? [firstTimerSeries] : []),
+    ...firstTimerRebuilt,
     ...(mainstreamSeries ? [mainstreamSeries] : []),
+    ...mainstreamRebuilt,
   ];
   const combinedFallbackSeries: DualAxisSeries[] = [
     ...baseLeftSeries,
     ...(healthySeries ? [healthySeries] : []),
+    ...healthyRebuilt,
     ...(firstTimerSeries ? [firstTimerSeries] : []),
+    ...firstTimerRebuilt,
     ...(mainstreamSeries ? [mainstreamSeries] : []),
+    ...mainstreamRebuilt,
   ];
 
   return {
@@ -311,7 +346,7 @@ export function renderQueueChartSection(input: QueueChartSectionInput): string {
   return `<section data-chart-section>
         <h2 class="section-title">📉 待ち件数の推移（キュー推移と待機ラインの統合時系列）</h2>
         <p class="section-note">
-          ${leftAxisDesc}、右軸は各待機ラインの起票経過日数（👀 初動前線・初回提出者 7日介入中央値、参考: ⚓ マージ正常底・全体 ／ 🌱 マージ正常底・初回提出者のみ）です。横軸は観測時刻の実時間比例で、右軸の単発スパイクは上端クリップ（▲）で保護しています（点のホバーで実測値・PR 番号を確認可能）。
+          ${leftAxisDesc}、右軸は各待機ラインの起票経過日数（👀 初動前線・初回提出者 7日介入中央値、参考: ⚓ マージ正常底・全体 ／ 🌱 マージ正常底・初回提出者のみ）です。横軸は観測時刻の実時間比例で、右軸の単発スパイクは上端クリップ（▲）で保護しています（点のホバーで実測値・PR 番号を確認可能）。${input.backfill ? "右軸の破線は、観測定義が異なる過去区間を後から再構成した値です。" : ""}
         </p>
         ${controlsHtml}
         ${chartBodyHtml}

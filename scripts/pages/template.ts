@@ -68,6 +68,7 @@ export function generateDashboardHtml(input: DashboardRenderInput): string {
     firstTimerFrontierSamples = [],
     mainstreamFrontierSamples = [],
     initialFrontierHistory = [],
+    frontierBackfill,
     firstTimerFastestRanking,
   } = input;
 
@@ -109,6 +110,7 @@ export function generateDashboardHtml(input: DashboardRenderInput): string {
     healthyFrontierSamples,
     firstTimerFrontierSamples,
     mainstreamFrontierSamples,
+    backfill: frontierBackfill,
     isGlobalMode,
   });
 

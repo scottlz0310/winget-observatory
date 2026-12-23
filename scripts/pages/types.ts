@@ -4,6 +4,7 @@ import type { FrontierObservation } from "../../src/domain/queue-frontiers";
 import type { DepthsSnapshot } from "../../src/models/depths";
 import type {
   FirstTimerFrontierSample,
+  FrontierBackfillSamples,
   HealthyFrontierSample,
   MainstreamFrontierSample,
 } from "../../src/models/forecast";
@@ -33,5 +34,6 @@ export interface DashboardRenderInput {
   firstTimerFrontierSamples?: FirstTimerFrontierSample[];
   mainstreamFrontierSamples?: MainstreamFrontierSample[];
   initialFrontierHistory?: FrontierObservation[];
+  frontierBackfill?: FrontierBackfillSamples;
   firstTimerFastestRanking?: FirstTimerFastestRanking;
 }
