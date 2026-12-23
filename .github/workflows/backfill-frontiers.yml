@@ -1,0 +1,77 @@
+name: Backfill Frontier Series
+
+# 定義の版で欠けている過去区間の前線系列を GitHub から取り直して再構成し、
+# Dropbox App folder (/data/) の depths-backfill.jsonl へ保存する手動ワークフロー。
+# 既存の観測履歴は読むだけで、書き換えない。期間を分けて実行すると、結果は保存済みの行に追加される。次回の observe.yml からダッシュボードに反映される。
+
+on:
+  workflow_dispatch:
+    inputs:
+      repository:
+        description: "対象リポジトリ (owner/repo)"
+        required: false
+        default: "microsoft/winget-pkgs"
+      from:
+        description: "開始日 (YYYY-MM-DD)。空なら履歴の先頭"
+        required: false
+        default: ""
+      to:
+        description: "終了日 (YYYY-MM-DD)。空なら履歴の末尾"
+        required: false
+        default: ""
+
+concurrency:
+  group: backfill-frontiers
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  backfill:
+    name: Rebuild Frontier Series & Save to Dropbox
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      - name: Setup tools (mise)
+        uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
+        with:
+          version: 2026.12.14
+
+      - name: Install dependencies
+        run: bun install --frozen-lockfile
+
+      - name: Download depths history from Dropbox
+        env:
+          DROPBOX_APP_KEY: ${{ secrets.DROPBOX_APP_KEY }}
+          DROPBOX_APP_SECRET: ${{ secrets.DROPBOX_APP_SECRET }}
+          DROPBOX_REFRESH_TOKEN: ${{ secrets.DROPBOX_REFRESH_TOKEN }}
+        run: bun run scripts/sync-dropbox.ts --direction download --scope backfill
+
+      # GITHUB_TOKEN のレート枠は定期観測と共有するため、CLI 側で残量を残して待機する
+      - name: Run backfill CLI
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          WINGET_REPOSITORY: ${{ inputs.repository || 'microsoft/winget-pkgs' }}
+          FROM_DATE: ${{ inputs.from }}
+          TO_DATE: ${{ inputs.to }}
+        run: |
+          EXTRA_ARGS=()
+          if [ -n "$FROM_DATE" ]; then
+            EXTRA_ARGS+=(--from "$FROM_DATE")
+          fi
+          if [ -n "$TO_DATE" ]; then
+            EXTRA_ARGS+=(--to "$TO_DATE")
+          fi
+          bun run src/cli/backfill-frontiers.ts --repository "$WINGET_REPOSITORY" --data-dir data "${EXTRA_ARGS[@]}"
+          cat data/depths-backfill-report.md >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload backfilled series and report to Dropbox
+        env:
+          DROPBOX_APP_KEY: ${{ secrets.DROPBOX_APP_KEY }}
+          DROPBOX_APP_SECRET: ${{ secrets.DROPBOX_APP_SECRET }}
+          DROPBOX_REFRESH_TOKEN: ${{ secrets.DROPBOX_REFRESH_TOKEN }}
+        run: bun run scripts/sync-dropbox.ts --direction upload --scope backfill

@@ -10,6 +10,7 @@ import {
   extractMainstreamFrontierSamples,
   parseDepthsHistory,
 } from "../src/domain/forecast";
+import { DEPTHS_BACKFILL_FILE } from "../src/domain/frontier-backfill";
 import { parseCsvRows } from "../src/domain/progress-csv";
 import { initialFrontierObservation } from "../src/domain/queue-frontiers";
 import {
@@ -19,6 +20,7 @@ import {
 } from "../src/domain/sample-cache";
 import type { ProgressHistoryRow } from "../src/models/progress";
 import type { SampleCacheEntry } from "../src/models/sample-cache";
+import { resolveDashboardRepository } from "./pages/dashboard-repository";
 import { RAW_DATA_FILES } from "./pages/raw-data-files";
 import { generateDashboardHtml } from "./pages/template";
 import type { BuildOptions, LatestDepths, LatestProgress } from "./pages/types";
@@ -137,6 +139,23 @@ export function buildDashboard(options: BuildOptions): { htmlPath: string } {
     .map(initialFrontierObservation)
     .filter((entry) => entry !== null);
 
+  // 別リポジトリを指定して再構成した行は、表示中の系列につなげない
+  const dashboardRepository = resolveDashboardRepository(rawProgress, depths);
+  const backfillSnapshots = readOptionalParsed(
+    join(dataDir, DEPTHS_BACKFILL_FILE),
+    "再構成した前線系列",
+    parseDepthsHistory,
+    [],
+  ).filter((entry) => entry.Repository === dashboardRepository);
+  const frontierBackfill =
+    backfillSnapshots.length > 0
+      ? {
+          healthy: extractHealthyFrontierSamples(backfillSnapshots),
+          firstTimer: extractFirstTimerFrontierSamples(backfillSnapshots),
+          mainstream: extractMainstreamFrontierSamples(backfillSnapshots),
+        }
+      : undefined;
+
   const sampleCacheEntries = readOptionalParsed<SampleCacheEntry[]>(
     join(dataDir, "merged-samples.jsonl"),
     "マージ済みサンプルキャッシュ",
@@ -160,6 +179,7 @@ export function buildDashboard(options: BuildOptions): { htmlPath: string } {
     firstTimerFrontierSamples,
     mainstreamFrontierSamples,
     initialFrontierHistory,
+    frontierBackfill,
     firstTimerFastestRanking,
   });
   const htmlPath = join(outputDir, "index.html");

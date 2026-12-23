@@ -1,6 +1,6 @@
 // チャート SVG 生成と各セクションを統合してダッシュボード HTML 全文を生成する純粋関数モジュール
 
-import { DEFAULT_REPOSITORY, DEFAULT_TARGET_PR } from "../../src/cli/args";
+import { DEFAULT_TARGET_PR } from "../../src/cli/args";
 import { renderTimelineSvg } from "../../src/domain/chart";
 import {
   calculateDashboardMetrics,
@@ -27,6 +27,7 @@ import {
   calculateQueueFrontiers,
   initialFrontierObservation,
 } from "../../src/domain/queue-frontiers";
+import { resolveDashboardRepository } from "./dashboard-repository";
 import { escapeHtml } from "./formatters";
 import { PROJECT_INFO } from "./project-info";
 import {
@@ -68,11 +69,12 @@ export function generateDashboardHtml(input: DashboardRenderInput): string {
     firstTimerFrontierSamples = [],
     mainstreamFrontierSamples = [],
     initialFrontierHistory = [],
+    frontierBackfill,
     firstTimerFastestRanking,
   } = input;
 
   const updatedJst = progress?.TimestampJst || depths?.TimestampJst || "未観測";
-  const repo = progress?.Repository || depths?.Repository || DEFAULT_REPOSITORY;
+  const repo = resolveDashboardRepository(progress, depths);
   const isGlobalMode = progress?.TargetPr === null;
   const targetPrNum: number | null = isGlobalMode
     ? null
@@ -109,6 +111,7 @@ export function generateDashboardHtml(input: DashboardRenderInput): string {
     healthyFrontierSamples,
     firstTimerFrontierSamples,
     mainstreamFrontierSamples,
+    backfill: frontierBackfill,
     isGlobalMode,
   });
 

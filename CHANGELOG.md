@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- 定義の版で欠けている過去区間の前線系列を GitHub から再構成する CLI と手動ワークフローを追加し、推移チャートに破線で表示するようにした (#266)
 - verify-gate の根拠コーパスの再取得と再構成を促す Issue を、四半期ごと（3・6・9・12 月の 1 日）に起票するワークフローを追加した
 - `collect-review-feedback` に集計期間の指定（`--report-since` / `--report-until`）と、差し戻しの有無別の起票→マージ中央値の出力を追加した (#259)
 

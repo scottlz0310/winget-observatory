@@ -1,0 +1,164 @@
+import { describe, expect, test } from "bun:test";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { resolveSyncTargets } from "../../scripts/sync-dropbox";
+import type { GitHubApiClient } from "../../src/api/github";
+import { createRateGuard, parseArgs, runBackfill } from "../../src/cli/backfill-frontiers";
+
+const label = (name: string) => ({
+  event: "labeled",
+  created_at: "2026-11-01T00:00:00Z",
+  label: { name },
+});
+
+function pr(number: number, createdAt: string, author: string) {
+  return {
+    number,
+    title: `PR ${number}`,
+    url: `https://github.com/o/r/pull/${number}`,
+    createdAt,
+    closedAt: null,
+    mergedAt: null,
+    isDraft: false,
+    author: { __typename: "User", login: author },
+    authorAssociation: "NONE",
+  };
+}
+
+function mockClient() {
+  const prs = [pr(1, "2026-10-01T00:00:00Z", "blocked"), pr(2, "2026-10-02T00:00:00Z", "newbie")];
+  return {
+    getRateLimit: async () => ({ graphql: { limit: 5000, remaining: 5000, resetAt: null } }),
+    getIssueTimeline: async (_repository: string, number: number) => [
+      label("New-Package"),
+      label("Validation-Completed"),
+      ...(number === 1 ? [label("Needs-CLA")] : []),
+    ],
+    graphql: async (query: string, variables?: { query?: string }) => {
+      if (query.includes("SearchBackfillPrs")) {
+        const nodes = variables?.query?.includes("is:open") ? prs : [];
+        return {
+          search: {
+            issueCount: nodes.length,
+            pageInfo: { hasNextPage: false, endCursor: null },
+            nodes,
+          },
+        };
+      }
+      if (query.includes("GetPullRequestInterventionBatch")) {
+        const review = {
+          author: { __typename: "User", login: "moderator" },
+          authorAssociation: "MEMBER",
+          state: "APPROVED",
+          submittedAt: "2026-11-05T00:00:00Z",
+          createdAt: "2026-11-05T00:00:00Z",
+        };
+        return {
+          repository: Object.fromEntries(
+            prs.map((p, i) => [
+              `pr${i}`,
+              { ...p, reviews: { nodes: [review] }, comments: { nodes: [] } },
+            ]),
+          ),
+        };
+      }
+      return { a0: { issueCount: 0, nodes: [] }, a1: { issueCount: 0, nodes: [] } };
+    },
+  } as unknown as GitHubApiClient;
+}
+
+describe("backfill-frontiers", () => {
+  test("履歴の観測時刻ごとに現行定義で再構成し、履歴は書き換えずに別ファイルへ保存する", async () => {
+    const dataDir = mkdtempSync(join(tmpdir(), "backfill-"));
+    const history = `${JSON.stringify({
+      DepthsVersion: 5,
+      Timestamp: "2026-11-06T00:00:00Z",
+      Repository: "o/r",
+    })}\n`;
+    writeFileSync(join(dataDir, "depths-history.jsonl"), history, "utf-8");
+    try {
+      const [rebuilt] = await runBackfill(
+        { repository: "o/r", dataDir },
+        mockClient(),
+        () => {},
+        async () => ({ logins: new Set(["moderator"]), source: "moderation-doc" }),
+      );
+      expect(rebuilt.HealthyBottom[0]?.Number).toBe(2);
+      expect(rebuilt.FirstTimerBottom?.[0]?.Number).toBe(2);
+      expect(rebuilt.FirstReviewFrontier?.CohortCount).toBe(2);
+      expect(readFileSync(join(dataDir, "depths-history.jsonl"), "utf-8")).toBe(history);
+      expect(
+        readFileSync(join(dataDir, "depths-backfill.jsonl"), "utf-8").trim().split("\n"),
+      ).toHaveLength(1);
+      expect(readFileSync(join(dataDir, "depths-backfill-report.md"), "utf-8")).toContain(
+        "初動前線",
+      );
+    } finally {
+      rmSync(dataDir, { recursive: true, force: true });
+    }
+  });
+
+  test("期間を分けて実行しても前の区間を残し、同じ区間の再実行では重複しない", async () => {
+    const dataDir = mkdtempSync(join(tmpdir(), "backfill-split-"));
+    const history = ["2026-11-06T00:00:00Z", "2026-11-07T00:00:00Z"]
+      .map((Timestamp) => `${JSON.stringify({ DepthsVersion: 5, Timestamp, Repository: "o/r" })}\n`)
+      .join("");
+    writeFileSync(join(dataDir, "depths-history.jsonl"), history, "utf-8");
+    const run = (day: string) =>
+      runBackfill(
+        parseArgs(["--repository", "o/r", "--data-dir", dataDir, "--from", day, "--to", day]),
+        mockClient(),
+        () => {},
+        async () => ({ logins: new Set(["moderator"]), source: "moderation-doc" }),
+      );
+    try {
+      for (const day of ["2026-11-06", "2026-11-07", "2026-11-07"]) await run(day);
+      const saved = readFileSync(join(dataDir, "depths-backfill.jsonl"), "utf-8")
+        .trim()
+        .split("\n")
+        .map((line) => JSON.parse(line).Timestamp);
+      expect(saved).toEqual(["2026-11-06T00:00:00.000Z", "2026-11-07T00:00:00.000Z"]);
+      expect(readFileSync(join(dataDir, "depths-backfill-report.md"), "utf-8")).toContain(
+        "今回の処理範囲: 2026-11-07",
+      );
+    } finally {
+      rmSync(dataDir, { recursive: true, force: true });
+    }
+  });
+
+  test.each([
+    [5000, 0],
+    [100, 1],
+  ])("レート残量 %d なら %d 回待機する", async (remaining, waits) => {
+    const slept: number[] = [];
+    const guard = createRateGuard(
+      { getRateLimit: async () => ({ graphql: { limit: 5000, remaining, resetAt: null } }) },
+      () => {},
+      async (ms) => {
+        slept.push(ms);
+      },
+    );
+    await guard();
+    expect(slept).toHaveLength(waits);
+  });
+
+  test.each([["2026/11/06"], ["2026-13-01"]])("不正な日付 %s は拒否する", (value) => {
+    expect(() => parseArgs(["--from", value])).toThrow("--from");
+  });
+
+  test.each<["observe" | "backfill", "upload" | "download", boolean]>([
+    ["observe", "download", true],
+    ["observe", "upload", false],
+    ["backfill", "upload", true],
+    ["backfill", "download", true],
+  ])("再構成ファイルの同期: scope=%s direction=%s → %p", (scope, direction, included) => {
+    const targets = resolveSyncTargets({
+      scope,
+      direction,
+      localFiles: [],
+      now: new Date("2026-12-23T00:00:00Z"),
+    });
+    expect(targets.includes("depths-backfill.jsonl")).toBe(included);
+  });
+});

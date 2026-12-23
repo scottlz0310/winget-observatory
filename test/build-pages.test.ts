@@ -956,3 +956,78 @@ describe("buildDashboard: 過去実績との比較", () => {
     }
   });
 });
+
+describe("buildDashboard: 再構成した前線系列", () => {
+  const snapshot = (timestamp: string, repository = "microsoft/winget-pkgs") =>
+    JSON.stringify({
+      DepthsVersion: CURRENT_DEPTHS_VERSION,
+      Timestamp: timestamp,
+      Repository: repository,
+      HealthyBottom: [{ Number: 1, CreatedAt: "2026-10-01T00:00:00Z" }],
+    });
+
+  test("実測より前の区間だけを破線で描き、凡例は増やさない", () => {
+    const tempDir = mkdtempSync(join(tmpdir(), "winget-obs-backfill-"));
+    const dataDir = join(tempDir, "data");
+    mkdirSync(dataDir, { recursive: true });
+    writeFileSync(
+      join(dataDir, "depths-history.jsonl"),
+      `${snapshot("2026-12-01T00:00:00Z")}\n${snapshot("2026-12-02T00:00:00Z")}\n`,
+    );
+    writeFileSync(
+      join(dataDir, "depths-backfill.jsonl"),
+      `${snapshot("2026-11-10T00:00:00Z")}\n${snapshot("2026-12-02T00:00:00Z")}\n${snapshot("2026-11-11T00:00:00Z", "another/repo")}\n`,
+    );
+    try {
+      const html = readFileSync(
+        buildDashboard({ dataDir, outputDir: join(tempDir, "site") }).htmlPath,
+        "utf-8",
+      );
+      expect(html).toContain("（再構成）");
+      expect(html).toContain('stroke-dasharray="3 3"');
+      expect(html).toContain("2026-11-10 09:00 JST");
+      expect(html).not.toContain("2026-11-11 09:00 JST");
+      expect(html).not.toMatch(/2026-12-02[^<]*（再構成）/);
+    } finally {
+      rmSync(tempDir, { recursive: true, force: true });
+    }
+  });
+
+  test.each([
+    ["microsoft/winget-pkgs", "another/repo", "2026-11-10", "2026-11-11"],
+    ["another/repo", "microsoft/winget-pkgs", "2026-11-11", "2026-11-10"],
+  ])(
+    "進捗 %s・深度 %s のとき、ページの観測対象と同じ破線を描く",
+    (progressRepo, depthsRepo, shown, hidden) => {
+      const tempDir = mkdtempSync(join(tmpdir(), "winget-obs-backfill-repo-"));
+      const dataDir = join(tempDir, "data");
+      mkdirSync(dataDir, { recursive: true });
+      writeFileSync(
+        join(dataDir, "latest-progress.json"),
+        JSON.stringify({ Timestamp: "2026-12-02T00:00:00Z", Repository: progressRepo }),
+      );
+      writeFileSync(
+        join(dataDir, "latest-depths.json"),
+        snapshot("2026-12-02T00:00:00Z", depthsRepo),
+      );
+      writeFileSync(
+        join(dataDir, "depths-history.jsonl"),
+        `${snapshot("2026-12-01T00:00:00Z")}\n${snapshot("2026-12-02T00:00:00Z")}\n`,
+      );
+      writeFileSync(
+        join(dataDir, "depths-backfill.jsonl"),
+        `${snapshot("2026-11-10T00:00:00Z")}\n${snapshot("2026-11-11T00:00:00Z", "another/repo")}\n`,
+      );
+      try {
+        const html = readFileSync(
+          buildDashboard({ dataDir, outputDir: join(tempDir, "site") }).htmlPath,
+          "utf-8",
+        );
+        expect(html).toContain(`${shown} 09:00 JST`);
+        expect(html).not.toContain(`${hidden} 09:00 JST`);
+      } finally {
+        rmSync(tempDir, { recursive: true, force: true });
+      }
+    },
+  );
+});
