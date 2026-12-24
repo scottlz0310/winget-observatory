@@ -87,6 +87,7 @@ describe("buildDashboard: 2×2 マトリクス・主戦場ライン・最速ラ�
       mockClient,
       () => {},
       loadTestModerators,
+      () => {},
     );
 
     try {

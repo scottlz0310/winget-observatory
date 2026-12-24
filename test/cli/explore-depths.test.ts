@@ -102,6 +102,7 @@ describe("CLI: explore-depths", () => {
       updated_at: "2026-11-01T10:00:00Z",
     };
 
+    const warnings: string[] = [];
     const searchQueries: string[] = [];
     const mockClient = {
       getPullRequest: async (_repo: string, prNumber: number): Promise<GitHubPrView> => ({
@@ -148,7 +149,12 @@ describe("CLI: explore-depths", () => {
         mockClient,
         () => {},
         loadTestModerators,
+        (message) => warnings.push(message),
       );
+
+      // 検索の欠落確認に失敗しても観測は続け、失敗したことを履歴に残す
+      expect(snapshot.SearchCrossCheck?.Status).toBe("failed");
+      expect(warnings).toHaveLength(1);
 
       // スナップショットの検証
       expect(snapshot.Repository).toBe("microsoft/winget-pkgs");
@@ -179,6 +185,7 @@ describe("CLI: explore-depths", () => {
       expect(lines.length).toBe(1);
       const savedLine = JSON.parse(lines[0]);
       expect(savedLine.Repository).toBe("microsoft/winget-pkgs");
+      expect(savedLine.SearchCrossCheck.Status).toBe("failed");
     } finally {
       rmSync(tempDir, { recursive: true, force: true });
     }
@@ -279,6 +286,8 @@ describe("CLI: explore-depths", () => {
           asJson: true,
         },
         mockClient,
+        () => {},
+        undefined,
         () => {},
       );
 

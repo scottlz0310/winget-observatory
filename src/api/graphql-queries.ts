@@ -574,3 +574,35 @@ export function buildPullRequestBatchInterventionQuery(numbers: readonly number[
   }
 }`;
 }
+
+/** 検索索引を使わずにオープン PR を起票の古い順で取得する（検索の欠落確認用） */
+export const OPEN_PRS_BY_LABEL_QUERY = `
+query OpenPrsByLabel($owner: String!, $name: String!, $labels: [String!], $after: String) {
+  repository(owner: $owner, name: $name) {
+    pullRequests(
+      states: OPEN
+      labels: $labels
+      orderBy: { field: CREATED_AT, direction: ASC }
+      first: 100
+      after: $after
+    ) {
+      pageInfo {
+        hasNextPage
+        endCursor
+      }
+      nodes {
+        number
+        url
+        createdAt
+        updatedAt
+        isDraft
+        labels(first: 100) {
+          nodes {
+            name
+          }
+        }
+      }
+    }
+  }
+}
+`;

@@ -955,6 +955,7 @@ describe("CLI: explore-depths の未レビュー前線・介入済み前線（fe
           loaderRepositories.push(repository);
           return { logins: rosterLogins, source: "moderation-doc" };
         },
+        () => {},
       );
 
       expect(snapshot.DepthsVersion).toBe(CURRENT_DEPTHS_VERSION);
