@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- 定期観測で、検索に出ない健康な PR を検知するようにした。健康的大底を検索を使わない PR 一覧と突き合わせ、欠けている番号を警告と観測データ（`SearchCrossCheck`）に残す (#276)
+
 ## [0.18.0] - 2026-12-24
 
 ### Added

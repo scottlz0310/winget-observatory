@@ -46,6 +46,7 @@ import {
   MAINSTREAM_SEARCH_PAGE_SIZE,
 } from "./depths-mainstream-collector";
 import { loadModeratorRoster } from "./depths-moderator-roster";
+import { crossCheckHealthyBottom } from "./depths-search-cross-check";
 
 export type {
   BottomPairResult,
@@ -160,6 +161,7 @@ export async function runExploreDepths(
     client: GitHubApiClient,
     repository: string,
   ) => Promise<ModeratorRoster> = loadModeratorRoster,
+  warn: (message: string) => void = console.warn,
 ): Promise<DepthsSnapshot> {
   const hasTarget = options.targetPr > 0 && !options.noTargetPr;
   let targetInfo: TargetPrInfo | null = null;
@@ -189,6 +191,8 @@ export async function runExploreDepths(
   const healthyBase = buildHealthyBaseQuery(options.repository);
   const mergedCountCache = new Map<string, number>();
 
+  const searchedAt = options.now ?? new Date();
+
   // 1. マージ正常底（健康的大底）＋ 初回提出者の底を GraphQL で同時取得
   const { healthyBottom, firstTimerBottom, firstTimerBottomTruncated } = await fetchHealthyBottoms(
     client,
@@ -197,6 +201,16 @@ export async function runExploreDepths(
     FIRST_TIMER_MAX_NODES,
     mergedCountCache,
   );
+
+  // 1B. 検索に出ない健康な PR が先頭付近に無いか、検索を使わない一覧と突き合わせる (#276)
+  const searchCrossCheck = await crossCheckHealthyBottom({
+    client,
+    repository: options.repository,
+    healthyBottom,
+    limit: BOTTOM_LIST_LIMIT,
+    searchedAt,
+    warn,
+  });
 
   // 2. 真の大底（Absolute Bottom）
   const absoluteBase = buildAbsoluteBaseQuery(options.repository);
@@ -348,6 +362,7 @@ export async function runExploreDepths(
     repository: options.repository,
     targetPr: targetInfo,
     healthyBottom,
+    searchCrossCheck,
     absoluteBottom,
     firstTimerBottom,
     firstTimerBottomTruncated,

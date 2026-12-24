@@ -81,6 +81,7 @@ bun run explore:depths --output-path "data/latest-depths.json"
 - **② 最終マージ（FIFO 完了）**
   - **マージ前線（直近マージ実績 / Recent Merged）**: `progress.Samples` に基づく直近マージ採用サンプルの通算所要日数中央値・起票日時中央値および最新マージ一覧（全体・初回提出者のみ一括切替）
   - **マージ正常底（健康的大底 / Healthy Bottom）**: 手直しコミット込みで CI・検証通過済みの最古健康 PR（起票日時順 TOP 30。初回提出者限定 `FirstTimerBottom` とトグル切替可能）
+  - **検索の欠落確認**: 健康的大底を、検索を使わない PR 一覧の古い側 30 件と突き合わせる。検索に出ない健康な PR は警告し、`SearchCrossCheck` に記録する（更新から 30 分以内の PR は検索への反映待ちとして分ける。確認できなかった場合は `Status` が `failed` / `truncated` になる）
 - **例外・特殊境界**
   - **真の大底 (Absolute Bottom)**: 状態やエラーを問わず、未クローズの New-Package で最も古い PR
   - **特急レーン・追い越し (Express Lane)**: 基準 PR 起票日以降に起票され、すでにマージされた PR

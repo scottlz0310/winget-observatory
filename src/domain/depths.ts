@@ -6,6 +6,7 @@ import type {
   GitHubSearchItem,
   GraphQLPrNode,
   PrInterventionSummary,
+  SearchCrossCheck,
   TargetPrInfo,
 } from "../models/depths";
 
@@ -229,6 +230,7 @@ export function createDepthsSnapshot(params: {
   repository: string;
   targetPr: TargetPrInfo | null;
   healthyBottom: DepthsRow[];
+  searchCrossCheck?: SearchCrossCheck;
   absoluteBottom: DepthsRow[];
   firstTimerBottom?: DepthsRow[];
   firstTimerBottomTruncated?: boolean;
@@ -249,6 +251,7 @@ export function createDepthsSnapshot(params: {
     Repository: params.repository,
     TargetPr: params.targetPr,
     HealthyBottom: params.healthyBottom,
+    ...(params.searchCrossCheck ? { SearchCrossCheck: params.searchCrossCheck } : {}),
     AbsoluteBottom: params.absoluteBottom,
     ...(params.firstTimerBottom ? { FirstTimerBottom: params.firstTimerBottom } : {}),
     ...(params.firstTimerBottomTruncated ? { FirstTimerBottomTruncated: true } : {}),

@@ -252,6 +252,28 @@ export interface DepthsRow {
   Intervention?: PrInterventionSummary;
 }
 
+export interface SearchCrossCheckItem {
+  Number: number;
+  Url: string;
+  CreatedAt: string;
+  UpdatedAt: string;
+}
+
+/**
+ * 検索で得た健康的大底と、検索を使わない一覧との突き合わせ結果。
+ * 欠落なしは `Status: "complete"` かつ `Missing` が空の場合だけ
+ */
+export interface SearchCrossCheck {
+  /** complete: 確認完了 / truncated: 走査上限で打ち切り / failed: 一覧の取得に失敗 */
+  Status: "complete" | "truncated" | "failed";
+  /** 一覧から集めた健康な PR の件数 */
+  CheckedCount: number;
+  /** 検索に出なかった健康な PR */
+  Missing: SearchCrossCheckItem[];
+  /** 検索に無いが、更新直後で索引への反映待ちとみなした PR */
+  RecentlyUpdated: SearchCrossCheckItem[];
+}
+
 /**
  * キュー境界探索のスナップショット（JSON / JSONL 永続化用）
  */
@@ -275,6 +297,8 @@ export interface DepthsSnapshot {
   Repository: string;
   TargetPr: TargetPrInfo | null;
   HealthyBottom: DepthsRow[];
+  /** HealthyBottom の検索に欠落が無いかの確認結果（旧データ互換のためオプショナル） */
+  SearchCrossCheck?: SearchCrossCheck;
   AbsoluteBottom: DepthsRow[];
   /** @deprecated v6 で廃止（旧履歴互換用） */
   SingleCommitBottom?: DepthsRow[];
