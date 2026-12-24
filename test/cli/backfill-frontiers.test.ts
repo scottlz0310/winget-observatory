@@ -212,20 +212,25 @@ describe("backfill-frontiers", () => {
     return client;
   }
 
-  async function runWith(client: GitHubApiClient) {
+  async function runWith(client: GitHubApiClient, saved?: string) {
     const dataDir = mkdtempSync(join(tmpdir(), "backfill-unresolved-"));
     writeFileSync(
       join(dataDir, "depths-history.jsonl"),
       `${JSON.stringify({ DepthsVersion: 5, Timestamp: "2026-11-06T00:00:00Z", Repository: "o/r" })}\n`,
       "utf-8",
     );
+    const backfillPath = join(dataDir, "depths-backfill.jsonl");
+    if (saved) writeFileSync(backfillPath, saved, "utf-8");
     try {
       const [rebuilt] = await runBackfill(
         { repository: "o/r", dataDir },
         client,
         () => {},
         async () => ({ logins: new Set(["moderator"]), source: "moderation-doc" }),
-      );
+      ).catch((err: unknown) => {
+        if (saved) expect(readFileSync(backfillPath, "utf-8")).toBe(saved);
+        throw err;
+      });
       return { rebuilt, report: readFileSync(join(dataDir, "depths-backfill-report.md"), "utf-8") };
     } finally {
       rmSync(dataDir, { recursive: true, force: true });
@@ -243,8 +248,31 @@ describe("backfill-frontiers", () => {
     ["権限エラー", (index) => [{ type: "FORBIDDEN", path: ["nodes", index] }]],
     ["別の種類との混在", (index) => [notFound(index), { type: "INTERNAL" }]],
     ["位置のない NOT_FOUND", () => [{ type: "NOT_FOUND" }]],
-  ])("ID の解決失敗以外（%s）は中断する", async (_name, errorsAt) => {
-    await expect(runWith(failingClient(errorsAt))).rejects.toThrow("failed");
+    ["入れ子の位置", (index) => [{ type: "NOT_FOUND", path: ["nodes", index, "timelineItems"] }]],
+    ["範囲外の位置", () => [notFound(100)]],
+    ["負の位置", () => [notFound(-1)]],
+    ["整数でない位置", () => [notFound(0.5)]],
+  ])("ID の解決失敗以外（%s）は保存済みの結果を残して中断する", async (_name, errorsAt) => {
+    const saved = `${JSON.stringify({ Timestamp: "2026-11-06T00:00:00.000Z", Repository: "o/r" })}\n`;
+    await expect(runWith(failingClient(errorsAt), saved)).rejects.toThrow("failed");
+  });
+
+  test("すべての PR が ID で取得できなければ、保存済みの結果を残して中断する", async () => {
+    const client = mockClient();
+    const graphql = client.graphql.bind(client);
+    client.graphql = (async (query: string, variables?: Record<string, unknown>) => {
+      const ids = variables?.ids as string[] | undefined;
+      if (ids) {
+        throw new GitHubGraphQLError(
+          "failed",
+          200,
+          ids.map((_, i) => notFound(i)),
+        );
+      }
+      return graphql(query, variables);
+    }) as GitHubApiClient["graphql"];
+    const saved = `${JSON.stringify({ Timestamp: "2026-11-06T00:00:00.000Z", Repository: "o/r" })}\n`;
+    await expect(runWith(client, saved)).rejects.toThrow("すべて ID で取得できません");
   });
 
   test("期間を分けて実行しても前の区間を残し、同じ区間の再実行では重複しない", async () => {

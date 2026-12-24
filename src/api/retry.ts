@@ -189,8 +189,9 @@ export function getUnresolvedNodeIndexes(err: unknown): Set<number> | null {
   if (!(err instanceof GitHubGraphQLError) || err.errors.length === 0) return null;
   const indexes = new Set<number>();
   for (const { type, path } of err.errors) {
-    const [field, index] = path ?? [];
-    if (type !== "NOT_FOUND" || field !== "nodes" || typeof index !== "number") return null;
+    const [field, index, ...nested] = path ?? [];
+    if (type !== "NOT_FOUND" || field !== "nodes" || nested.length > 0) return null;
+    if (typeof index !== "number" || !Number.isInteger(index) || index < 0) return null;
     indexes.add(index);
   }
   return indexes;

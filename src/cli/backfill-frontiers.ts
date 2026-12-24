@@ -197,7 +197,8 @@ async function attachStateEvents(
         break;
       } catch (err: unknown) {
         const missing = getUnresolvedNodeIndexes(err);
-        if (!missing) throw err;
+        // 範囲外の位置を許すと chunk が縮まず、同じ問い合わせが続く
+        if (!missing || [...missing].some((index) => index >= chunk.length)) throw err;
         unresolved.push(...chunk.filter((_, index) => missing.has(index)).map((pr) => pr.number));
         chunk = chunk.filter((_, index) => !missing.has(index));
       }
@@ -210,6 +211,10 @@ async function attachStateEvents(
       }
       prs.push({ ...pr, stateEvents: events.nodes });
     });
+  }
+  // 空の系列で保存済みの再構成結果を置き換えない
+  if (found.length > 0 && prs.length === 0) {
+    throw new Error(`検索で見つかった PR ${found.length} 件をすべて ID で取得できませんでした`);
   }
   return { prs, unresolved };
 }
