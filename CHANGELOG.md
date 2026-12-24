@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.19.0] - 2026-12-24
+
 ### Added
 
 - 定期観測で、検索に出ない健康な PR を検知するようにした。健康的大底を検索を使わない PR 一覧と突き合わせ、欠けている番号を警告と観測データ（`SearchCrossCheck`）に残す (#276)
@@ -555,7 +557,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - Renovate 設定（`renovate.json`）
   - リポジトリドキュメント（`README.md`）
 
-[Unreleased]: https://github.com/scottlz0310/winget-observatory/compare/v0.18.0...HEAD
+[Unreleased]: https://github.com/scottlz0310/winget-observatory/compare/v0.19.0...HEAD
+[0.19.0]: https://github.com/scottlz0310/winget-observatory/compare/v0.18.0...v0.19.0
 [0.18.0]: https://github.com/scottlz0310/winget-observatory/compare/v0.17.0...v0.18.0
 [0.17.0]: https://github.com/scottlz0310/winget-observatory/compare/v0.16.0...v0.17.0
 [0.16.0]: https://github.com/scottlz0310/winget-observatory/compare/v0.15.0...v0.16.0
