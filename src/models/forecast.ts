@@ -105,10 +105,3 @@ export interface LifetimeForecast {
   /** 観測時点から 75%点の予想日までの日数。超過済みなら 0。不明なら null */
   p75EtaDays: number | null;
 }
-
-/** 定義の版で欠けている区間を後から再構成した前線系列 */
-export interface FrontierBackfillSamples {
-  healthy: HealthyFrontierSample[];
-  firstTimer: FirstTimerFrontierSample[];
-  mainstream: MainstreamFrontierSample[];
-}
