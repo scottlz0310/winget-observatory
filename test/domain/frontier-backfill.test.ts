@@ -20,6 +20,7 @@ const pr: BackfillPr = {
   isDraft: false,
   author: "alice",
   authorAssociation: "NONE",
+  timelineTotal: 10,
   stateEvents: [],
 };
 const closed = (createdAt: string) => ({ __typename: "ClosedEvent" as const, createdAt });
@@ -89,6 +90,27 @@ describe("過去時点の復元", () => {
     ],
   ])("健康判定: %s", (_name, events, expected) => {
     expect(isHealthyAt(pr, events, at)).toBe(expected);
+  });
+
+  const readyAt = (created_at: string) => [
+    { event: "labeled", created_at, label: { name: "New-Package" } },
+    { event: "labeled", created_at, label: { name: "Validation-Completed" } },
+  ];
+  const later = { event: "labeled", created_at: "2026-11-11T00:00:00Z", label: { name: "x" } };
+
+  test.each([
+    ["上限以内は最後のイベントより後も判定する", 10000, readyAt("2026-11-02T00:00:00Z"), true],
+    ["上限超は最後のイベントより後を判定しない", 10001, readyAt("2026-11-02T00:00:00Z"), false],
+    [
+      "上限超でも後にイベントがあれば判定する",
+      10001,
+      [...readyAt("2026-11-02T00:00:00Z"), later],
+      true,
+    ],
+    ["上限超でも最後のイベントの時刻は判定する", 10001, readyAt("2026-11-10T00:00:00Z"), true],
+    ["上限超でイベントが読めなければ判定しない", 10001, [], false],
+  ])("巨大な timeline の健康判定: %s", (_name, timelineTotal, events, expected) => {
+    expect(isHealthyAt({ ...pr, timelineTotal }, events, at)).toBe(expected);
   });
 
   test.each([

@@ -23,7 +23,7 @@ function pr(number: number, createdAt: string, author: string) {
     isDraft: false,
     author: { __typename: "User", login: author },
     authorAssociation: "NONE",
-    timelineItems: { pageInfo: { hasNextPage: false }, nodes: [] as object[] },
+    timelineItems: { totalCount: 10, pageInfo: { hasNextPage: false }, nodes: [] as object[] },
   };
 }
 
@@ -71,7 +71,8 @@ function mockClient(extra: ReturnType<typeof pr>[] = []) {
           ),
         };
       }
-      return { a0: { issueCount: 0, nodes: [] }, a1: { issueCount: 0, nodes: [] } };
+      const none = { issueCount: 0, nodes: [] };
+      return { a0: none, a1: none, a2: none };
     },
   } as unknown as GitHubApiClient;
 }
@@ -131,6 +132,38 @@ describe("backfill-frontiers", () => {
       rmSync(dataDir, { recursive: true, force: true });
     }
   });
+
+  test.each([
+    [2000, 3, false],
+    [2001, 3, true],
+    [10000, 3, true],
+    [10001, 2, true],
+  ])(
+    "timeline が %i 件の最古 PR があると、健康的大底は #%i になる（レポート掲載: %p）",
+    async (total, head, reported) => {
+      const dataDir = mkdtempSync(join(tmpdir(), "backfill-large-"));
+      writeFileSync(
+        join(dataDir, "depths-history.jsonl"),
+        `${JSON.stringify({ DepthsVersion: 5, Timestamp: "2026-11-06T00:00:00Z", Repository: "o/r" })}\n`,
+        "utf-8",
+      );
+      const large = pr(3, "2026-09-01T00:00:00Z", "churner");
+      large.timelineItems.totalCount = total;
+      try {
+        const [rebuilt] = await runBackfill(
+          { repository: "o/r", dataDir },
+          mockClient([large]),
+          () => {},
+          async () => ({ logins: new Set(["moderator"]), source: "moderation-doc" }),
+        );
+        expect(rebuilt.HealthyBottom[0]?.Number).toBe(head);
+        const report = readFileSync(join(dataDir, "depths-backfill-report.md"), "utf-8");
+        expect(report.includes(`| #3 | ${total} |`)).toBe(reported);
+      } finally {
+        rmSync(dataDir, { recursive: true, force: true });
+      }
+    },
+  );
 
   test("close / reopen の履歴を取り切れない PR があれば中断する", async () => {
     const dataDir = mkdtempSync(join(tmpdir(), "backfill-overflow-"));

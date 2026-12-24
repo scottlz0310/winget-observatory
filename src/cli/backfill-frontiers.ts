@@ -25,6 +25,7 @@ import {
   measureBackfillError,
   mergeBackfillSnapshots,
   reconstructFrontiers,
+  TIMELINE_WARN_EVENTS,
 } from "../domain/frontier-backfill";
 import { FIRST_REVIEW_COHORT_WINDOW_DAYS } from "../domain/intervention";
 import type { DepthsSnapshot, PrInterventionInput } from "../models/depths";
@@ -96,7 +97,7 @@ export function createRateGuard(
   };
 }
 
-type FoundPr = Omit<BackfillPr, "stateEvents"> & { id: string };
+type FoundPr = Omit<BackfillPr, "stateEvents" | "timelineTotal"> & { id: string };
 
 interface SearchResponse {
   search: {
@@ -175,6 +176,7 @@ async function attachStateEvents(
     const { nodes } = await client.graphql<{
       nodes: Array<{
         timelineItems: {
+          totalCount: number;
           pageInfo: { hasNextPage: boolean };
           nodes: BackfillPr["stateEvents"];
         };
@@ -186,7 +188,7 @@ async function attachStateEvents(
       if (events.pageInfo.hasNextPage) {
         throw new Error(`PR #${pr.number} の close / reopen 履歴が 100 件を超えています`);
       }
-      prs.push({ ...pr, stateEvents: events.nodes });
+      prs.push({ ...pr, timelineTotal: events.totalCount, stateEvents: events.nodes });
     });
   }
   return prs;
@@ -266,6 +268,10 @@ export async function runBackfill(
   log(`対象 PR: ${sorted.length} 件 / 観測: ${targets.length} 件`);
   const prs = await attachStateEvents(client, guard, sorted);
   log(`close / reopen 履歴の取得: ${prs.length} 件`);
+  const largeTimelines = prs.filter((pr) => pr.timelineTotal > TIMELINE_WARN_EVENTS);
+  for (const pr of largeTimelines) {
+    log(`警告: PR #${pr.number} の timeline が ${pr.timelineTotal} 件あります`);
+  }
 
   // 2. レビュー・コメント
   const cohortPrs = prs.filter((pr) => times.some((at) => isCohortCandidateAt(pr, at)));
@@ -343,6 +349,7 @@ export async function runBackfill(
     rows: rebuilt.length,
     totalRows: merged.length,
     errors: measureBackfillError(targets, rebuilt),
+    largeTimelines,
   });
   mkdirSync(dataDir, { recursive: true });
   writeFileSync(backfillPath, merged.map((s) => `${JSON.stringify(s)}\n`).join(""), "utf-8");

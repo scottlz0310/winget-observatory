@@ -25,6 +25,14 @@ import { simulateReadySince } from "./timeline";
 export const DEPTHS_BACKFILL_FILE = "depths-backfill.jsonl";
 export const DEPTHS_BACKFILL_REPORT_FILE = "depths-backfill-report.md";
 
+/** これを超える timeline は異常として報告する（観測した通常の PR の最大は 651 件） */
+export const TIMELINE_WARN_EVENTS = 2000;
+/**
+ * これを超える timeline は、GitHub がトークンによって新しいイベントを欠いて返すことがある (#270)。
+ * 欠けは件数の表示にも現れないため、読めた最後のイベントより後の時刻は判定に使わない。
+ */
+export const TIMELINE_LIMIT_EVENTS = 10000;
+
 export interface BackfillPr {
   number: number;
   title: string;
@@ -35,6 +43,8 @@ export interface BackfillPr {
   author: string | null;
   authorType?: string;
   authorAssociation?: string;
+  /** timeline の全イベント数 */
+  timelineTotal: number;
   /** close / reopen の履歴（古い順） */
   stateEvents: ReadonlyArray<{ __typename: "ClosedEvent" | "ReopenedEvent"; createdAt: string }>;
 }
@@ -113,6 +123,13 @@ export function isHealthyAt(
   events: ProgressTimelineEvent[],
   atMs: number,
 ): boolean {
+  // 欠けている区間は判定不能とし、健康とは扱わない
+  if (
+    pr.timelineTotal > TIMELINE_LIMIT_EVENTS &&
+    atMs > Math.max(...events.map((e) => Date.parse(e.created_at)))
+  ) {
+    return false;
+  }
   return isOpenAt(pr, atMs) && simulateReadySince(events, pr.isDraft, new Date(atMs)) !== null;
 }
 
@@ -234,7 +251,12 @@ export function formatBackfillReport(params: {
   rows: number;
   totalRows: number;
   errors: SeriesError[];
+  largeTimelines: ReadonlyArray<Pick<BackfillPr, "number" | "timelineTotal">>;
 }): string {
+  const warnings = params.largeTimelines.map((pr) => {
+    const excluded = pr.timelineTotal > TIMELINE_LIMIT_EVENTS;
+    return `| #${pr.number} | ${pr.timelineTotal} | ${excluded ? "読めた最後のラベル変更より後は判定不能" : "警告のみ"} |`;
+  });
   return [
     "# 前線系列の再構成レポート",
     "",
@@ -248,5 +270,15 @@ export function formatBackfillReport(params: {
       (e) => `| ${e.series} | ${e.count} | ${e.medianDays ?? "-"} | ${e.maxDays ?? "-"} |`,
     ),
     "",
+    ...(warnings.length > 0
+      ? [
+          `## timeline が ${TIMELINE_WARN_EVENTS} 件を超える PR`,
+          "",
+          "| PR | timeline 件数 | 扱い |",
+          "| --- | ---: | --- |",
+          ...warnings,
+          "",
+        ]
+      : []),
   ].join("\n");
 }
