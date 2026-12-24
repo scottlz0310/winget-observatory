@@ -35,7 +35,6 @@ query BackfillStateEvents($ids: [ID!]!) {
     ... on PullRequest {
       number
       timelineItems(first: 100, itemTypes: [CLOSED_EVENT, REOPENED_EVENT]) {
-        totalCount
         pageInfo {
           hasNextPage
         }
@@ -48,6 +47,22 @@ query BackfillStateEvents($ids: [ID!]!) {
             createdAt
           }
         }
+      }
+    }
+  }
+}
+`;
+
+/**
+ * timeline の全件数。まとめて取得すると GITHUB_TOKEN では GitHub の資源上限を超えるため、
+ * 底の候補として調べる PR だけ 1 件ずつ取得する
+ */
+export const BACKFILL_TIMELINE_TOTAL_QUERY = `
+query BackfillTimelineTotal($owner: String!, $name: String!, $number: Int!) {
+  repository(owner: $owner, name: $name) {
+    pullRequest(number: $number) {
+      timelineItems(first: 1) {
+        totalCount
       }
     }
   }

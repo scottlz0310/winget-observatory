@@ -5,6 +5,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import {
   BACKFILL_STATE_EVENTS_QUERY,
+  BACKFILL_TIMELINE_TOTAL_QUERY,
   buildAuthorMergesQuery,
   SEARCH_BACKFILL_PRS_QUERY,
 } from "../api/backfill-queries";
@@ -14,6 +15,7 @@ import { DAY_MS } from "../domain/formatters";
 import {
   type AuthorMergeHistory,
   type BackfillPr,
+  type BackfillTimeline,
   createBackfillSnapshot,
   DEPTHS_BACKFILL_FILE,
   DEPTHS_BACKFILL_REPORT_FILE,
@@ -29,7 +31,6 @@ import {
 } from "../domain/frontier-backfill";
 import { FIRST_REVIEW_COHORT_WINDOW_DAYS } from "../domain/intervention";
 import type { DepthsSnapshot, PrInterventionInput } from "../models/depths";
-import type { ProgressTimelineEvent } from "../models/progress";
 import { DEFAULT_REPOSITORY, readOptionValue, resolveDefaultDataDir } from "./args";
 import { listDepthsHistoryPaths } from "./depths-history-io";
 import {
@@ -176,7 +177,6 @@ async function attachStateEvents(
     const { nodes } = await client.graphql<{
       nodes: Array<{
         timelineItems: {
-          totalCount: number;
           pageInfo: { hasNextPage: boolean };
           nodes: BackfillPr["stateEvents"];
         };
@@ -188,10 +188,24 @@ async function attachStateEvents(
       if (events.pageInfo.hasNextPage) {
         throw new Error(`PR #${pr.number} の close / reopen 履歴が 100 件を超えています`);
       }
-      prs.push({ ...pr, timelineTotal: events.totalCount, stateEvents: events.nodes });
+      prs.push({ ...pr, stateEvents: events.nodes });
     });
   }
   return prs;
+}
+
+async function fetchTimeline(
+  client: GitHubApiClient,
+  repository: string,
+  number: number,
+): Promise<BackfillTimeline> {
+  const { owner, name } = parseRepository(repository);
+  const data = await client.graphql<{
+    repository: { pullRequest: { timelineItems: { totalCount: number } } | null } | null;
+  }>(BACKFILL_TIMELINE_TOTAL_QUERY, { owner, name, number });
+  const total = data.repository?.pullRequest?.timelineItems.totalCount;
+  if (total === undefined) throw new Error(`PR #${number} の timeline 件数を取得できませんでした`);
+  return { total, events: await client.getIssueTimeline(repository, number) };
 }
 
 async function fetchAuthorHistories(
@@ -268,10 +282,6 @@ export async function runBackfill(
   log(`対象 PR: ${sorted.length} 件 / 観測: ${targets.length} 件`);
   const prs = await attachStateEvents(client, guard, sorted);
   log(`close / reopen 履歴の取得: ${prs.length} 件`);
-  const largeTimelines = prs.filter((pr) => pr.timelineTotal > TIMELINE_WARN_EVENTS);
-  for (const pr of largeTimelines) {
-    log(`警告: PR #${pr.number} の timeline が ${pr.timelineTotal} 件あります`);
-  }
 
   // 2. レビュー・コメント
   const cohortPrs = prs.filter((pr) => times.some((at) => isCohortCandidateAt(pr, at)));
@@ -304,7 +314,7 @@ export async function runBackfill(
   log(`作者の実績取得: ${histories.size} 人`);
 
   // 4. 観測時刻ごとに再構成
-  const timelines = new Map<number, ProgressTimelineEvent[]>();
+  const timelines = new Map<number, BackfillTimeline>();
   const rebuilt: DepthsSnapshot[] = [];
   for (const atMs of times) {
     let healthyHead: BackfillPr | null = null;
@@ -315,13 +325,16 @@ export async function runBackfill(
       if (!isOpenAt(pr, atMs)) continue;
       const firstTimer = isFirstTimerAt(pr, histories.get(pr.author ?? ""), atMs);
       if (healthyHead && !firstTimer) continue;
-      let events = timelines.get(pr.number);
-      if (!events) {
+      let timeline = timelines.get(pr.number);
+      if (!timeline) {
         await guard();
-        events = await client.getIssueTimeline(repository, pr.number);
-        timelines.set(pr.number, events);
+        timeline = await fetchTimeline(client, repository, pr.number);
+        timelines.set(pr.number, timeline);
+        if (timeline.total > TIMELINE_WARN_EVENTS) {
+          log(`警告: PR #${pr.number} の timeline が ${timeline.total} 件あります`);
+        }
       }
-      if (!isHealthyAt(pr, events, atMs)) continue;
+      if (!isHealthyAt(pr, timeline, atMs)) continue;
       healthyHead ??= pr;
       if (firstTimer) firstTimerHead ??= pr;
     }
@@ -349,7 +362,9 @@ export async function runBackfill(
     rows: rebuilt.length,
     totalRows: merged.length,
     errors: measureBackfillError(targets, rebuilt),
-    largeTimelines,
+    largeTimelines: [...timelines]
+      .filter(([, t]) => t.total > TIMELINE_WARN_EVENTS)
+      .map(([number, t]) => ({ number, total: t.total })),
   });
   mkdirSync(dataDir, { recursive: true });
   writeFileSync(backfillPath, merged.map((s) => `${JSON.stringify(s)}\n`).join(""), "utf-8");
