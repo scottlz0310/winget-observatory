@@ -4,6 +4,7 @@ import {
   isCohortCandidateAt,
   isFirstTimerAt,
   isHealthyAt,
+  isOpenAt,
   measureBackfillError,
   truncateInterventionInput,
 } from "../../src/domain/frontier-backfill";
@@ -15,12 +16,14 @@ const pr: BackfillPr = {
   title: "t",
   url: "u",
   createdAt: "2026-11-01T00:00:00Z",
-  closedAt: null,
   mergedAt: null,
   isDraft: false,
   author: "alice",
   authorAssociation: "NONE",
+  stateEvents: [],
 };
+const closed = (createdAt: string) => ({ __typename: "ClosedEvent" as const, createdAt });
+const reopened = (createdAt: string) => ({ __typename: "ReopenedEvent" as const, createdAt });
 const labeled = (name: string, date: string) => ({
   event: "labeled",
   created_at: date,
@@ -35,11 +38,40 @@ describe("過去時点の復元", () => {
   test.each([
     ["オープン中", {}, true],
     ["T より後に起票", { createdAt: "2026-11-11T00:00:00Z" }, false],
-    ["T より前に未マージでクローズ", { closedAt: "2026-11-09T00:00:00Z" }, false],
-    ["窓内にマージ", { closedAt: "2026-11-09T00:00:00Z", mergedAt: "2026-11-09T00:00:00Z" }, true],
-    ["T より後にクローズ", { closedAt: "2026-11-11T00:00:00Z" }, true],
+    ["T より前に未マージでクローズ", { stateEvents: [closed("2026-11-09T00:00:00Z")] }, false],
+    [
+      "窓内にマージ",
+      { stateEvents: [closed("2026-11-09T00:00:00Z")], mergedAt: "2026-11-09T00:00:00Z" },
+      true,
+    ],
+    ["T より後にクローズ", { stateEvents: [closed("2026-11-11T00:00:00Z")] }, true],
+    [
+      "T の時点ではクローズ中で、後から reopen",
+      { stateEvents: [closed("2026-11-05T00:00:00Z"), reopened("2026-11-20T00:00:00Z")] },
+      false,
+    ],
+    [
+      "T より前に reopen 済み",
+      { stateEvents: [closed("2026-11-03T00:00:00Z"), reopened("2026-11-05T00:00:00Z")] },
+      true,
+    ],
   ])("主戦場ラインの対象: %s", (_name, patch, expected) => {
     expect(isCohortCandidateAt({ ...pr, ...patch }, at)).toBe(expected);
+  });
+
+  // マージの 1 秒後に ClosedEvent が記録される実データがある
+  test.each([
+    ["マージの直前", "2026-11-09T11:59:59Z", true, true],
+    ["マージと同時刻（ClosedEvent の前）", "2026-11-09T12:00:00Z", false, true],
+    ["主戦場ラインの窓の外", "2026-11-20T00:00:00Z", false, false],
+  ])("ClosedEvent が遅れるマージ: %s", (_name, time, open, candidate) => {
+    const merged = {
+      ...pr,
+      mergedAt: "2026-11-09T12:00:00Z",
+      stateEvents: [closed("2026-11-09T12:00:01Z")],
+    };
+    expect(isOpenAt(merged, Date.parse(time))).toBe(open);
+    expect(isCohortCandidateAt(merged, Date.parse(time))).toBe(candidate);
   });
 
   test.each([

@@ -3,7 +3,11 @@
 
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
-import { buildAuthorMergesQuery, SEARCH_BACKFILL_PRS_QUERY } from "../api/backfill-queries";
+import {
+  BACKFILL_STATE_EVENTS_QUERY,
+  buildAuthorMergesQuery,
+  SEARCH_BACKFILL_PRS_QUERY,
+} from "../api/backfill-queries";
 import { GitHubApiClient, parseRepository, resolvePrInterventionWithPaging } from "../api/github";
 import { parseDepthsHistory } from "../domain/forecast";
 import { DAY_MS } from "../domain/formatters";
@@ -35,6 +39,7 @@ import { loadModeratorRoster } from "./depths-moderator-roster";
 
 const SEARCH_CAPACITY = 1000;
 const AUTHOR_BATCH_SIZE = 20;
+const STATE_EVENTS_BATCH_SIZE = 100;
 /** リポジトリ最古の PR より前の日付 */
 const REPOSITORY_EPOCH = "2019-01-01T00:00:00Z";
 /** 定期観測のために残しておく GraphQL レート残量 */
@@ -91,16 +96,18 @@ export function createRateGuard(
   };
 }
 
+type FoundPr = Omit<BackfillPr, "stateEvents"> & { id: string };
+
 interface SearchResponse {
   search: {
     issueCount: number;
     pageInfo: { hasNextPage: boolean; endCursor: string | null };
     nodes: Array<{
+      id: string;
       number?: number;
       title: string;
       url: string;
       createdAt: string;
-      closedAt: string | null;
       mergedAt: string | null;
       isDraft: boolean;
       author: { __typename: string; login: string } | null;
@@ -117,7 +124,7 @@ async function searchAll(
   qualifier: "created" | "closed",
   since: number,
   until: number,
-  found: Map<number, BackfillPr>,
+  found: Map<number, FoundPr>,
 ): Promise<void> {
   const range = `${new Date(since).toISOString()}..${new Date(until).toISOString()}`;
   const query = `${baseQuery} ${qualifier}:${range}`;
@@ -140,11 +147,11 @@ async function searchAll(
     for (const node of search.nodes) {
       if (!node.number) continue;
       found.set(node.number, {
+        id: node.id,
         number: node.number,
         title: node.title,
         url: node.url,
         createdAt: node.createdAt,
-        closedAt: node.closedAt,
         mergedAt: node.mergedAt,
         isDraft: node.isDraft,
         author: node.author?.login ?? null,
@@ -154,6 +161,35 @@ async function searchAll(
     }
     after = search.pageInfo.hasNextPage ? search.pageInfo.endCursor : null;
   } while (after);
+}
+
+async function attachStateEvents(
+  client: GitHubApiClient,
+  guard: () => Promise<void>,
+  found: readonly FoundPr[],
+): Promise<BackfillPr[]> {
+  const prs: BackfillPr[] = [];
+  for (let i = 0; i < found.length; i += STATE_EVENTS_BATCH_SIZE) {
+    const chunk = found.slice(i, i + STATE_EVENTS_BATCH_SIZE);
+    await guard();
+    const { nodes } = await client.graphql<{
+      nodes: Array<{
+        timelineItems: {
+          pageInfo: { hasNextPage: boolean };
+          nodes: BackfillPr["stateEvents"];
+        };
+      } | null>;
+    }>(BACKFILL_STATE_EVENTS_QUERY, { ids: chunk.map((pr) => pr.id) });
+    chunk.forEach(({ id, ...pr }, index) => {
+      const events = nodes[index]?.timelineItems;
+      if (!events) throw new Error(`PR #${pr.number} の close / reopen 履歴を取得できませんでした`);
+      if (events.pageInfo.hasNextPage) {
+        throw new Error(`PR #${pr.number} の close / reopen 履歴が 100 件を超えています`);
+      }
+      prs.push({ ...pr, stateEvents: events.nodes });
+    });
+  }
+  return prs;
 }
 
 async function fetchAuthorHistories(
@@ -203,7 +239,7 @@ export async function runBackfill(
   const moderators = (await loadModerators(client, repository)).logins;
 
   // 1. 対象期間にオープンだった可能性がある New-Package PR
-  const found = new Map<number, BackfillPr>();
+  const found = new Map<number, FoundPr>();
   const base = `repo:${repository} is:pr label:New-Package`;
   const windowStart = start - FIRST_REVIEW_COHORT_WINDOW_DAYS * DAY_MS;
   await searchAll(
@@ -224,10 +260,12 @@ export async function runBackfill(
     Date.now(),
     found,
   );
-  const prs = [...found.values()].sort(
+  const sorted = [...found.values()].sort(
     (a, b) => Date.parse(a.createdAt) - Date.parse(b.createdAt) || a.number - b.number,
   );
-  log(`対象 PR: ${prs.length} 件 / 観測: ${targets.length} 件`);
+  log(`対象 PR: ${sorted.length} 件 / 観測: ${targets.length} 件`);
+  const prs = await attachStateEvents(client, guard, sorted);
+  log(`close / reopen 履歴の取得: ${prs.length} 件`);
 
   // 2. レビュー・コメント
   const cohortPrs = prs.filter((pr) => times.some((at) => isCohortCandidateAt(pr, at)));

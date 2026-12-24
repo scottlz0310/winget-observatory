@@ -10,11 +10,11 @@ query SearchBackfillPrs($query: String!, $after: String) {
     }
     nodes {
       ... on PullRequest {
+        id
         number
         title
         url
         createdAt
-        closedAt
         mergedAt
         isDraft
         author {
@@ -22,6 +22,31 @@ query SearchBackfillPrs($query: String!, $after: String) {
           login
         }
         authorAssociation
+      }
+    }
+  }
+}
+`;
+
+/** 検索に入れ子にすると応答が遅く 502 になるため、close / reopen の履歴は ID で別に取得する */
+export const BACKFILL_STATE_EVENTS_QUERY = `
+query BackfillStateEvents($ids: [ID!]!) {
+  nodes(ids: $ids) {
+    ... on PullRequest {
+      number
+      timelineItems(first: 100, itemTypes: [CLOSED_EVENT, REOPENED_EVENT]) {
+        pageInfo {
+          hasNextPage
+        }
+        nodes {
+          __typename
+          ... on ClosedEvent {
+            createdAt
+          }
+          ... on ReopenedEvent {
+            createdAt
+          }
+        }
       }
     }
   }

@@ -14,20 +14,25 @@ const label = (name: string) => ({
 
 function pr(number: number, createdAt: string, author: string) {
   return {
+    id: `PR_${number}`,
     number,
     title: `PR ${number}`,
     url: `https://github.com/o/r/pull/${number}`,
     createdAt,
-    closedAt: null,
     mergedAt: null,
     isDraft: false,
     author: { __typename: "User", login: author },
     authorAssociation: "NONE",
+    timelineItems: { pageInfo: { hasNextPage: false }, nodes: [] as object[] },
   };
 }
 
-function mockClient() {
-  const prs = [pr(1, "2026-10-01T00:00:00Z", "blocked"), pr(2, "2026-10-02T00:00:00Z", "newbie")];
+function mockClient(extra: ReturnType<typeof pr>[] = []) {
+  const prs = [
+    pr(1, "2026-10-01T00:00:00Z", "blocked"),
+    pr(2, "2026-10-02T00:00:00Z", "newbie"),
+    ...extra,
+  ];
   return {
     getRateLimit: async () => ({ graphql: { limit: 5000, remaining: 5000, resetAt: null } }),
     getIssueTimeline: async (_repository: string, number: number) => [
@@ -35,7 +40,10 @@ function mockClient() {
       label("Validation-Completed"),
       ...(number === 1 ? [label("Needs-CLA")] : []),
     ],
-    graphql: async (query: string, variables?: { query?: string }) => {
+    graphql: async (query: string, variables?: { query?: string; ids?: string[] }) => {
+      if (query.includes("BackfillStateEvents")) {
+        return { nodes: variables?.ids?.map((id) => prs.find((p) => p.id === id)) };
+      }
       if (query.includes("SearchBackfillPrs")) {
         const nodes = variables?.query?.includes("is:open") ? prs : [];
         return {
@@ -94,6 +102,54 @@ describe("backfill-frontiers", () => {
       expect(readFileSync(join(dataDir, "depths-backfill-report.md"), "utf-8")).toContain(
         "初動前線",
       );
+    } finally {
+      rmSync(dataDir, { recursive: true, force: true });
+    }
+  });
+
+  test("観測時刻にクローズ中だった PR は、後で reopen されていても底にしない", async () => {
+    const dataDir = mkdtempSync(join(tmpdir(), "backfill-reopen-"));
+    writeFileSync(
+      join(dataDir, "depths-history.jsonl"),
+      `${JSON.stringify({ DepthsVersion: 5, Timestamp: "2026-11-06T00:00:00Z", Repository: "o/r" })}\n`,
+      "utf-8",
+    );
+    const reopened = pr(3, "2026-09-01T00:00:00Z", "returner");
+    reopened.timelineItems.nodes = [
+      { __typename: "ClosedEvent", createdAt: "2026-10-01T00:00:00Z" },
+      { __typename: "ReopenedEvent", createdAt: "2026-12-01T00:00:00Z" },
+    ];
+    try {
+      const [rebuilt] = await runBackfill(
+        { repository: "o/r", dataDir },
+        mockClient([reopened]),
+        () => {},
+        async () => ({ logins: new Set(["moderator"]), source: "moderation-doc" }),
+      );
+      expect(rebuilt.HealthyBottom[0]?.Number).toBe(2);
+    } finally {
+      rmSync(dataDir, { recursive: true, force: true });
+    }
+  });
+
+  test("close / reopen の履歴を取り切れない PR があれば中断する", async () => {
+    const dataDir = mkdtempSync(join(tmpdir(), "backfill-overflow-"));
+    writeFileSync(
+      join(dataDir, "depths-history.jsonl"),
+      `${JSON.stringify({ DepthsVersion: 5, Timestamp: "2026-11-06T00:00:00Z", Repository: "o/r" })}\n`,
+      "utf-8",
+    );
+    const noisy = pr(3, "2026-09-01T00:00:00Z", "noisy");
+    noisy.timelineItems.pageInfo.hasNextPage = true;
+    try {
+      await expect(
+        runBackfill(
+          { repository: "o/r", dataDir },
+          mockClient([noisy]),
+          () => {},
+          async () => ({ logins: new Set(["moderator"]), source: "moderation-doc" }),
+        ),
+      ).rejects.toThrow("PR #3");
     } finally {
       rmSync(dataDir, { recursive: true, force: true });
     }
