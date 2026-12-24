@@ -35,6 +35,7 @@ query BackfillStateEvents($ids: [ID!]!) {
     ... on PullRequest {
       number
       timelineItems(first: 100, itemTypes: [CLOSED_EVENT, REOPENED_EVENT]) {
+        totalCount
         pageInfo {
           hasNextPage
         }
