@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { resolveSyncTargets } from "../../scripts/sync-dropbox";
 import type { GitHubApiClient } from "../../src/api/github";
+import { GitHubGraphQLError, type GraphQLErrorDetail } from "../../src/api/retry";
 import { createRateGuard, parseArgs, runBackfill } from "../../src/cli/backfill-frontiers";
 
 const label = (name: string) => ({
@@ -195,6 +196,83 @@ describe("backfill-frontiers", () => {
     } finally {
       rmSync(dataDir, { recursive: true, force: true });
     }
+  });
+
+  const notFound = (index: number) => ({ type: "NOT_FOUND", path: ["nodes", index] });
+
+  /** ID が PR_3 の PR だけ、状態履歴の取得で指定のエラーを返す */
+  function failingClient(errorsAt: (index: number) => GraphQLErrorDetail[]) {
+    const client = mockClient([pr(3, "2026-09-01T00:00:00Z", "ghost")]);
+    const graphql = client.graphql.bind(client);
+    client.graphql = (async (query: string, variables?: Record<string, unknown>) => {
+      const index = (variables?.ids as string[] | undefined)?.indexOf("PR_3") ?? -1;
+      if (index >= 0) throw new GitHubGraphQLError("failed", 200, errorsAt(index));
+      return graphql(query, variables);
+    }) as GitHubApiClient["graphql"];
+    return client;
+  }
+
+  async function runWith(client: GitHubApiClient, saved?: string) {
+    const dataDir = mkdtempSync(join(tmpdir(), "backfill-unresolved-"));
+    writeFileSync(
+      join(dataDir, "depths-history.jsonl"),
+      `${JSON.stringify({ DepthsVersion: 5, Timestamp: "2026-11-06T00:00:00Z", Repository: "o/r" })}\n`,
+      "utf-8",
+    );
+    const backfillPath = join(dataDir, "depths-backfill.jsonl");
+    if (saved) writeFileSync(backfillPath, saved, "utf-8");
+    try {
+      const [rebuilt] = await runBackfill(
+        { repository: "o/r", dataDir },
+        client,
+        () => {},
+        async () => ({ logins: new Set(["moderator"]), source: "moderation-doc" }),
+      ).catch((err: unknown) => {
+        if (saved) expect(readFileSync(backfillPath, "utf-8")).toBe(saved);
+        throw err;
+      });
+      return { rebuilt, report: readFileSync(join(dataDir, "depths-backfill-report.md"), "utf-8") };
+    } finally {
+      rmSync(dataDir, { recursive: true, force: true });
+    }
+  }
+
+  test("ID で取得できない PR は除いて再構成し、番号をレポートに残す", async () => {
+    const { rebuilt, report } = await runWith(failingClient((index) => [notFound(index)]));
+    expect(rebuilt.HealthyBottom[0]?.Number).toBe(2);
+    expect(report).toContain("## ID で取得できず除外した PR");
+    expect(report).toContain("- #3");
+  });
+
+  test.each<[string, (index: number) => GraphQLErrorDetail[]]>([
+    ["権限エラー", (index) => [{ type: "FORBIDDEN", path: ["nodes", index] }]],
+    ["別の種類との混在", (index) => [notFound(index), { type: "INTERNAL" }]],
+    ["位置のない NOT_FOUND", () => [{ type: "NOT_FOUND" }]],
+    ["入れ子の位置", (index) => [{ type: "NOT_FOUND", path: ["nodes", index, "timelineItems"] }]],
+    ["範囲外の位置", () => [notFound(100)]],
+    ["負の位置", () => [notFound(-1)]],
+    ["整数でない位置", () => [notFound(0.5)]],
+  ])("ID の解決失敗以外（%s）は保存済みの結果を残して中断する", async (_name, errorsAt) => {
+    const saved = `${JSON.stringify({ Timestamp: "2026-11-06T00:00:00.000Z", Repository: "o/r" })}\n`;
+    await expect(runWith(failingClient(errorsAt), saved)).rejects.toThrow("failed");
+  });
+
+  test("すべての PR が ID で取得できなければ、保存済みの結果を残して中断する", async () => {
+    const client = mockClient();
+    const graphql = client.graphql.bind(client);
+    client.graphql = (async (query: string, variables?: Record<string, unknown>) => {
+      const ids = variables?.ids as string[] | undefined;
+      if (ids) {
+        throw new GitHubGraphQLError(
+          "failed",
+          200,
+          ids.map((_, i) => notFound(i)),
+        );
+      }
+      return graphql(query, variables);
+    }) as GitHubApiClient["graphql"];
+    const saved = `${JSON.stringify({ Timestamp: "2026-11-06T00:00:00.000Z", Repository: "o/r" })}\n`;
+    await expect(runWith(client, saved)).rejects.toThrow("すべて ID で取得できません");
   });
 
   test("期間を分けて実行しても前の区間を残し、同じ区間の再実行では重複しない", async () => {

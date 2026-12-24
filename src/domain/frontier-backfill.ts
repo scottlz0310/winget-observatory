@@ -254,6 +254,7 @@ export function formatBackfillReport(params: {
   totalRows: number;
   errors: SeriesError[];
   largeTimelines: ReadonlyArray<{ number: number; total: number }>;
+  unresolved: readonly number[];
 }): string {
   const warnings = params.largeTimelines.map((pr) => {
     const excluded = pr.total > TIMELINE_LIMIT_EVENTS;
@@ -279,6 +280,16 @@ export function formatBackfillReport(params: {
           "| PR | timeline 件数 | 扱い |",
           "| --- | ---: | --- |",
           ...warnings,
+          "",
+        ]
+      : []),
+    ...(params.unresolved.length > 0
+      ? [
+          "## ID で取得できず除外した PR",
+          "",
+          "検索結果にはありましたが、今回の再構成には含めていません。",
+          "",
+          ...params.unresolved.map((number) => `- #${number}`),
           "",
         ]
       : []),

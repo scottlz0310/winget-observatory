@@ -10,6 +10,7 @@ import {
   SEARCH_BACKFILL_PRS_QUERY,
 } from "../api/backfill-queries";
 import { GitHubApiClient, parseRepository, resolvePrInterventionWithPaging } from "../api/github";
+import { getUnresolvedNodeIndexes } from "../api/retry";
 import { parseDepthsHistory } from "../domain/forecast";
 import { DAY_MS } from "../domain/formatters";
 import {
@@ -165,23 +166,43 @@ async function searchAll(
   } while (after);
 }
 
+interface StateEventsNode {
+  timelineItems: {
+    pageInfo: { hasNextPage: boolean };
+    nodes: BackfillPr["stateEvents"];
+  };
+}
+
+/**
+ * 検索結果に含まれた PR が ID で取得できないことがある。1 件で全体を中断せず、
+ * 該当分だけを除いて取り直し、除いた PR は呼び出し側でレポートに残す
+ */
 async function attachStateEvents(
   client: GitHubApiClient,
   guard: () => Promise<void>,
   found: readonly FoundPr[],
-): Promise<BackfillPr[]> {
+): Promise<{ prs: BackfillPr[]; unresolved: number[] }> {
   const prs: BackfillPr[] = [];
+  const unresolved: number[] = [];
   for (let i = 0; i < found.length; i += STATE_EVENTS_BATCH_SIZE) {
-    const chunk = found.slice(i, i + STATE_EVENTS_BATCH_SIZE);
-    await guard();
-    const { nodes } = await client.graphql<{
-      nodes: Array<{
-        timelineItems: {
-          pageInfo: { hasNextPage: boolean };
-          nodes: BackfillPr["stateEvents"];
-        };
-      } | null>;
-    }>(BACKFILL_STATE_EVENTS_QUERY, { ids: chunk.map((pr) => pr.id) });
+    let chunk = found.slice(i, i + STATE_EVENTS_BATCH_SIZE);
+    let nodes: Array<StateEventsNode | null> = [];
+    while (chunk.length > 0) {
+      await guard();
+      try {
+        ({ nodes } = await client.graphql<{ nodes: Array<StateEventsNode | null> }>(
+          BACKFILL_STATE_EVENTS_QUERY,
+          { ids: chunk.map((pr) => pr.id) },
+        ));
+        break;
+      } catch (err: unknown) {
+        const missing = getUnresolvedNodeIndexes(err);
+        // 範囲外の位置を許すと chunk が縮まず、同じ問い合わせが続く
+        if (!missing || [...missing].some((index) => index >= chunk.length)) throw err;
+        unresolved.push(...chunk.filter((_, index) => missing.has(index)).map((pr) => pr.number));
+        chunk = chunk.filter((_, index) => !missing.has(index));
+      }
+    }
     chunk.forEach(({ id, ...pr }, index) => {
       const events = nodes[index]?.timelineItems;
       if (!events) throw new Error(`PR #${pr.number} の close / reopen 履歴を取得できませんでした`);
@@ -191,7 +212,11 @@ async function attachStateEvents(
       prs.push({ ...pr, stateEvents: events.nodes });
     });
   }
-  return prs;
+  // 空の系列で保存済みの再構成結果を置き換えない
+  if (found.length > 0 && prs.length === 0) {
+    throw new Error(`検索で見つかった PR ${found.length} 件をすべて ID で取得できませんでした`);
+  }
+  return { prs, unresolved };
 }
 
 async function fetchTimeline(
@@ -280,8 +305,11 @@ export async function runBackfill(
     (a, b) => Date.parse(a.createdAt) - Date.parse(b.createdAt) || a.number - b.number,
   );
   log(`対象 PR: ${sorted.length} 件 / 観測: ${targets.length} 件`);
-  const prs = await attachStateEvents(client, guard, sorted);
+  const { prs, unresolved } = await attachStateEvents(client, guard, sorted);
   log(`close / reopen 履歴の取得: ${prs.length} 件`);
+  if (unresolved.length > 0) {
+    log(`警告: ID で取得できず除外した PR: ${unresolved.map((n) => `#${n}`).join(", ")}`);
+  }
 
   // 2. レビュー・コメント
   const cohortPrs = prs.filter((pr) => times.some((at) => isCohortCandidateAt(pr, at)));
@@ -365,6 +393,7 @@ export async function runBackfill(
     largeTimelines: [...timelines]
       .filter(([, t]) => t.total > TIMELINE_WARN_EVENTS)
       .map(([number, t]) => ({ number, total: t.total })),
+    unresolved,
   });
   mkdirSync(dataDir, { recursive: true });
   writeFileSync(backfillPath, merged.map((s) => `${JSON.stringify(s)}\n`).join(""), "utf-8");
