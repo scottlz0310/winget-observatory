@@ -43,10 +43,14 @@ export interface BackfillPr {
   author: string | null;
   authorType?: string;
   authorAssociation?: string;
-  /** timeline の全イベント数 */
-  timelineTotal: number;
   /** close / reopen の履歴（古い順） */
   stateEvents: ReadonlyArray<{ __typename: "ClosedEvent" | "ReopenedEvent"; createdAt: string }>;
+}
+
+/** 健康判定に使う timeline。total は全種類のイベント数、events はラベルと Draft の変更 */
+export interface BackfillTimeline {
+  total: number;
+  events: ProgressTimelineEvent[];
 }
 
 /** 作者ごとのマージ済み PR（起票が古い順に取得できた分）と総数 */
@@ -120,14 +124,14 @@ export function isFirstTimerAt(
 /** T 時点で「健康な待機 PR」だったか（必須ラベルあり・阻害ラベルなし・Draft でない） */
 export function isHealthyAt(
   pr: BackfillPr,
-  events: ProgressTimelineEvent[],
+  { total, events }: BackfillTimeline,
   atMs: number,
 ): boolean {
   // 欠けている区間は判定不能とし、健康とは扱わない。Draft の変更はラベルが読めている根拠にしない
   const labelTimes = events
     .filter((e) => e.event === "labeled" || e.event === "unlabeled")
     .map((e) => Date.parse(e.created_at));
-  if (pr.timelineTotal > TIMELINE_LIMIT_EVENTS && atMs > Math.max(...labelTimes)) return false;
+  if (total > TIMELINE_LIMIT_EVENTS && atMs > Math.max(...labelTimes)) return false;
   return isOpenAt(pr, atMs) && simulateReadySince(events, pr.isDraft, new Date(atMs)) !== null;
 }
 
@@ -249,11 +253,11 @@ export function formatBackfillReport(params: {
   rows: number;
   totalRows: number;
   errors: SeriesError[];
-  largeTimelines: ReadonlyArray<Pick<BackfillPr, "number" | "timelineTotal">>;
+  largeTimelines: ReadonlyArray<{ number: number; total: number }>;
 }): string {
   const warnings = params.largeTimelines.map((pr) => {
-    const excluded = pr.timelineTotal > TIMELINE_LIMIT_EVENTS;
-    return `| #${pr.number} | ${pr.timelineTotal} | ${excluded ? "読めた最後のラベル変更より後は判定不能" : "警告のみ"} |`;
+    const excluded = pr.total > TIMELINE_LIMIT_EVENTS;
+    return `| #${pr.number} | ${pr.total} | ${excluded ? "読めた最後のラベル変更より後は判定不能" : "警告のみ"} |`;
   });
   return [
     "# 前線系列の再構成レポート",
@@ -270,7 +274,7 @@ export function formatBackfillReport(params: {
     "",
     ...(warnings.length > 0
       ? [
-          `## timeline が ${TIMELINE_WARN_EVENTS} 件を超える PR`,
+          `## 底の候補として調べた PR のうち、timeline が ${TIMELINE_WARN_EVENTS} 件を超えるもの`,
           "",
           "| PR | timeline 件数 | 扱い |",
           "| --- | ---: | --- |",

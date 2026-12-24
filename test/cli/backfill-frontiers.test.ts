@@ -23,11 +23,14 @@ function pr(number: number, createdAt: string, author: string) {
     isDraft: false,
     author: { __typename: "User", login: author },
     authorAssociation: "NONE",
-    timelineItems: { totalCount: 10, pageInfo: { hasNextPage: false }, nodes: [] as object[] },
+    timelineItems: { pageInfo: { hasNextPage: false }, nodes: [] as object[] },
   };
 }
 
-function mockClient(extra: ReturnType<typeof pr>[] = []) {
+function mockClient(
+  extra: ReturnType<typeof pr>[] = [],
+  totals: Readonly<Record<number, number>> = {},
+) {
   const prs = [
     pr(1, "2026-10-01T00:00:00Z", "blocked"),
     pr(2, "2026-10-02T00:00:00Z", "newbie"),
@@ -40,7 +43,14 @@ function mockClient(extra: ReturnType<typeof pr>[] = []) {
       label("Validation-Completed"),
       ...(number === 1 ? [label("Needs-CLA")] : []),
     ],
-    graphql: async (query: string, variables?: { query?: string; ids?: string[] }) => {
+    graphql: async (
+      query: string,
+      variables?: { query?: string; ids?: string[]; number?: number },
+    ) => {
+      if (query.includes("BackfillTimelineTotal")) {
+        const totalCount = totals[variables?.number ?? 0] ?? 10;
+        return { repository: { pullRequest: { timelineItems: { totalCount } } } };
+      }
       if (query.includes("BackfillStateEvents")) {
         return { nodes: variables?.ids?.map((id) => prs.find((p) => p.id === id)) };
       }
@@ -148,11 +158,10 @@ describe("backfill-frontiers", () => {
         "utf-8",
       );
       const large = pr(3, "2026-09-01T00:00:00Z", "churner");
-      large.timelineItems.totalCount = total;
       try {
         const [rebuilt] = await runBackfill(
           { repository: "o/r", dataDir },
-          mockClient([large]),
+          mockClient([large], { 3: total }),
           () => {},
           async () => ({ logins: new Set(["moderator"]), source: "moderation-doc" }),
         );

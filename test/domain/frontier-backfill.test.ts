@@ -20,7 +20,6 @@ const pr: BackfillPr = {
   isDraft: false,
   author: "alice",
   authorAssociation: "NONE",
-  timelineTotal: 10,
   stateEvents: [],
 };
 const closed = (createdAt: string) => ({ __typename: "ClosedEvent" as const, createdAt });
@@ -89,7 +88,7 @@ describe("過去時点の復元", () => {
       false,
     ],
   ])("健康判定: %s", (_name, events, expected) => {
-    expect(isHealthyAt(pr, events, at)).toBe(expected);
+    expect(isHealthyAt(pr, { total: 10, events }, at)).toBe(expected);
   });
 
   const readyAt = (created_at: string) => [
@@ -119,7 +118,7 @@ describe("過去時点の復元", () => {
       false,
     ],
   ])("巨大な timeline の健康判定: %s", (_name, timelineTotal, events, expected) => {
-    expect(isHealthyAt({ ...pr, timelineTotal }, events, at)).toBe(expected);
+    expect(isHealthyAt(pr, { total: timelineTotal, events }, at)).toBe(expected);
   });
 
   test.each([
