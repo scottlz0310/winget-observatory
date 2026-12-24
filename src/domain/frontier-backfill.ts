@@ -29,7 +29,7 @@ export const DEPTHS_BACKFILL_REPORT_FILE = "depths-backfill-report.md";
 export const TIMELINE_WARN_EVENTS = 2000;
 /**
  * これを超える timeline は、GitHub がトークンによって新しいイベントを欠いて返すことがある (#270)。
- * 欠けは件数の表示にも現れないため、読めた最後のイベントより後の時刻は判定に使わない。
+ * 欠けは件数の表示にも現れないため、読めた最後のラベル変更より後の時刻は判定に使わない。
  */
 export const TIMELINE_LIMIT_EVENTS = 10000;
 
@@ -123,13 +123,11 @@ export function isHealthyAt(
   events: ProgressTimelineEvent[],
   atMs: number,
 ): boolean {
-  // 欠けている区間は判定不能とし、健康とは扱わない
-  if (
-    pr.timelineTotal > TIMELINE_LIMIT_EVENTS &&
-    atMs > Math.max(...events.map((e) => Date.parse(e.created_at)))
-  ) {
-    return false;
-  }
+  // 欠けている区間は判定不能とし、健康とは扱わない。Draft の変更はラベルが読めている根拠にしない
+  const labelTimes = events
+    .filter((e) => e.event === "labeled" || e.event === "unlabeled")
+    .map((e) => Date.parse(e.created_at));
+  if (pr.timelineTotal > TIMELINE_LIMIT_EVENTS && atMs > Math.max(...labelTimes)) return false;
   return isOpenAt(pr, atMs) && simulateReadySince(events, pr.isDraft, new Date(atMs)) !== null;
 }
 

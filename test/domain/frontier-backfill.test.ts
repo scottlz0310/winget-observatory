@@ -109,6 +109,15 @@ describe("過去時点の復元", () => {
     ],
     ["上限超でも最後のイベントの時刻は判定する", 10001, readyAt("2026-11-10T00:00:00Z"), true],
     ["上限超でイベントが読めなければ判定しない", 10001, [], false],
+    [
+      "上限超では後の Draft 変更があっても判定しない",
+      10001,
+      [
+        ...readyAt("2026-11-02T00:00:00Z"),
+        { event: "converted_to_draft", created_at: "2026-11-11T00:00:00Z" },
+      ],
+      false,
+    ],
   ])("巨大な timeline の健康判定: %s", (_name, timelineTotal, events, expected) => {
     expect(isHealthyAt({ ...pr, timelineTotal }, events, at)).toBe(expected);
   });
