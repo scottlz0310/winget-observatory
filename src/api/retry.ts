@@ -182,6 +182,21 @@ export class GitHubGraphQLError extends GitHubApiError {
 }
 
 /**
+ * `nodes(ids:)` のエラーがすべて ID の解決失敗なら、解決できなかった位置を返す。
+ * 他の種類のエラーが混じる場合は null（呼び出し側で再スローする）。
+ */
+export function getUnresolvedNodeIndexes(err: unknown): Set<number> | null {
+  if (!(err instanceof GitHubGraphQLError) || err.errors.length === 0) return null;
+  const indexes = new Set<number>();
+  for (const { type, path } of err.errors) {
+    const [field, index] = path ?? [];
+    if (type !== "NOT_FOUND" || field !== "nodes" || typeof index !== "number") return null;
+    indexes.add(index);
+  }
+  return indexes;
+}
+
+/**
  * GraphQL の errors が PullRequest の不存在（NOT_FOUND）に起因するかを厳密に判定する。
  * path で対象が pullRequest であることを確認し、FORBIDDEN や INTERNAL などの
  * 認可・サーバー障害エラーを誤って 404 に変換しないよう不存在エラーのみに限定する。
