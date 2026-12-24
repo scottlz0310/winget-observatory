@@ -147,14 +147,8 @@ export function buildDashboard(options: BuildOptions): { htmlPath: string } {
     parseDepthsHistory,
     [],
   ).filter((entry) => entry.Repository === dashboardRepository);
-  const frontierBackfill =
-    backfillSnapshots.length > 0
-      ? {
-          healthy: extractHealthyFrontierSamples(backfillSnapshots),
-          firstTimer: extractFirstTimerFrontierSamples(backfillSnapshots),
-          mainstream: extractMainstreamFrontierSamples(backfillSnapshots),
-        }
-      : undefined;
+  const mainstreamBackfill =
+    backfillSnapshots.length > 0 ? extractMainstreamFrontierSamples(backfillSnapshots) : undefined;
 
   const sampleCacheEntries = readOptionalParsed<SampleCacheEntry[]>(
     join(dataDir, "merged-samples.jsonl"),
@@ -179,7 +173,7 @@ export function buildDashboard(options: BuildOptions): { htmlPath: string } {
     firstTimerFrontierSamples,
     mainstreamFrontierSamples,
     initialFrontierHistory,
-    frontierBackfill,
+    mainstreamBackfill,
     firstTimerFastestRanking,
   });
   const htmlPath = join(outputDir, "index.html");

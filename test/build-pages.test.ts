@@ -6,6 +6,7 @@ import { buildDashboard } from "../scripts/build-pages";
 import { formatNumber, renderBadgeHtml } from "../scripts/pages/formatters";
 import { formatDeltaBadge } from "../src/domain/dashboard";
 import { CURRENT_DEPTHS_VERSION } from "../src/domain/depths";
+import { FIRST_REVIEW_MAINSTREAM_MODE } from "../src/domain/mainstream-cohort";
 import { calculateProgressStats, createProgressSnapshot } from "../src/domain/progress";
 import { QUEUE_BASIS } from "../src/domain/progress-csv";
 import { emptyQueueDistribution } from "./helpers/open-queue";
@@ -964,9 +965,16 @@ describe("buildDashboard: 再構成した前線系列", () => {
       Timestamp: timestamp,
       Repository: repository,
       HealthyBottom: [{ Number: 1, CreatedAt: "2026-10-01T00:00:00Z" }],
+      FirstReviewFrontier: {
+        Mode: FIRST_REVIEW_MAINSTREAM_MODE,
+        CohortCount: 1,
+        OpenCount: 1,
+        MergedCount: 0,
+        MedianCreatedAt: "2026-10-20T00:00:00Z",
+      },
     });
 
-  test("実測より前の区間だけを破線で描き、凡例は増やさない", () => {
+  test("初動前線の実測より前の区間だけを破線で描き、凡例は増やさない", () => {
     const tempDir = mkdtempSync(join(tmpdir(), "winget-obs-backfill-"));
     const dataDir = join(tempDir, "data");
     mkdirSync(dataDir, { recursive: true });
@@ -983,7 +991,8 @@ describe("buildDashboard: 再構成した前線系列", () => {
         buildDashboard({ dataDir, outputDir: join(tempDir, "site") }).htmlPath,
         "utf-8",
       );
-      expect(html).toContain("（再構成）");
+      expect(html).toContain("7日介入中央値）（再構成）");
+      expect(html).not.toMatch(/マージ正常底[^<]*（再構成）/);
       expect(html).toContain('stroke-dasharray="3 3"');
       expect(html).toContain("2026-11-10 09:00 JST");
       expect(html).not.toContain("2026-11-11 09:00 JST");
