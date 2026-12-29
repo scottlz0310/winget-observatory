@@ -184,9 +184,9 @@ jobs:
       # 取り込んだ対象のコードを実行する前に導入し、キャッシュは使わない。
       - name: Setup tools (mise)
         if: steps.target.outputs.should_verify == 'true'
-        uses: jdx/mise-action@c722c743dbd892aaee8cd40b27c07c71f159aa28 # v5.7.0
+        uses: jdx/mise-action@a5ec3d509d64a7ab52a24d42140b1d69468bb72d # v5.7.1
         with:
-          version: 2026.12.18
+          version: 2026.12.19
           install: true
           cache: false
           mise_toml: |
