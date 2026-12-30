@@ -186,7 +186,7 @@ jobs:
         if: steps.target.outputs.should_verify == 'true'
         uses: jdx/mise-action@a5ec3d509d64a7ab52a24d42140b1d69468bb72d # v5.7.1
         with:
-          version: 2026.12.19
+          version: 2026.12.20
           install: true
           cache: false
           mise_toml: |
