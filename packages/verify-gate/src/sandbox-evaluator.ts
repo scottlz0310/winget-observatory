@@ -1,4 +1,5 @@
 import { readFileSync } from "node:fs";
+import { evaluateFileChanges, parseFileChanges } from "./sandbox-file-changes";
 import { extractExpectedArpSpec } from "./sandbox-plan";
 import type {
   ArpRegistryEntry,
@@ -203,6 +204,7 @@ export function parseSandboxRunResult(rawText: string): SandboxRunResult {
     arpAfterInstall,
     arpAfterUninstall,
     cliProbes,
+    fileChanges: parseFileChanges(rec.fileChanges),
   };
 }
 
@@ -905,6 +907,11 @@ export function evaluateSandboxResult(
         guideRef: "APP-CLI-02",
       });
     }
+  }
+
+  // 6. ローカル保存の検出 (APP-DATA-01)
+  if (result.install.exitCode === 0) {
+    findings.push(evaluateFileChanges(bundle, result.fileChanges, sourceFile));
   }
 
   return findings;

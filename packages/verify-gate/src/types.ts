@@ -97,6 +97,19 @@ export interface SandboxCommandOutcome {
   logSnippet?: string;
 }
 
+export interface SandboxFileList {
+  /** 見つかった総数（paths は上限で切り詰められることがある） */
+  total: number;
+  paths: string[];
+}
+
+export interface SandboxFileChanges {
+  /** 導入後からコマンド実行後までに増えたファイル */
+  createdDuringRun: SandboxFileList;
+  /** 導入前にはなく、アンインストール後に残ったファイル */
+  remainingAfterUninstall?: SandboxFileList;
+}
+
 export interface SandboxRunResult {
   schemaVersion: 1;
   packageIdentifier?: string;
@@ -113,6 +126,7 @@ export interface SandboxRunResult {
   arpAfterInstall: ArpRegistryEntry[];
   arpAfterUninstall?: ArpRegistryEntry[];
   cliProbes?: CliProbeResult[];
+  fileChanges?: SandboxFileChanges;
 }
 
 export interface SandboxPrepareResult {

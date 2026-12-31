@@ -78,12 +78,12 @@ winget-verify-gate mcp
 
 ### 公開 MCP ツール
 
-| ツール名           | 役割                                                                              |
-| ------------------ | --------------------------------------------------------------------------------- |
-| `verify_manifest`  | マニフェストディレクトリの静的・URL/SHA-256・任意 PE・任意 Sandbox 結果を総合診断 |
-| `verify_binary`    | Windows PE バイナリのアーキテクチャ・未同梱 CRT DLL・Authenticode 署名を検査      |
-| `prepare_sandbox`  | Windows Sandbox 検証ファイル一式（`.wsb` / PowerShell 5.1 スクリプト）を生成      |
-| `evaluate_sandbox` | `sandbox-result.json` の ARP 差分・アンインストール残骸・CLI 実測結果を評価       |
+| ツール名           | 役割                                                                                                |
+| ------------------ | --------------------------------------------------------------------------------------------------- |
+| `verify_manifest`  | マニフェストディレクトリの静的・URL/SHA-256・任意 PE・任意 Sandbox 結果を総合診断                   |
+| `verify_binary`    | Windows PE バイナリのアーキテクチャ・未同梱 CRT DLL・Authenticode 署名を検査                        |
+| `prepare_sandbox`  | Windows Sandbox 検証ファイル一式（`.wsb` / PowerShell 5.1 スクリプト）を生成                        |
+| `evaluate_sandbox` | `sandbox-result.json` の ARP 差分・アンインストール残骸・CLI 実測結果・アプリが残したファイルを評価 |
 
 ## 関連ドキュメント
 
