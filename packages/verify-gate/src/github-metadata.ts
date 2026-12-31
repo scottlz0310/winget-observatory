@@ -3,6 +3,7 @@ import {
   getInstallerHostFile,
   getLocaleHostFile,
 } from "./manifest-rules";
+import { sanitizeUrlForDisplay } from "./network-checks";
 import type { FetchLike, GateFinding, ManifestBundle } from "./types";
 
 export interface GitHubMetadataCheckOptions {
@@ -77,9 +78,14 @@ function dropQualifiers(text: string): string {
   return text.replace(/[\s-]or[\s-]later\b|"?\bnew"? or "?revised\b"?/gi, " ");
 }
 
+/** `GPL, version 3`・`GPL (v3)` の版を名称から切り離さない（切り離すと版違いを見落とす） */
+function joinVersion(text: string): string {
+  return text.replace(/[\s,;(]+(?=(?:v|ver\.?|version)?\s*\d{1,2}(?:\.\d+)*\b)/gi, " ");
+}
+
 export function licenseMatches(declared: string, detectedNames: readonly string[]): boolean {
   const detected = detectedNames.map((name) => canonicalizeLicense(dropQualifiers(name)));
-  return dropQualifiers(declared)
+  return joinVersion(dropQualifiers(declared))
     .split(/\s+(?:or|and|with)\s+|[/,;&+()|]/i)
     .map(canonicalizeLicense)
     .filter((part) => part.length > 0)
@@ -278,8 +284,11 @@ export async function runGitHubMetadataChecks(
   options: GitHubMetadataCheckOptions = {},
 ): Promise<GateFinding[]> {
   const refs: ReleaseRef[] = [];
-  for (const { entry } of getIndexedInstallerEntries(bundle)) {
-    const ref = parseReleaseUrl(asString(entry?.InstallerUrl));
+  const outOfScope: string[] = [];
+  for (const { index, entry } of getIndexedInstallerEntries(bundle)) {
+    const url = asString(entry?.InstallerUrl);
+    const ref = parseReleaseUrl(url);
+    if (url && !ref) outOfScope.push(`Installers[${index}] (${sanitizeUrlForDisplay(url)})`);
     if (ref && !refs.some((known) => isSameRelease(known, ref))) refs.push(ref);
   }
 
@@ -300,6 +309,16 @@ export async function runGitHubMetadataChecks(
   const fetchImpl = options.fetchImpl ?? globalThis.fetch;
   const timeoutMs = options.timeoutMs ?? 15_000;
   const findings: GateFinding[] = [];
+  if (outOfScope.length > 0) {
+    findings.push(
+      finding(
+        "skip",
+        unverified,
+        `InstallerUrl が GitHub Releases ではありません: ${outOfScope.join(", ")}`,
+        { ...manual, file: getInstallerHostFile(bundle)?.fileName },
+      ),
+    );
+  }
   for (const ref of refs) {
     const base = `/repos/${encodeURIComponent(ref.owner)}/${encodeURIComponent(ref.repo)}`;
     const tag = encodeURIComponent(ref.tag);

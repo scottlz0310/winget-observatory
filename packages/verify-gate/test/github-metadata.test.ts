@@ -85,6 +85,17 @@ describe("github-metadata", () => {
     ["GNU GPL v3", ["GPL-3.0"], true],
     ["GNU General Public License v3.0", ["GPL-3.0"], true],
     ["GPL", ["GPL-2.0"], true],
+    ["GPL OR MIT", ["GPL-3.0"], true],
+    ["GNU General Public License, version 3", ["GPL-3.0"], true],
+    ["GNU General Public License, version 3", ["GPL-2.0"], false],
+    ["GNU GPL (v3)", ["GPL-3.0"], true],
+    ["GNU GPL (v3)", ["GPL-2.0"], false],
+    ["GNU GPL (version 3 or later)", ["GPL-3.0"], true],
+    ["GNU GPL (version 3 or later)", ["GPL-2.0"], false],
+    ["BSD (3-Clause)", ["BSD-3-Clause"], true],
+    ["BSD (3-Clause)", ["BSD-2-Clause"], false],
+    ["MIT, 0BSD", ["MIT"], true],
+    ["MIT (2024)", ["MIT"], true],
     ["BSD 3-Clause", ["BSD-3-Clause"], true],
     ['BSD 3-Clause "New" or "Revised" License', ["BSD-3-Clause"], true],
     ["BSD-3-Clause", ["BSD-3-Clause", 'BSD 3-Clause "New" or "Revised" License'], true],
@@ -118,6 +129,12 @@ describe("github-metadata", () => {
     {
       name: "Proprietary だがリポジトリは OSS",
       locale: { License: "Proprietary" },
+      expected: ["warn License がリポジトリのライセンスと異なる"],
+    },
+    {
+      name: "括弧書きの版が違う",
+      locale: { License: "GNU GPL (v3)" },
+      license: { license: { spdx_id: "GPL-2.0", name: "GNU General Public License v2.0" } },
       expected: ["warn License がリポジトリのライセンスと異なる"],
     },
     {
@@ -227,6 +244,30 @@ describe("github-metadata", () => {
     const findings = await runGitHubMetadataChecks(bundle, { offline, fetchImpl });
     expect(findings.map((f) => `${f.status} ${f.title}`)).toEqual([UNVERIFIED]);
     expect(urls).toEqual([]);
+  });
+
+  test("配布元が混在するときは、対象外の Installer を未確認として示す", async () => {
+    const { fetchImpl, urls } = makeFetch();
+    const bundle = makeBundle(
+      {},
+      {
+        Installers: [
+          { InstallerUrl: URL_V1 },
+          { InstallerUrl: "https://example.com/arm64.zip?sig=secret", ReleaseDate: "2020-01-01" },
+          { InstallerUrl: URL_V1.replace("myapp.zip", "x86.zip") },
+        ],
+      },
+    );
+    const findings = await runGitHubMetadataChecks(bundle, { fetchImpl });
+    expect(findings.map((f) => `${f.status} ${f.title}`)).toEqual([
+      UNVERIFIED,
+      LICENSE_OK,
+      DATE_OK,
+    ]);
+    expect(findings[0].detail).toContain("Installers[1] (https://example.com/arm64.zip)");
+    expect(findings[0].detail).not.toContain("Installers[0]");
+    expect(findings[0].detail).not.toContain("Installers[2]");
+    expect(urls).toHaveLength(2);
   });
 
   test("同じリリースの複数アーキテクチャは 1 回だけ照合し、タグの / をエスケープする", async () => {
