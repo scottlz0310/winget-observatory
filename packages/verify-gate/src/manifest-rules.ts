@@ -165,6 +165,11 @@ export function evaluateManifestRules(
 ): GateFinding[] {
   const findings: GateFinding[] = [];
   const minVersion = options.minManifestVersion ?? DEFAULT_MIN_MANIFEST_VERSION;
+  // 指定された下限が推奨版より新しいと、推奨版へ更新しても fail のままになる
+  const targetVersion =
+    compareSemver(minVersion, RECOMMENDED_MANIFEST_VERSION) > 0
+      ? minVersion
+      : RECOMMENDED_MANIFEST_VERSION;
 
   // 1. 基本構成チェック
   if (
@@ -207,7 +212,7 @@ export function evaluateManifestRules(
         status: "fail",
         title: "ManifestVersion が未設定",
         detail: `${file.fileName} に ManifestVersion が記載されていません。`,
-        remediation: `ManifestVersion（推奨: ${RECOMMENDED_MANIFEST_VERSION}）を設定してください。`,
+        remediation: `ManifestVersion と $schema に ${targetVersion} を設定してください。`,
         file: file.fileName,
         guideRef: "CMN-02",
       });
@@ -221,7 +226,7 @@ export function evaluateManifestRules(
         status: "fail",
         title: "非推奨・旧版の ManifestVersion を使用",
         detail: `${file.fileName} の ManifestVersion (${manVer}) が下限 (${minVersion}) より古いです。`,
-        remediation: `全ファイルの ManifestVersion と $schema を ${RECOMMENDED_MANIFEST_VERSION} へ更新してください。`,
+        remediation: `全ファイルの ManifestVersion と $schema を ${targetVersion} へ更新してください。`,
         file: file.fileName,
         guideRef: "CMN-02",
       });
@@ -231,7 +236,10 @@ export function evaluateManifestRules(
         id: "CMN-02",
         status: "warn",
         title: "ManifestVersion が推奨版より古い",
-        detail: `${file.fileName} の ManifestVersion (${manVer}) は受け付けられますが、PR テンプレートの指定は ${RECOMMENDED_MANIFEST_VERSION} です。`,
+        detail:
+          compareSemver(manVer, DEFAULT_MIN_MANIFEST_VERSION) < 0
+            ? `${file.fileName} の ManifestVersion (${manVer}) は指定された下限 (${minVersion}) を満たしますが、winget-pkgs の審査では ${DEFAULT_MIN_MANIFEST_VERSION} 未満は更新を求められます。`
+            : `${file.fileName} の ManifestVersion (${manVer}) は審査で受け付けられますが、PR テンプレートの指定は ${RECOMMENDED_MANIFEST_VERSION} です。`,
         remediation: `新規に提出する場合は、全ファイルの ManifestVersion と $schema を ${RECOMMENDED_MANIFEST_VERSION} にすることを推奨します。`,
         file: file.fileName,
         guideRef: "CMN-02",

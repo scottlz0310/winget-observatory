@@ -144,28 +144,52 @@ describe("manifest-rules and gate-runner", () => {
   });
 
   test.each([
-    { version: "1.6.0", status: "fail" },
-    { version: "1.10.0", status: "fail" },
-    { version: "1.12.0", status: "warn" },
-    { version: "1.27.9", status: "warn" },
+    { version: "1.6.0", status: "fail", target: "1.28.0", detail: "下限 (1.12.0)" },
+    { version: "1.10.0", status: "fail", target: "1.28.0", detail: "下限 (1.12.0)" },
+    { version: "1.12.0", status: "warn", target: "1.28.0", detail: "審査で受け付けられます" },
+    { version: "1.27.9", status: "warn", target: "1.28.0", detail: "審査で受け付けられます" },
     { version: "1.28.0", status: "pass" },
     { version: "1.29.0", status: "pass" },
-    { version: "1.12.0", min: "1.28.0", status: "fail" },
-    { version: "1.10.0", min: "1.10.0", status: "warn" },
+    { version: "1.12.0", min: "1.28.0", status: "fail", target: "1.28.0", detail: "(1.28.0)" },
+    { version: "1.28.0", min: "1.29.0", status: "fail", target: "1.29.0", detail: "(1.29.0)" },
+    { version: "1.29.0", min: "1.29.0", status: "pass" },
+    {
+      version: "1.10.0",
+      min: "1.10.0",
+      status: "warn",
+      target: "1.28.0",
+      detail: "審査では 1.12.0 未満は更新を求められます",
+    },
+    { version: '""', status: "fail", target: "1.28.0", detail: "記載されていません" },
+    {
+      version: '""',
+      min: "1.29.0",
+      status: "fail",
+      target: "1.29.0",
+      detail: "記載されていません",
+    },
   ])(
     "ManifestVersion $version（下限の指定: $min）の CMN-02 は $status",
-    ({ version, min, status }) => {
+    ({ version, min, status, target, detail }) => {
       const tmpDir = mkdtempSync(join(tmpdir(), "vg-manifest-version-"));
       try {
-        writeManifestFixture(tmpDir, makeCleanPortableZipFixture({ manifestVersion: version }));
-        const findings = evaluateManifestRules(loadManifestBundle(tmpDir), {
-          minManifestVersion: min,
-        }).filter((f) => f.id === "CMN-02");
+        const evaluate = (manifestVersion: string) => {
+          writeManifestFixture(tmpDir, makeCleanPortableZipFixture({ manifestVersion }));
+          return evaluateManifestRules(loadManifestBundle(tmpDir), {
+            minManifestVersion: min,
+          }).filter((f) => f.id === "CMN-02");
+        };
+        const findings = evaluate(version);
 
         expect([...new Set<string>(findings.map((f) => f.status))]).toEqual([status]);
-        if (status !== "pass") {
+        if (target && detail) {
           expect(findings).toHaveLength(3);
-          expect(findings.every((f) => f.remediation?.includes("1.28.0"))).toBe(true);
+          for (const finding of findings) {
+            expect(finding.detail).toContain(detail);
+            expect(finding.remediation).toContain(target);
+          }
+          // 案内どおりに更新すれば合格になる
+          expect(evaluate(target).map((f) => f.status)).toEqual(["pass"]);
         }
       } finally {
         rmSync(tmpDir, { recursive: true, force: true });
