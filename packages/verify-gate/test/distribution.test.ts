@@ -94,19 +94,19 @@ describe("verify-gate distribution bundle & release provenance", () => {
       writeFileSync(
         join(manifestDir, "Example.Large.yaml"),
         [
-          "# yaml-language-server: $schema=https://aka.ms/winget-manifest.version.1.12.0.schema.json",
+          "# yaml-language-server: $schema=https://aka.ms/winget-manifest.version.1.28.0.schema.json",
           "PackageIdentifier: Example.Large",
           "PackageVersion: 1.0.0",
           "DefaultLocale: en-US",
           "ManifestType: version",
-          "ManifestVersion: 1.12.0",
+          "ManifestVersion: 1.28.0",
         ].join("\n"),
         "utf8",
       );
       writeFileSync(
         join(manifestDir, "Example.Large.locale.en-US.yaml"),
         [
-          "# yaml-language-server: $schema=https://aka.ms/winget-manifest.defaultLocale.1.12.0.schema.json",
+          "# yaml-language-server: $schema=https://aka.ms/winget-manifest.defaultLocale.1.28.0.schema.json",
           "PackageIdentifier: Example.Large",
           "PackageVersion: 1.0.0",
           "PackageLocale: en-US",
@@ -117,13 +117,13 @@ describe("verify-gate distribution bundle & release provenance", () => {
           "LicenseUrl: https://example.invalid/license",
           "ShortDescription: Large manifest pipe test",
           "ManifestType: defaultLocale",
-          "ManifestVersion: 1.12.0",
+          "ManifestVersion: 1.28.0",
         ].join("\n"),
         "utf8",
       );
       // 800 件の不備あり installer を生成し、>300KB の JSON レポートをパイプ出力させる
       const installerLines = [
-        "# yaml-language-server: $schema=https://aka.ms/winget-manifest.installer.1.12.0.schema.json",
+        "# yaml-language-server: $schema=https://aka.ms/winget-manifest.installer.1.28.0.schema.json",
         "PackageIdentifier: Example.Large",
         "PackageVersion: 1.0.0",
         "Installers:",
@@ -136,7 +136,7 @@ describe("verify-gate distribution bundle & release provenance", () => {
           "    InstallerSha256: invalid",
         );
       }
-      installerLines.push("ManifestType: installer", "ManifestVersion: 1.12.0");
+      installerLines.push("ManifestType: installer", "ManifestVersion: 1.28.0");
       writeFileSync(
         join(manifestDir, "Example.Large.installer.yaml"),
         installerLines.join("\n"),

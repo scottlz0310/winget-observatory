@@ -17,6 +17,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - verify-gate の Sandbox 検証で、時間切れになった GUI アプリを強制終了する前に、通常の終了を試すようにした。終了時に保存する設定も記録するため (#292)
 - verify-gate の `APP-NET-01` で、`PrivacyUrl` も通信の語もないときの表示を「要件チェックを通過」から、語句だけを見た結果であることが分かる文に変えた (#291)
 
+### Fixed
+
+- verify-gate の `CMN-02` が、審査で更新を求められる 1.10 の `ManifestVersion` を合格にしていたのを直した。1.12 未満は `fail`、1.12 以上 1.28 未満は `warn` にし、1.28.0 を案内する (#298)
+
 ## [0.19.0] - 2026-12-24
 
 ### Added

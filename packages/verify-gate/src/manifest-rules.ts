@@ -1,6 +1,9 @@
 import type { GateFinding, ManifestBundle, ParsedManifestFile } from "./types";
 
-export const DEFAULT_MIN_MANIFEST_VERSION = "1.10.0";
+/** 審査で受け付けられる下限。これより古いと更新を求められる */
+export const DEFAULT_MIN_MANIFEST_VERSION = "1.12.0";
+/** winget-pkgs の PR テンプレートが指定する版。変わったら合わせる（.github/evidence-refresh-reminder.md） */
+export const RECOMMENDED_MANIFEST_VERSION = "1.28.0";
 
 const SHA256_HEX_PATTERN = /^[0-9a-f]{64}$/i;
 const MUTABLE_URL_PATTERN =
@@ -162,6 +165,11 @@ export function evaluateManifestRules(
 ): GateFinding[] {
   const findings: GateFinding[] = [];
   const minVersion = options.minManifestVersion ?? DEFAULT_MIN_MANIFEST_VERSION;
+  // 指定された下限が推奨版より新しいと、推奨版へ更新しても fail のままになる
+  const targetVersion =
+    compareSemver(minVersion, RECOMMENDED_MANIFEST_VERSION) > 0
+      ? minVersion
+      : RECOMMENDED_MANIFEST_VERSION;
 
   // 1. 基本構成チェック
   if (
@@ -204,7 +212,7 @@ export function evaluateManifestRules(
         status: "fail",
         title: "ManifestVersion が未設定",
         detail: `${file.fileName} に ManifestVersion が記載されていません。`,
-        remediation: `最新の ManifestVersion（${minVersion} 以上）を設定してください。`,
+        remediation: `ManifestVersion と $schema に ${targetVersion} を設定してください。`,
         file: file.fileName,
         guideRef: "CMN-02",
       });
@@ -217,9 +225,22 @@ export function evaluateManifestRules(
         id: "CMN-02",
         status: "fail",
         title: "非推奨・旧版の ManifestVersion を使用",
-        detail: `${file.fileName} の ManifestVersion (${manVer}) が推奨下限 (${minVersion}) より古いです。`,
-        remediation:
-          "現行最新の ManifestVersion（例: 1.12.0 等、提出時点の PR テンプレート準拠）へ更新してください。",
+        detail: `${file.fileName} の ManifestVersion (${manVer}) が下限 (${minVersion}) より古いです。`,
+        remediation: `全ファイルの ManifestVersion と $schema を ${targetVersion} へ更新してください。`,
+        file: file.fileName,
+        guideRef: "CMN-02",
+      });
+    } else if (compareSemver(manVer, RECOMMENDED_MANIFEST_VERSION) < 0) {
+      schemaIssues++;
+      findings.push({
+        id: "CMN-02",
+        status: "warn",
+        title: "ManifestVersion が推奨版より古い",
+        detail:
+          compareSemver(manVer, DEFAULT_MIN_MANIFEST_VERSION) < 0
+            ? `${file.fileName} の ManifestVersion (${manVer}) は指定された下限 (${minVersion}) を満たしますが、winget-pkgs の審査では ${DEFAULT_MIN_MANIFEST_VERSION} 未満は更新を求められます。`
+            : `${file.fileName} の ManifestVersion (${manVer}) は審査で受け付けられますが、PR テンプレートの指定は ${RECOMMENDED_MANIFEST_VERSION} です。`,
+        remediation: `新規に提出する場合は、全ファイルの ManifestVersion と $schema を ${RECOMMENDED_MANIFEST_VERSION} にすることを推奨します。`,
         file: file.fileName,
         guideRef: "CMN-02",
       });

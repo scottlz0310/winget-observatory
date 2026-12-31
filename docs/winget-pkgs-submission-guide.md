@@ -76,7 +76,9 @@
 
 - **根拠**: 非推奨 `ManifestVersion` 関連指摘 125 件（`MERGED` 33 / `CLOSED` 92）。旧版のまま滞留すると `Close with reason: Stale with ManifestVersion Deprecated;` で一括クローズされる（例: [#448664](https://github.com/microsoft/winget-pkgs/pull/448664), [#448445](https://github.com/microsoft/winget-pkgs/pull/448445), [#448272](https://github.com/microsoft/winget-pkgs/pull/448272)）。PR チェックボックスだけチェックして旧スキーマを出し直すと差し戻される（例: [#436234](https://github.com/microsoft/winget-pkgs/pull/436234)）。
 - **対策**:
-  - 提出時点の `microsoft/winget-pkgs` PR テンプレートが要求する現行最新 `ManifestVersion`（例: `1.12.0` 等、提出直前に最新の `manifests/` または `wingetcreate` で確認）と `# yaml-language-server: $schema=...` を全 YAML で完全一致させる。
+  - `ManifestVersion` と `# yaml-language-server: $schema=...` を、全 YAML で `1.28.0` にそろえる（PR テンプレートの指定。2026-11-04 に 1.28 へ変更された）。提出直前に [PR テンプレート](https://github.com/microsoft/winget-pkgs/blob/master/.github/PULL_REQUEST_TEMPLATE.md) で最新の指定を確認する。
+  - `1.12` 未満は更新を求められる（[#454428](https://github.com/microsoft/winget-pkgs/pull/454428)）。verify-gate は `fail` にする。
+  - `1.12` 以上 `1.28` 未満は受け付けられ、版を新しくするためだけの更新は求められない（[#449415](https://github.com/microsoft/winget-pkgs/pull/449415)、[#456290](https://github.com/microsoft/winget-pkgs/pull/456290)）。verify-gate は `warn` にする。
   - `winget validate --manifest <dir>` を提出前にローカル実行してエラー 0 件にする。
 
 ### `CMN-03` `[機械検査可]` 不変・バージョン固定 `InstallerUrl` と `InstallerSha256` 一致

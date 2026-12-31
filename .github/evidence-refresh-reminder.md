@@ -31,7 +31,8 @@
 
 - [ ] `docs/winget-pkgs-submission-guide.md`: 根拠コーパスの期間と件数、§1 の表、チェック項目、構造的 NG 事例
 - [ ] `docs/templates/winget-pkgs-pr-template.md`: 根拠の件数と記入項目
-- [ ] `packages/verify-gate/src/`: 追加・変更・廃止する検査ルールとテスト（`ManifestVersion` の最新値を含む）
+- [ ] `packages/verify-gate/src/`: 追加・変更・廃止する検査ルールとテスト
+- [ ] `packages/verify-gate/src/manifest-rules.ts` の `RECOMMENDED_MANIFEST_VERSION` を [winget-pkgs の PR テンプレート](https://github.com/microsoft/winget-pkgs/blob/master/.github/PULL_REQUEST_TEMPLATE.md) と、`DEFAULT_MIN_MANIFEST_VERSION` を審査コメントで示される下限と照合する（ガイドの `CMN-02` も合わせる）
 - [ ] `packages/verify-gate/skills/winget-verify-gate/SKILL.md`: 手順と `version`
 - [ ] `README.md` / `packages/verify-gate/README.md`: 件数の記述
 - [ ] `CHANGELOG.md` を更新し、リリースする

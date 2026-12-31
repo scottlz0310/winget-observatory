@@ -28,7 +28,7 @@ function makeCleanPortableZipFixture(
     description?: string;
   } = {},
 ): Record<string, string> {
-  const mv = overrides.manifestVersion ?? "1.12.0";
+  const mv = overrides.manifestVersion ?? "1.28.0";
   const sv = overrides.schemaVersion ?? mv;
   return {
     "Example.MyCli.yaml": [
@@ -126,7 +126,7 @@ describe("manifest-rules and gate-runner", () => {
         tmpDir,
         makeCleanPortableZipFixture({
           manifestVersion: "1.6.0",
-          schemaVersion: "1.12.0",
+          schemaVersion: "1.28.0",
           installerUrl: "https://github.com/example/mycli/releases/latest/download/mycli.zip",
           description: "Adobe PDF AI assistant with OpenAI API key support",
         }),
@@ -142,6 +142,60 @@ describe("manifest-rules and gate-runner", () => {
       rmSync(tmpDir, { recursive: true, force: true });
     }
   });
+
+  test.each([
+    { version: "1.6.0", status: "fail", target: "1.28.0", detail: "下限 (1.12.0)" },
+    { version: "1.10.0", status: "fail", target: "1.28.0", detail: "下限 (1.12.0)" },
+    { version: "1.12.0", status: "warn", target: "1.28.0", detail: "審査で受け付けられます" },
+    { version: "1.27.9", status: "warn", target: "1.28.0", detail: "審査で受け付けられます" },
+    { version: "1.28.0", status: "pass" },
+    { version: "1.29.0", status: "pass" },
+    { version: "1.12.0", min: "1.28.0", status: "fail", target: "1.28.0", detail: "(1.28.0)" },
+    { version: "1.28.0", min: "1.29.0", status: "fail", target: "1.29.0", detail: "(1.29.0)" },
+    { version: "1.29.0", min: "1.29.0", status: "pass" },
+    {
+      version: "1.10.0",
+      min: "1.10.0",
+      status: "warn",
+      target: "1.28.0",
+      detail: "審査では 1.12.0 未満は更新を求められます",
+    },
+    { version: '""', status: "fail", target: "1.28.0", detail: "記載されていません" },
+    {
+      version: '""',
+      min: "1.29.0",
+      status: "fail",
+      target: "1.29.0",
+      detail: "記載されていません",
+    },
+  ])(
+    "ManifestVersion $version（下限の指定: $min）の CMN-02 は $status",
+    ({ version, min, status, target, detail }) => {
+      const tmpDir = mkdtempSync(join(tmpdir(), "vg-manifest-version-"));
+      try {
+        const evaluate = (manifestVersion: string) => {
+          writeManifestFixture(tmpDir, makeCleanPortableZipFixture({ manifestVersion }));
+          return evaluateManifestRules(loadManifestBundle(tmpDir), {
+            minManifestVersion: min,
+          }).filter((f) => f.id === "CMN-02");
+        };
+        const findings = evaluate(version);
+
+        expect([...new Set<string>(findings.map((f) => f.status))]).toEqual([status]);
+        if (target && detail) {
+          expect(findings).toHaveLength(3);
+          for (const finding of findings) {
+            expect(finding.detail).toContain(detail);
+            expect(finding.remediation).toContain(target);
+          }
+          // 案内どおりに更新すれば合格になる
+          expect(evaluate(target).map((f) => f.status)).toEqual(["pass"]);
+        }
+      } finally {
+        rmSync(tmpDir, { recursive: true, force: true });
+      }
+    },
+  );
 
   test.each([
     {
@@ -195,7 +249,7 @@ describe("manifest-rules and gate-runner", () => {
     {
       name: "単体 portable EXE に PortableCommandAlias を誤設定すると fail",
       installerYaml: [
-        "# yaml-language-server: $schema=https://aka.ms/winget-manifest.installer.1.12.0.schema.json",
+        "# yaml-language-server: $schema=https://aka.ms/winget-manifest.installer.1.28.0.schema.json",
         "PackageIdentifier: Example.Tool",
         "PackageVersion: 1.0.0",
         "Installers:",
@@ -205,7 +259,7 @@ describe("manifest-rules and gate-runner", () => {
         "    InstallerUrl: https://github.com/example/tool/releases/download/v1.0.0/tool.exe",
         `    InstallerSha256: ${VALID_SHA}`,
         "ManifestType: installer",
-        "ManifestVersion: 1.12.0",
+        "ManifestVersion: 1.28.0",
       ].join("\n"),
       expectedId: "APP-CLI-03",
       expectedStatus: "fail" as const,
@@ -213,7 +267,7 @@ describe("manifest-rules and gate-runner", () => {
     {
       name: "ZIP 内包 inno インストーラーに PortableCommandAlias を設定すると fail、UpgradeBehavior 未設定は warn",
       installerYaml: [
-        "# yaml-language-server: $schema=https://aka.ms/winget-manifest.installer.1.12.0.schema.json",
+        "# yaml-language-server: $schema=https://aka.ms/winget-manifest.installer.1.28.0.schema.json",
         "PackageIdentifier: Example.Tool",
         "PackageVersion: 1.0.0",
         "Installers:",
@@ -226,7 +280,7 @@ describe("manifest-rules and gate-runner", () => {
         "    InstallerUrl: https://github.com/example/tool/releases/download/v1.0.0/setup.zip",
         `    InstallerSha256: ${VALID_SHA}`,
         "ManifestType: installer",
-        "ManifestVersion: 1.12.0",
+        "ManifestVersion: 1.28.0",
       ].join("\n"),
       expectedId: "PKG-PORT-02",
       expectedStatus: "fail" as const,
@@ -234,7 +288,7 @@ describe("manifest-rules and gate-runner", () => {
     {
       name: "カスタム exe で InstallerSwitches.Silent 欠落は fail",
       installerYaml: [
-        "# yaml-language-server: $schema=https://aka.ms/winget-manifest.installer.1.12.0.schema.json",
+        "# yaml-language-server: $schema=https://aka.ms/winget-manifest.installer.1.28.0.schema.json",
         "PackageIdentifier: Example.Tool",
         "PackageVersion: 1.0.0",
         "Installers:",
@@ -244,7 +298,7 @@ describe("manifest-rules and gate-runner", () => {
         "    InstallerUrl: https://github.com/example/tool/releases/download/v1.0.0/setup.exe",
         `    InstallerSha256: ${VALID_SHA}`,
         "ManifestType: installer",
-        "ManifestVersion: 1.12.0",
+        "ManifestVersion: 1.28.0",
       ].join("\n"),
       expectedId: "PKG-INST-04",
       expectedStatus: "fail" as const,
@@ -252,7 +306,7 @@ describe("manifest-rules and gate-runner", () => {
     {
       name: "スクリプト拡張子 (.ps1) の直接参照は NG-01 で fail",
       installerYaml: [
-        "# yaml-language-server: $schema=https://aka.ms/winget-manifest.installer.1.12.0.schema.json",
+        "# yaml-language-server: $schema=https://aka.ms/winget-manifest.installer.1.28.0.schema.json",
         "PackageIdentifier: Example.Tool",
         "PackageVersion: 1.0.0",
         "Installers:",
@@ -265,7 +319,7 @@ describe("manifest-rules and gate-runner", () => {
         "    InstallerUrl: https://github.com/example/tool/releases/download/v1.0.0/tool.zip",
         `    InstallerSha256: ${VALID_SHA}`,
         "ManifestType: installer",
-        "ManifestVersion: 1.12.0",
+        "ManifestVersion: 1.28.0",
       ].join("\n"),
       expectedId: "NG-01",
       expectedStatus: "fail" as const,
@@ -406,7 +460,7 @@ describe("manifest-rules and gate-runner", () => {
           "PublisherUrl: http://example.com",
           "License: MIT",
           "ManifestType: defaultLocale",
-          "ManifestVersion: 1.12.0",
+          "ManifestVersion: 1.28.0",
         ].join("\n"),
       });
       const findings = evaluateManifestRules(loadManifestBundle(tmpDir));
@@ -428,7 +482,7 @@ describe("manifest-rules and gate-runner", () => {
       writeManifestFixture(tmpDir, {
         ...base,
         "Example.MyCli.installer.yaml": [
-          "# yaml-language-server: $schema=https://aka.ms/winget-manifest.installer.1.12.0.schema.json",
+          "# yaml-language-server: $schema=https://aka.ms/winget-manifest.installer.1.28.0.schema.json",
           "PackageIdentifier: Example.MyCli",
           "PackageVersion: 1.0.0",
           "Installers:",
@@ -447,7 +501,7 @@ describe("manifest-rules and gate-runner", () => {
           "    InstallerUrl: http://insecure.example.com/mycli-arm64.exe",
           `    InstallerSha256: ${VALID_SHA}`,
           "ManifestType: installer",
-          "ManifestVersion: 1.12.0",
+          "ManifestVersion: 1.28.0",
           "",
         ].join("\n"),
       });
@@ -504,7 +558,7 @@ describe("manifest-rules and gate-runner", () => {
       writeManifestFixture(tmpDir, {
         ...base,
         "Example.MyCli.installer.yaml": [
-          "# yaml-language-server: $schema=https://aka.ms/winget-manifest.installer.1.12.0.schema.json",
+          "# yaml-language-server: $schema=https://aka.ms/winget-manifest.installer.1.28.0.schema.json",
           "PackageIdentifier: Example.MyCli",
           "PackageVersion: 1.0.0",
           "Installers:",
@@ -520,7 +574,7 @@ describe("manifest-rules and gate-runner", () => {
           "      PackageDependencies:",
           "        - PackageIdentifier: Microsoft.VCRedist.2015+.x64",
           "ManifestType: installer",
-          "ManifestVersion: 1.12.0",
+          "ManifestVersion: 1.28.0",
           "",
         ].join("\n"),
       });
@@ -539,7 +593,7 @@ describe("manifest-rules and gate-runner", () => {
       writeManifestFixture(tmpDir, {
         ...base,
         "Example.MyCli.installer.yaml": [
-          "# yaml-language-server: $schema=https://aka.ms/winget-manifest.installer.1.12.0.schema.json",
+          "# yaml-language-server: $schema=https://aka.ms/winget-manifest.installer.1.28.0.schema.json",
           "PackageIdentifier: Example.MyCli",
           "PackageVersion: 1.0.0",
           "Installers:",
@@ -555,7 +609,7 @@ describe("manifest-rules and gate-runner", () => {
           "    InstallerUrl: https://github.com/example/mycli/releases/download/v1.0.0/mycli-arm64.exe",
           `    InstallerSha256: ${VALID_SHA}`,
           "ManifestType: installer",
-          "ManifestVersion: 1.12.0",
+          "ManifestVersion: 1.28.0",
           "",
         ].join("\n"),
       });
@@ -641,7 +695,7 @@ describe("manifest-rules and gate-runner", () => {
       writeManifestFixture(tmpDir, {
         ...base,
         "Example.MyCli.installer.yaml": [
-          "# yaml-language-server: $schema=https://aka.ms/winget-manifest.installer.1.12.0.schema.json",
+          "# yaml-language-server: $schema=https://aka.ms/winget-manifest.installer.1.28.0.schema.json",
           "PackageIdentifier: Example.MyCli",
           "PackageVersion: 1.0.0",
           "Dependencies:",
@@ -654,7 +708,7 @@ describe("manifest-rules and gate-runner", () => {
           `    InstallerSha256: ${VALID_SHA}`,
           ...entryDepsLines,
           "ManifestType: installer",
-          "ManifestVersion: 1.12.0",
+          "ManifestVersion: 1.28.0",
           "",
         ].join("\n"),
       });
