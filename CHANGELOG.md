@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- verify-gate に `CMN-08` を追加した。`InstallerUrl` が GitHub Releases のとき、`License`・`ReleaseDate`・プレリリースの明記を GitHub の公開情報と照合し、食い違えば `warn` を出す。照合できないときは `skip`（未確認）にする (#299)
 - verify-gate の Sandbox 検証で、実行中に増えたファイルと、アンインストール後に残ったファイルのパスを `sandbox-result.json` の `fileChanges` に記録し、`APP-DATA-01` で評価するようにした。内容は読まない (#292)
 - verify-gate に `APP-DATA-01` を追加した。`PrivacyUrl` がなければ、説明文に通信の語がなくても `warn` を出す。外部通信のないアプリでも、設定や履歴を端末に保存するとポリシー 1.5.1 で差し戻されるため。提出ガイドに該当条件とポリシーに書く項目を、PR 本文テンプレートに保存データの欄を追加した (#291)
 

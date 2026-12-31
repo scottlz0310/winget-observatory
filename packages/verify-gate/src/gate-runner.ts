@@ -1,4 +1,5 @@
 import { resolve } from "node:path";
+import { runGitHubMetadataChecks } from "./github-metadata";
 import { loadManifestBundle } from "./manifest-loader";
 import {
   evaluateManifestRules,
@@ -238,6 +239,13 @@ export async function runManifestGate(
     fetchImpl: deps.fetchImpl,
   });
   findings.push(...netFindings);
+  findings.push(
+    ...(await runGitHubMetadataChecks(bundle, {
+      offline: options.offline,
+      timeoutMs: options.timeoutMs,
+      fetchImpl: deps.fetchImpl,
+    })),
+  );
 
   if (options.binaryPath) {
     const inspect = deps.inspectPe ?? inspectPeFile;
