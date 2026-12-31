@@ -206,6 +206,9 @@ export interface ReviewFeedbackPeriod {
   until?: string;
 }
 
+/** 集計期間の基準日（pr: PR のマージ日または更新日、comment: 指摘コメントの投稿日） */
+export type ReviewFeedbackPeriodBasis = "pr" | "comment";
+
 /** 差し戻しの有無別の起票→マージ所要日数 */
 export interface MergeDurationRow {
   group: "no-feedback" | "feedback" | "blocking" | "non-blocking";
@@ -220,6 +223,8 @@ export interface ReviewFeedbackSummary {
   generatedAt: string;
   /** 期間指定で絞った場合のみ */
   period?: ReviewFeedbackPeriod;
+  /** 期間の基準日。省略時は pr */
+  periodBasis?: ReviewFeedbackPeriodBasis;
   /** MERGED を集計対象にし、レコードの絞り込みがない場合のみ */
   mergeDurations?: MergeDurationRow[];
   totalFeedbackPrs: number;
@@ -273,5 +278,7 @@ export interface CollectReviewFeedbackOptions {
   reclassify: boolean;
   reportSince?: string;
   reportUntil?: string;
+  /** 省略時は pr */
+  reportBy?: ReviewFeedbackPeriodBasis;
   now?: Date;
 }

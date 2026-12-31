@@ -2,6 +2,8 @@
 
 > **根拠コーパス**: `winget-observatory`（`collect-review-feedback` `schemaVersion = 2`）により収集・精製した、`microsoft/winget-pkgs` 直近 90 日窓（2026-08-30〜2026-11-26）の初回提出（`New package:`）PR **全 3,603 件**（`MERGED` 1,462 件 + `CLOSED` 2,141 件、うち差し戻し・却下 **943 件**［ブロッキング 890 / 非ブロッキング助言のみ 53］、指摘コメント **1,783 件**）。
 >
+> **追加の調査**: 上のコーパスは、2026-12-13 に始まった詳細レビューを含まない。この時期の傾向は [§1.4](#14-2026-12-13-以降の詳細レビューの傾向) に分けて示す。
+>
 > **併用テンプレート**: PR 作成時は [先回り PR 本文テンプレート](templates/winget-pkgs-pr-template.md) を併用し、メンテナの質問往復を初回から潰してください。
 
 ---
@@ -45,6 +47,31 @@
 
 > **最重要示唆**: 差し戻しを受けた **`portable` PR の 73.7%**・**`wix` の 64.1%**・**`zip` の 58.4%** がマージに至らず `CLOSED` になっています。特に Portable / ZIP 系は「開発機では動くがクリーン VM で落ちる」罠を提出前に潰しておくことが決定的に重要です。
 
+### 1.4 2026-12-13 以降の詳細レビューの傾向
+
+2026-12-13 から、モデレーターが Copilot で下書きした詳細レビューを、審査中の PR へ一斉に付け始めた。§1.1〜1.3 とは審査の様子が違うので、**いま提出するなら、まずこの表の上位 2 つを確認する**。
+
+- **対象**: 12/1 以降に更新された `New package` の PR 9,366 件のうち、12/13〜12/31 に詳細レビューを受けた 2,082 件（審査中 1,071 / マージ済み 511 / クローズ 500）。
+- **数え方**: コメントの投稿日で絞り、語句で数えた粗い分類。重複を含む。§1.2 とは対象も数え方も違うため、割合を直接比べられない。
+
+| 指摘                                             |  PR 件数 |  割合 | 対応するチェック            |
+| ------------------------------------------------ | -------: | ----: | --------------------------- |
+| `PrivacyUrl`・プライバシーポリシー（1.5.1 など） | 1,628 件 | 78.2% | `APP-DATA-01`, `APP-NET-01` |
+| 古いスキーマ版（1.12 未満）                      |   688 件 | 33.0% | `CMN-02`                    |
+| **上の 2 つのどちらか**                          | 1,860 件 | 89.3% |                             |
+
+`PrivacyUrl` 関連のコメント 1,674 件のうち、ローカル保存に触れるものは 1,221 件（73%）、そのうち通信に触れないものは 194 件だった。通信しないアプリも対象になる。
+
+次の指摘は少ないが、説明文の修正だけでは済まないことがある。件数は、ポリシーの条項番号を引用した PR を数えたもの。
+
+| ポリシー                     | PR 件数 | 対応するチェック       |
+| ---------------------------- | ------: | ---------------------- |
+| 2.12 利用者の投稿コンテンツ  |   14 件 | `APP-NET-04`           |
+| 2.2 第三者のコンテンツの権利 |    8 件 | `NG-04`                |
+| 1.1.1 製品を正確に表す説明   |    5 件 | `CMN-04`, `APP-NET-02` |
+| 1.8.3 課金と試用の条件の明記 |    5 件 | `APP-NET-02`           |
+| 1.1.4 開発元の配布場所       |    4 件 | `CMN-03`, `NG-04`      |
+
 ---
 
 ## 2. 配布形式 × アプリ種別 適用チェックマトリクス
@@ -58,7 +85,7 @@
 | **配布形式: インストーラー系（ZIP 内包インストーラー含む）** (`inno` / `nullsoft` / `wix` / `msi` / `exe`、および `zip` + 非 `portable` の `NestedInstallerType`) | `PKG-INST-01` 〜 `PKG-INST-06`（`zip` 配布時は `PKG-PORT-02` の内包パス・形式整合も併用） |
 | **アプリ種別: CLI ツール**                                                                                                                                        | `APP-CLI-01` 〜 `APP-CLI-03`                                                              |
 | **アプリ種別: GUI / GPU / WebView2 アプリ**                                                                                                                       | `APP-GUI-01` 〜 `APP-GUI-03`                                                              |
-| **アプリ種別: 外部通信・AI・認証・課金あり**                                                                                                                      | `APP-NET-01` 〜 `APP-NET-03`                                                              |
+| **アプリ種別: 外部通信・AI・認証・課金あり**                                                                                                                      | `APP-NET-01` 〜 `APP-NET-04`                                                              |
 | **データの読み取り・ローカル保存（全アプリ種別）**                                                                                                                | `APP-DATA-01`                                                                             |
 
 ---
@@ -74,7 +101,7 @@
 
 ### `CMN-02` `[機械検査可]` 最新 `ManifestVersion` とスキーマヘッダの一致
 
-- **根拠**: 非推奨 `ManifestVersion` 関連指摘 125 件（`MERGED` 33 / `CLOSED` 92）。旧版のまま滞留すると `Close with reason: Stale with ManifestVersion Deprecated;` で一括クローズされる（例: [#448664](https://github.com/microsoft/winget-pkgs/pull/448664), [#448445](https://github.com/microsoft/winget-pkgs/pull/448445), [#448272](https://github.com/microsoft/winget-pkgs/pull/448272)）。PR チェックボックスだけチェックして旧スキーマを出し直すと差し戻される（例: [#436234](https://github.com/microsoft/winget-pkgs/pull/436234)）。
+- **根拠**: 12/13 以降の詳細レビューで 688 件（33.0%、[§1.4](#14-2026-12-13-以降の詳細レビューの傾向)）。冒頭のコーパスでは、非推奨 `ManifestVersion` 関連指摘 125 件（`MERGED` 33 / `CLOSED` 92）。旧版のまま滞留すると `Close with reason: Stale with ManifestVersion Deprecated;` で一括クローズされる（例: [#448664](https://github.com/microsoft/winget-pkgs/pull/448664), [#448445](https://github.com/microsoft/winget-pkgs/pull/448445), [#448272](https://github.com/microsoft/winget-pkgs/pull/448272)）。PR チェックボックスだけチェックして旧スキーマを出し直すと差し戻される（例: [#436234](https://github.com/microsoft/winget-pkgs/pull/436234)）。
 - **対策**:
   - `ManifestVersion` と `# yaml-language-server: $schema=...` を、全 YAML で `1.28.0` にそろえる（PR テンプレートの指定。2026-11-04 に 1.28 へ変更された）。提出直前に [PR テンプレート](https://github.com/microsoft/winget-pkgs/blob/master/.github/PULL_REQUEST_TEMPLATE.md) で最新の指定を確認する。
   - `1.12` 未満は更新を求められる（[#454428](https://github.com/microsoft/winget-pkgs/pull/454428)）。verify-gate は `fail` にする。
@@ -87,6 +114,7 @@
 - **対策**:
   - `releases/latest/download/...` のような**可変 URL は禁止**。必ずタグ固定（`releases/download/v1.2.3/...`）の不変 URL を使用する。
   - PR 待機中にリリース資産を差し替えたり削除したりしない（審査到達時に 404 や `Error-Hash-Mismatch` になると即差し戻し）。
+  - 版ごとに固有の URL を使う。同じ URL の中身を版ごとに差し替える配布は、ポリシー 1.1.4 で差し戻される（[#461997](https://github.com/microsoft/winget-pkgs/pull/461997)）。審査中に配布が終わって 404 になった例もある（[#456290](https://github.com/microsoft/winget-pkgs/pull/456290)、[#458247](https://github.com/microsoft/winget-pkgs/pull/458247)）。
   - `ReleaseNotesUrl` や `LicenseUrl` も HTTP 200 を返す実在 URL であることを確認する。
 
 ### `CMN-04` `[機械検査可]` `License` / `LicenseUrl` / `PackageUrl` / `Copyright` の整備
@@ -95,6 +123,7 @@
 - **対策**:
   - `License` を書いたら対応する `LicenseUrl`（リポジトリ内の `LICENSE` ファイルへの永続 URL）も必ず記載する。
   - `PackageUrl`・`PublisherUrl`・`Copyright`・`ShortDescription` を実態と一致させ、誇大宣伝や他社ブランド名の混入を避ける。
+  - 利用者に影響する制限は `Description` に書く。UI が中国語だけであること（[#456314](https://github.com/microsoft/winget-pkgs/pull/456314)）や、Windows 版が実験的な提供であること（[#504729](https://github.com/microsoft/winget-pkgs/pull/504729)）の明記を求められた例がある（ポリシー 1.1.1）。
 
 ### `CMN-05` `[自己確認]` `PackageLocale` とアプリ実 UI 言語の一致
 
@@ -297,15 +326,25 @@
 
 #### `APP-NET-02` `[自己確認]` 有料ライセンス・サブスクリプション・インアプリ課金の明示
 
-- **根拠**: 有料プラン・ライセンス記載不備の差し戻し（例: [#431405](https://github.com/microsoft/winget-pkgs/pull/431405)）。
+- **根拠**: 有料プラン・ライセンス記載不備の差し戻し（例: [#431405](https://github.com/microsoft/winget-pkgs/pull/431405)）。ポリシー 1.8.3 による、試用条件と課金の明記の要求（[#487950](https://github.com/microsoft/winget-pkgs/pull/487950)、[#491093](https://github.com/microsoft/winget-pkgs/pull/491093)、[#455588](https://github.com/microsoft/winget-pkgs/pull/455588)）。
 - **対策**:
   - フリーミアム・試用版・有料ライセンスを伴う場合は `License` を `Proprietary` 等実態に合わせて設定し、課金体系が誤解されないよう `Description`・`PurchaseUrl`（該当時）を整備する。
+  - `Description` には、試用期間、無料で使える範囲と有料の機能、支払い方式（買い切り・月額など）と価格帯を書く。公式サイトの料金や規約の記載とも矛盾しないようにする（[#447470](https://github.com/microsoft/winget-pkgs/pull/447470)）。
 
 #### `APP-NET-03` `[自己確認]` 高リスク領域（金融・広範 OAuth）の事前確認
 
 - **根拠**: バンキング系（`Policy-Test-1.8` [#467675](https://github.com/microsoft/winget-pkgs/pull/467675)）、Gmail/Drive 等の広範 OAuth アクセス（[#440393](https://github.com/microsoft/winget-pkgs/pull/440393)）。
 - **対策**:
   - 金融取引・認証情報管理・広範な個人データアクセスを行うアプリは審査が特に厳格なため、最小権限設計と詳細なプライバシーポリシー・来歴説明を提出前に揃える。
+
+#### `APP-NET-04` `[自己確認]` 利用者の投稿がほかの利用者に見える機能の管理
+
+- **根拠**: ポリシー 2.12（User Generated Content）を引いた指摘 14 件（例: 暗号化メッセンジャー [#453011](https://github.com/microsoft/winget-pkgs/pull/453011)、画面とファイルの共有 [#450762](https://github.com/microsoft/winget-pkgs/pull/450762)、メモの共有 [#452614](https://github.com/microsoft/winget-pkgs/pull/452614)）。
+- **該当するもの**: チャット、ファイルや画面の共有、公開プロフィール、プラグインやクイズの投稿など、ほかの利用者の投稿をアプリ内で表示する機能。
+- **対策**: 次の 3 つを用意し、公開文書の URL を PR 本文に書く。
+  1. 利用規約またはコンテンツのガイドライン
+  2. 不適切な投稿を報告する手段、または事前に審査する仕組み
+  3. 違反した投稿を削除または非表示にする手段
 
 ### 5.4 データの読み取り・ローカル保存（全アプリ種別）
 
@@ -356,8 +395,8 @@
 
 ### `NG-04` `[自己確認]` 来歴不明バイナリ・非公式リパック・別ドメインホスト
 
-- **根拠**: `Validation-Domain`（`CLOSED` 11 件、`MERGED` でも要理由説明 [#412167](https://github.com/microsoft/winget-pkgs/pull/412167)）。
-- **対策**: `PublisherUrl` と異なるドメイン（CDN / Object Storage / 個人ストレージ等）から `InstallerUrl` を配信する場合は、公式サイトからその URL へリンクされている根拠を PR 本文に明記する。公式リリース外の非公式リパックは原則不可。
+- **根拠**: `Validation-Domain`（`CLOSED` 11 件、`MERGED` でも要理由説明 [#412167](https://github.com/microsoft/winget-pkgs/pull/412167)）。第三者が置き直した ZIP に、開発元の許諾の根拠を求めた例（ポリシー 1.1.4、[#471928](https://github.com/microsoft/winget-pkgs/pull/471928)）、同梱物の権利の根拠を求めた例（ポリシー 2.2、[#456514](https://github.com/microsoft/winget-pkgs/pull/456514)、[#450369](https://github.com/microsoft/winget-pkgs/pull/450369)）。
+- **対策**: `PublisherUrl` と異なるドメイン（CDN / Object Storage / 個人ストレージ等）から `InstallerUrl` を配信する場合は、公式サイトからその URL へリンクされている根拠を PR 本文に明記する。公式リリース外の非公式リパックは原則不可。音声・画像・スクリプトなど、同梱する第三者の素材は、ライセンスと出典を公開文書で示せるようにしておく。
 
 ---
 
@@ -370,7 +409,7 @@
 | **1. 静的マニフェスト・URL 検査** `[機械検査可]`        | `CMN-02`, `CMN-03`, `CMN-04`, `CMN-06`, `CMN-08`, `PKG-PORT-02`, `PKG-PORT-05`, `PKG-INST-02`, `APP-CLI-03`                                              | `winget validate`、現行 `ManifestVersion` 検査、HTTP HEAD/GET 到達性・SHA-256 照合、不変 URL パターン検査、単体 `portable` の `Commands` 検査、`zip` 内実体に応じた `NestedInstallerType` / `RelativeFilePath` 分岐検証（`NestedInstallerType: portable` 時のみ `NestedInstallerFiles[].PortableCommandAlias` 検査、非 `portable` 時はインストーラー系ルール適用）、`LicenseUrl`/`PrivacyUrl`/`UpgradeBehavior` 検査、`Policy-Test` 誤検知語句スキャン |
 | **2. PE バイナリ静的検査** `[機械検査可]`               | `PKG-PORT-01`, `PKG-PORT-05`, `PKG-INST-05`, `CMN-07`                                                                                                    | PE ヘッダの Machine（`x64`/`arm64`/`x86`）照合、Import Table の `VCRUNTIME140.dll` / `MSVCP140.dll` 等未同梱 DLL 依存検出、Authenticode 署名有無確認                                                                                                                                                                                                                                                                                                   |
 | **3. Windows Sandbox クリーン VM 検証** `[Sandbox検証]` | `PKG-PORT-03`, `PKG-INST-01`, `PKG-INST-03`, `PKG-INST-04`, `APP-CLI-01`, `APP-CLI-02`, `APP-GUI-01`, `APP-GUI-02`, `APP-GUI-03`, `APP-DATA-01`, `NG-03` | [§7.1 の手順](#71-windows-sandbox-クリーン環境での検証手順)（`Tools/SandboxTest.ps1` または `LocalManifestFiles` 有効化後の `winget install -m`）で導入 → レジストリ ARP 値抽出・マニフェスト突き合わせ → CLI 引数なし終了コード & `--version` 検証 → GUI 起動・解像度確認 → `winget uninstall` 残骸確認                                                                                                                                               |
-| **4. 先回り PR 本文作成 & CLA** `[自己確認]`            | `CMN-01`, `CMN-05`, `CMN-07`, `PKG-PORT-04`, `APP-NET-01`〜`03`, `APP-DATA-01`, `NG-01`, `NG-02`, `NG-04`                                                | [先回り PR 本文テンプレート](templates/winget-pkgs-pr-template.md) を記入して提出し、直後に `@microsoft-github-policy-service agree` をコメント                                                                                                                                                                                                                                                                                                        |
+| **4. 先回り PR 本文作成 & CLA** `[自己確認]`            | `CMN-01`, `CMN-05`, `CMN-07`, `PKG-PORT-04`, `APP-NET-01`〜`04`, `APP-DATA-01`, `NG-01`, `NG-02`, `NG-04`                                                | [先回り PR 本文テンプレート](templates/winget-pkgs-pr-template.md) を記入して提出し、直後に `@microsoft-github-policy-service agree` をコメント                                                                                                                                                                                                                                                                                                        |
 
 ### 7.1 Windows Sandbox クリーン環境での検証手順
 

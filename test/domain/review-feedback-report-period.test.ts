@@ -2,10 +2,14 @@ import { describe, expect, test } from "bun:test";
 import {
   formatReviewFeedbackMarkdown,
   isWithinReportPeriod,
+  restrictToCommentPeriod,
   summarizeMergeDurations,
   summarizeReviewFeedback,
 } from "../../src/domain/review-feedback-report";
-import type { ReviewFeedbackCorpusEntry } from "../../src/models/review-feedback";
+import type {
+  ReviewFeedbackCorpusEntry,
+  ReviewFeedbackRecord,
+} from "../../src/models/review-feedback";
 
 const entry = (overrides: Record<string, unknown>) =>
   ({
@@ -40,6 +44,43 @@ describe("レポートの集計期間", () => {
     [{ until: "2026-09-10" }, false],
   ])("片側だけの指定: %j", (partial, expected) => {
     expect(isWithinReportPeriod(entry({}), partial)).toBe(expected);
+  });
+});
+
+describe("コメントの投稿日による絞り込み", () => {
+  const at = (createdAt: string, body = "Please add PrivacyUrl") => ({ createdAt, body });
+  const record = (feedbackItems: unknown[], authorReplies: unknown[] = []) =>
+    entry({
+      entryType: "feedback",
+      feedbackItems,
+      authorReplies,
+    }) as unknown as ReviewFeedbackRecord;
+  const period = { since: "2026-12-13", until: "2026-12-31" };
+
+  test.each([
+    ["開始日の 0 時", "2026-12-13T00:00:00Z", true],
+    ["開始日の前日末", "2026-12-12T23:59:59Z", false],
+    ["終了日の末尾", "2026-12-31T23:59:59Z", true],
+    ["壊れた日時は対象外", "invalid", false],
+  ])("%s", (_name, createdAt, expected) => {
+    expect(restrictToCommentPeriod(record([at(createdAt)]), period) !== null).toBe(expected);
+  });
+
+  test("期間外の指摘と返信を、分類と深刻度の判定に使わない", () => {
+    const advisory = "No blocking issues were found. Consider adding PrivacyUrl.";
+    const result = restrictToCommentPeriod(
+      record(
+        [
+          at("2026-10-01T00:00:00Z", "VCRUNTIME140.dll fails to start"),
+          at("2026-12-20T00:00:00Z", advisory),
+        ],
+        [at("2026-10-02T00:00:00Z", "Fixed the vcredist dependency")],
+      ),
+      period,
+    );
+    expect(result?.categories).toEqual(["privacy-policy"]);
+    expect(result?.hasBlockingFeedback).toBe(false);
+    expect(result?.authorReplies).toEqual([]);
   });
 });
 
