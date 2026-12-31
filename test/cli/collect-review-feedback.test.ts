@@ -1295,8 +1295,101 @@ describe("collect-review-feedback の集計期間引数", () => {
     [["--report-since", "2026-02-30"], "実在する日付"],
     [["--report-until", "2026/11/26"], "実在する日付"],
     [["--report-since", "2026-11-26", "--report-until", "2026-08-30"], "以前の日付"],
+    [["--report-by", "merged", "--report-since", "2026-11-26"], "pr または comment"],
+    [["--report-by", "comment"], "--report-since または --report-until"],
   ])("不正な指定を拒否する: %j", (argv, message) => {
     expect(() => parseArgs(argv)).toThrow(message);
+  });
+});
+
+describe("collect-review-feedback のコメント投稿日による再集計", () => {
+  const comment = (createdAt: string, body: string) => ({
+    source: "issue_comment",
+    author: "maintainer",
+    authorAssociation: "MEMBER",
+    createdAt,
+    body,
+    hasImage: false,
+  });
+  const record = (number: number, state: string, feedbackItems: unknown[]) => ({
+    schemaVersion: 2,
+    entryType: "feedback",
+    repository: "microsoft/winget-pkgs",
+    number,
+    title: "New package: Example.App version 1.0.0",
+    url: `https://github.com/microsoft/winget-pkgs/pull/${number}`,
+    state,
+    createdAt: "2026-09-01T00:00:00Z",
+    updatedAt: "2026-12-31T00:00:00Z",
+    mergedAt: state === "MERGED" ? "2026-12-31T00:00:00Z" : null,
+    closedAt: null,
+    author: "author",
+    authorAssociation: "NONE",
+    commitCount: 1,
+    triggers: ["needs-author-feedback-label"],
+    currentLabels: [],
+    historicalFeedbackLabels: [],
+    installer: {
+      files: [],
+      installerTypes: [],
+      nestedInstallerTypes: [],
+      architectures: [],
+      scopes: [],
+      isPortable: false,
+    },
+    feedbackItems,
+    authorReplies: [],
+    categories: ["dll-runtime"],
+    categoryMatches: [{ category: "dll-runtime", matchedKeywords: ["VCRUNTIME140"] }],
+    collectedAt: "2027-01-01T00:00:00Z",
+  });
+
+  test("審査中を含め、期間内の指摘だけで件数と分類を出し、コーパスは全件残す", async () => {
+    const tmpDir = mkdtempSync(join(tmpdir(), "winget-feedback-comment-"));
+    const outputPath = join(tmpDir, "review-feedback.jsonl");
+    const old = comment("2026-10-01T00:00:00Z", "VCRUNTIME140.dll is needed");
+    const entries = [
+      record(1, "OPEN", [old, comment("2026-12-20T00:00:00Z", "Please add PrivacyUrl")]),
+      record(2, "MERGED", [old]),
+    ];
+    writeFileSync(outputPath, `${entries.map((e) => JSON.stringify(e)).join("\n")}\n`);
+    const unused = async (): Promise<never> => {
+      throw new Error("--fetch-budget 0 では API を呼ばない");
+    };
+    const run = (basis: string) =>
+      runCollectReviewFeedback(
+        parseArgs([
+          "--fetch-budget",
+          "0",
+          "--states",
+          "merged,open,closed",
+          "--report-since",
+          "2026-12-13",
+          "--report-by",
+          basis,
+          "--output-path",
+          outputPath,
+        ]),
+        { searchIssuesDetailed: unused, graphql: unused, getRateLimit: unused },
+        () => {},
+      );
+
+    try {
+      const byComment = await run("comment");
+      expect(byComment.records.map((r) => r.number)).toEqual([1]);
+      expect(byComment.records[0].feedbackItems).toHaveLength(1);
+      expect(byComment.records[0].categories).toEqual(["privacy-policy"]);
+      expect(byComment.summary.mergeDurations).toBeUndefined();
+      expect(byComment.markdownReport).toContain("指摘コメントの投稿日");
+      expect(byComment.allEntries).toHaveLength(2);
+
+      const byPr = await run("pr");
+      expect(byPr.records).toHaveLength(2);
+      expect(byPr.summary.mergeDurations).toBeDefined();
+      expect(byPr.markdownReport).toContain("MERGED は mergedAt");
+    } finally {
+      rmSync(tmpDir, { recursive: true, force: true });
+    }
   });
 });
 

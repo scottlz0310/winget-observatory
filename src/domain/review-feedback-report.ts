@@ -10,6 +10,7 @@ import type {
   ReviewFeedbackCategoryId,
   ReviewFeedbackCorpusEntry,
   ReviewFeedbackPeriod,
+  ReviewFeedbackPeriodBasis,
   ReviewFeedbackPrState,
   ReviewFeedbackRecord,
   ReviewFeedbackSummary,
@@ -23,6 +24,7 @@ import {
 } from "./formatters";
 import {
   CATEGORY_LABELS,
+  categorizeFeedback,
   classifyFeedbackCommentSeverity,
   hasBlockingFeedbackItems,
 } from "./review-feedback";
@@ -53,6 +55,21 @@ const MERGE_DURATION_LABELS: Record<MergeDurationRow["group"], string> = {
   "non-blocking": "うち非ブロッキング助言のみ",
 };
 
+function isDateWithinPeriod(iso: string, period: ReviewFeedbackPeriod): boolean {
+  const ms = Date.parse(iso);
+  if (!Number.isFinite(ms)) return false;
+  const date = new Date(ms).toISOString().slice(0, 10);
+  return (
+    (period.since === undefined || date >= period.since) &&
+    (period.until === undefined || date <= period.until)
+  );
+}
+
+const PERIOD_BASIS_LABELS: Record<ReviewFeedbackPeriodBasis, string> = {
+  pr: "MERGED は mergedAt、それ以外は updatedAt",
+  comment: "指摘コメントの投稿日。期間外の指摘は除く",
+};
+
 /**
  * エントリが集計対象期間に入るかを判定する。基準日は収集クエリと同じく MERGED は mergedAt、
  * それ以外は updatedAt（UTC の暦日）。起票日で絞ると右打ち切りで値が歪むため使わない。
@@ -62,13 +79,29 @@ export function isWithinReportPeriod(
   period: ReviewFeedbackPeriod,
 ): boolean {
   const iso = entry.state === "MERGED" ? (entry.mergedAt ?? entry.updatedAt) : entry.updatedAt;
-  const ms = Date.parse(iso);
-  if (!Number.isFinite(ms)) return false;
-  const date = new Date(ms).toISOString().slice(0, 10);
-  return (
-    (period.since === undefined || date >= period.since) &&
-    (period.until === undefined || date <= period.until)
-  );
+  return isDateWithinPeriod(iso, period);
+}
+
+/**
+ * 期間内に投稿された指摘と返信だけを残し、分類と深刻度を付け直す。期間内の指摘がなければ null。
+ * PR の日付で絞ると、審査方針が変わる前の古い指摘が、後から更新された PR に混ざるため。
+ */
+export function restrictToCommentPeriod(
+  record: ReviewFeedbackRecord,
+  period: ReviewFeedbackPeriod,
+): ReviewFeedbackRecord | null {
+  const inPeriod = (comment: { createdAt: string }) =>
+    isDateWithinPeriod(comment.createdAt, period);
+  const feedbackItems = record.feedbackItems.filter(inPeriod);
+  if (feedbackItems.length === 0) return null;
+  const authorReplies = record.authorReplies.filter(inPeriod);
+  return {
+    ...record,
+    feedbackItems,
+    authorReplies,
+    ...categorizeFeedback({ feedbackItems, authorReplies }),
+    hasBlockingFeedback: hasBlockingFeedbackItems(feedbackItems),
+  };
 }
 
 function isBlockingRecord(record: ReviewFeedbackRecord): boolean {
@@ -116,6 +149,7 @@ export function summarizeReviewFeedback(params: {
   generatedAt: string;
   samplePrLimitPerCategory?: number;
   period?: ReviewFeedbackPeriod;
+  periodBasis?: ReviewFeedbackPeriodBasis;
   mergeDurations?: MergeDurationRow[];
 }): ReviewFeedbackSummary {
   const {
@@ -124,6 +158,7 @@ export function summarizeReviewFeedback(params: {
     generatedAt,
     samplePrLimitPerCategory = 10,
     period,
+    periodBasis,
     mergeDurations,
   } = params;
   const totalFeedbackPrs = records.length;
@@ -242,7 +277,7 @@ export function summarizeReviewFeedback(params: {
   return {
     repository,
     generatedAt,
-    ...(period ? { period } : {}),
+    ...(period ? { period, periodBasis: periodBasis ?? "pr" } : {}),
     ...(mergeDurations ? { mergeDurations } : {}),
     totalFeedbackPrs,
     blockingPrCount,
@@ -292,7 +327,7 @@ export function formatReviewFeedbackMarkdown(params: {
   lines.push(`- 生成日時: ${formatJstDateTime(summary.generatedAt)} (${summary.generatedAt})`);
   if (summary.period) {
     lines.push(
-      `- 対象期間（UTC）: ${summary.period.since ?? "指定なし"} 〜 ${summary.period.until ?? "指定なし"}（MERGED は mergedAt、それ以外は updatedAt）`,
+      `- 対象期間（UTC）: ${summary.period.since ?? "指定なし"} 〜 ${summary.period.until ?? "指定なし"}（${PERIOD_BASIS_LABELS[summary.periodBasis ?? "pr"]}）`,
     );
   }
   lines.push(

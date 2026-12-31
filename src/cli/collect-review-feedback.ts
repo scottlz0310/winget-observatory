@@ -17,12 +17,14 @@ import {
 import {
   formatReviewFeedbackMarkdown,
   isWithinReportPeriod,
+  restrictToCommentPeriod,
   summarizeMergeDurations,
   summarizeReviewFeedback,
 } from "../domain/review-feedback-report";
 import type {
   CollectReviewFeedbackOptions,
   ReviewFeedbackCorpusEntry,
+  ReviewFeedbackPeriodBasis,
   ReviewFeedbackPrState,
   ReviewFeedbackRecord,
   ReviewFeedbackStateFilter,
@@ -96,6 +98,7 @@ export function parseArgs(argv: string[]): CollectReviewFeedbackOptions {
   let reclassify = false;
   let reportSince: string | undefined;
   let reportUntil: string | undefined;
+  let reportBy: ReviewFeedbackPeriodBasis = "pr";
 
   for (let i = 0; i < argv.length; i++) {
     const arg = argv[i];
@@ -117,6 +120,12 @@ export function parseArgs(argv: string[]): CollectReviewFeedbackOptions {
       reportSince = parseDateArg(readOptionValue(argv, i++, "YYYY-MM-DD"), arg);
     } else if (arg === "--report-until") {
       reportUntil = parseDateArg(readOptionValue(argv, i++, "YYYY-MM-DD"), arg);
+    } else if (arg === "--report-by") {
+      const value = readOptionValue(argv, i++, "pr または comment");
+      if (value !== "pr" && value !== "comment") {
+        throw new Error(`--report-by には pr または comment を指定してください: ${value}`);
+      }
+      reportBy = value;
     } else if (arg === "--installer-type") {
       installerTypes = parseCsvList(readOptionValue(argv, i++, "InstallerType のカンマ区切り"));
     } else if (arg === "--nested-installer-type") {
@@ -147,6 +156,11 @@ export function parseArgs(argv: string[]): CollectReviewFeedbackOptions {
   if (reportSince && reportUntil && reportSince > reportUntil) {
     throw new Error("--report-since には --report-until 以前の日付を指定してください");
   }
+  if (reportBy === "comment" && !reportSince && !reportUntil) {
+    throw new Error(
+      "--report-by comment には --report-since または --report-until を指定してください",
+    );
+  }
 
   return {
     repository,
@@ -168,6 +182,7 @@ export function parseArgs(argv: string[]): CollectReviewFeedbackOptions {
     reclassify,
     reportSince,
     reportUntil,
+    reportBy,
   };
 }
 
@@ -257,15 +272,19 @@ export async function runCollectReviewFeedback(
     options.reportSince || options.reportUntil
       ? { since: options.reportSince, until: options.reportUntil }
       : undefined;
+  const byComment = period !== undefined && options.reportBy === "comment";
   const reportEntries = allEntries.filter(
     (entry) =>
       entry.repository.trim().toLowerCase() === normalizedRepo &&
       allowedStates.has(entry.state) &&
-      (!period || isWithinReportPeriod(entry, period)),
+      (!period || byComment || isWithinReportPeriod(entry, period)),
   );
-  const candidateFeedbackRecords = reportEntries.filter(
+  const feedbackEntries = reportEntries.filter(
     (entry): entry is ReviewFeedbackRecord => entry.entryType === "feedback",
   );
+  const candidateFeedbackRecords = byComment
+    ? feedbackEntries.flatMap((record) => restrictToCommentPeriod(record, period) ?? [])
+    : feedbackEntries;
 
   const records = filterReviewFeedbackRecords(candidateFeedbackRecords, {
     installerTypes: options.installerTypes,
@@ -276,7 +295,7 @@ export async function runCollectReviewFeedback(
     blockingOnly: options.blockingOnly,
   });
 
-  // 指摘なしのエントリには配布形式などの情報がなく同じ条件で絞れないため、絞り込み時は比較しない
+  // 指摘なしのエントリにはコメントの日付も配布形式などの情報がなく同じ条件で絞れないため、絞り込み時は比較しない
   const hasRecordFilter =
     options.installerTypes.length > 0 ||
     options.nestedInstallerTypes.length > 0 ||
@@ -285,7 +304,7 @@ export async function runCollectReviewFeedback(
     options.firstTimerOnly ||
     options.blockingOnly;
   const mergeDurations =
-    allowedStates.has("MERGED") && !hasRecordFilter
+    allowedStates.has("MERGED") && !hasRecordFilter && !byComment
       ? summarizeMergeDurations(reportEntries)
       : undefined;
 
@@ -294,6 +313,7 @@ export async function runCollectReviewFeedback(
     records,
     generatedAt: now.toISOString(),
     period,
+    periodBasis: options.reportBy,
     mergeDurations,
   });
 

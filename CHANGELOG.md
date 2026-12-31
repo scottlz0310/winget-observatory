@@ -9,12 +9,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- `collect-review-feedback` に `--report-by comment` を追加した。指摘コメントの投稿日で集計し、期間外の指摘を除く。更新日で絞ると、審査方針が変わる前の指摘が混ざるため (#294)
+- 提出ガイドに、2026-12-13 以降の詳細レビュー 2,082 件の傾向（§1.4）と、利用者の投稿を扱うアプリの確認項目 `APP-NET-04` を追加した (#294)
 - verify-gate に `CMN-08` を追加した。`InstallerUrl` が GitHub Releases のとき、`License`・`ReleaseDate`・プレリリースの明記を GitHub の公開情報と照合し、食い違えば `warn` を出す。照合できないときは `skip`（未確認）にする (#299)
 - verify-gate の Sandbox 検証で、実行中に増えたファイルと、アンインストール後に残ったファイルのパスを `sandbox-result.json` の `fileChanges` に記録し、`APP-DATA-01` で評価するようにした。内容は読まない (#292)
 - verify-gate に `APP-DATA-01` を追加した。`PrivacyUrl` がなければ、説明文に通信の語がなくても `warn` を出す。外部通信のないアプリでも、設定や履歴を端末に保存するとポリシー 1.5.1 で差し戻されるため。提出ガイドに該当条件とポリシーに書く項目を、PR 本文テンプレートに保存データの欄を追加した (#291)
 
 ### Changed
 
+- 四半期ごとの再取得の手順に、審査中の PR と、コメントの投稿日による集計を加えた (#294)
+- 提出ガイドの課金・配布元・第三者の素材・説明文の項目に、12 月以降の指摘の実例を加えた (#294)
 - verify-gate の Sandbox 検証で、時間切れになった GUI アプリを強制終了する前に、通常の終了を試すようにした。終了時に保存する設定も記録するため (#292)
 - verify-gate の `APP-NET-01` で、`PrivacyUrl` も通信の語もないときの表示を「要件チェックを通過」から、語句だけを見た結果であることが分かる文に変えた (#291)
 
