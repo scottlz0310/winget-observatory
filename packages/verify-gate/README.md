@@ -56,7 +56,7 @@ winget-verify-gate skill export --out ./.agent/skills
 以下ではコマンド名を `winget-verify-gate` と表記します（未インストールの場合は上表の `bunx --bun` / `pnpm dlx` / `npx -y` / 単体バイナリへ読み替えてください）。
 
 ```bash
-# マニフェスト静的検証 + URL 到達性（--verify-sha256 で実ダウンロード照合、--binary で PE 解析も同時実行）
+# マニフェスト静的検証 + URL 到達性 + GitHub の公開情報との照合（--verify-sha256 で実ダウンロード照合、--binary で PE 解析も同時実行）
 winget-verify-gate check <manifest-dir> [--binary <path>] [--sandbox-result <path>] [--offline] [--verify-sha256] [--json]
 
 # Windows PE バイナリ単体診断（アーキテクチャ / 未同梱 VCRUNTIME140.dll 等 / Authenticode 署名）
