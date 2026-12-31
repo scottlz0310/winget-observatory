@@ -42,7 +42,8 @@
 - **External Network Access**: `<None (fully offline local tool) | Connects only to user-configured endpoints | Connects to <service/API>>`
 - **Telemetry / Analytics / Crash Reporting**: `<None | Opt-in only | Enabled (documented in PrivacyUrl)>`
 - **Account / Authentication / OAuth**: `<None | Required (scopes: ...)>`
-- **Privacy Policy**: `<Declared in PrivacyUrl: https://... | Not applicable (no data leaves the user's device)>`
+- **Local Data Storage**: `<None (stores no settings, history, logs, or caches) | Stores <items> under <location>; retained after uninstall: <yes | no>>`
+- **Privacy Policy**: `<Declared in PrivacyUrl: https://... | Not applicable (neither accesses, stores, nor transmits personal information)>` _(offline apps that store settings or history locally still need `PrivacyUrl`)_
 
 #### 4. Build Provenance & Code Signing
 
@@ -93,7 +94,8 @@
 - **External Network Access**: None (fully offline local file processor).
 - **Telemetry / Analytics / Crash Reporting**: None.
 - **Account / Authentication / OAuth**: None.
-- **Privacy Policy**: Not applicable (no data leaves the user's device).
+- **Local Data Storage**: None (writes only to the output path given by the user; stores no settings, history, logs, or caches).
+- **Privacy Policy**: Not applicable (neither accesses, stores, nor transmits personal information).
 
 #### 4. Build Provenance & Code Signing
 
@@ -134,6 +136,7 @@
 - **External Network Access**: Connects to user-configured LLM API endpoints (OpenAI / Anthropic) only when invoked by the user, plus optional GitHub release update check.
 - **Telemetry / Analytics / Crash Reporting**: None.
 - **Account / Authentication / OAuth**: User provides their own API key (stored locally via Windows DPAPI).
+- **Local Data Storage**: Stores settings, prompt history, and the encrypted API key under `%APPDATA%\MyGUI`; retained after uninstall (deletion steps are in the privacy policy).
 - **Privacy Policy**: Declared in `PrivacyUrl`: `https://github.com/example/mygui/blob/main/PRIVACY.md`
 
 #### 4. Build Provenance & Code Signing
