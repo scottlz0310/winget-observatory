@@ -24,6 +24,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- verify-gate の Sandbox 検証で、Windows の日本語入力が作るファイル（`%LOCALAPPDATA%\Microsoft\input\`）を、アプリが保存したファイルに数えていたのを直した (#293)
+- verify-gate の Sandbox 検証で、WinGet の表示が英語以外のとき `selectedInstallerUrl` を記録できなかったのを直した。見出しの語ではなくマニフェストの URL との一致で選び、複数の URL が一致したときは推測せず記録しない (#293)
 - verify-gate の `CMN-02` が、審査で更新を求められる 1.10 の `ManifestVersion` を合格にしていたのを直した。1.12 未満は `fail`、1.12 以上 1.28 未満は `warn` にし、1.28.0 を案内する (#298)
 
 ## [0.19.0] - 2026-12-24
