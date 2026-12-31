@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.20.0] - 2026-12-31
+
 ### Added
 
 - `collect-review-feedback` に `--report-by comment` を追加した。指摘コメントの投稿日で集計し、期間外の指摘を除く。更新日で絞ると、審査方針が変わる前の指摘が混ざるため (#294)
@@ -576,7 +578,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - Renovate 設定（`renovate.json`）
   - リポジトリドキュメント（`README.md`）
 
-[Unreleased]: https://github.com/scottlz0310/winget-observatory/compare/v0.19.0...HEAD
+[Unreleased]: https://github.com/scottlz0310/winget-observatory/compare/v0.20.0...HEAD
+[0.20.0]: https://github.com/scottlz0310/winget-observatory/compare/v0.19.0...v0.20.0
 [0.19.0]: https://github.com/scottlz0310/winget-observatory/compare/v0.18.0...v0.19.0
 [0.18.0]: https://github.com/scottlz0310/winget-observatory/compare/v0.17.0...v0.18.0
 [0.17.0]: https://github.com/scottlz0310/winget-observatory/compare/v0.16.0...v0.17.0
