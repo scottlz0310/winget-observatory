@@ -59,6 +59,7 @@
 | **アプリ種別: CLI ツール**                                                                                                                                        | `APP-CLI-01` 〜 `APP-CLI-03`                                                              |
 | **アプリ種別: GUI / GPU / WebView2 アプリ**                                                                                                                       | `APP-GUI-01` 〜 `APP-GUI-03`                                                              |
 | **アプリ種別: 外部通信・AI・認証・課金あり**                                                                                                                      | `APP-NET-01` 〜 `APP-NET-03`                                                              |
+| **データの読み取り・ローカル保存（全アプリ種別）**                                                                                                                | `APP-DATA-01`                                                                             |
 
 ---
 
@@ -281,7 +282,7 @@
     - ユーザーデータのクラウド同期・バックアップ・リモート API 送信
     - AI / LLM プロバイダ（OpenAI / Anthropic / Gemini 等）へのプロンプト・ファイル送信
     - テレメトリ・クラッシュレポート・利用統計の自動送信
-  - **完全にローカル完結（外部通信なし、またはユーザーが明示指定したエンドポイントのみ）の場合**も、PR 本文にその旨を先回り明記するとメンテナの質問往復を防げる。
+  - **外部通信がない（またはユーザーが明示指定したエンドポイントのみの）場合**も、PR 本文にその旨を先回り明記するとメンテナの質問往復を防げる。ただし、外部通信がないことは `PrivacyUrl` が不要な理由にはならない。ローカル保存の有無を [`APP-DATA-01`](#app-data-01-自己確認-ローカル保存個人情報の読み取りがある場合の-privacyurl) で確認する。
 
 #### `APP-NET-02` `[自己確認]` 有料ライセンス・サブスクリプション・インアプリ課金の明示
 
@@ -294,6 +295,30 @@
 - **根拠**: バンキング系（`Policy-Test-1.8` [#467675](https://github.com/microsoft/winget-pkgs/pull/467675)）、Gmail/Drive 等の広範 OAuth アクセス（[#440393](https://github.com/microsoft/winget-pkgs/pull/440393)）。
 - **対策**:
   - 金融取引・認証情報管理・広範な個人データアクセスを行うアプリは審査が特に厳格なため、最小権限設計と詳細なプライバシーポリシー・来歴説明を提出前に揃える。
+
+### 5.4 データの読み取り・ローカル保存（全アプリ種別）
+
+#### `APP-DATA-01` `[自己確認]` ローカル保存・個人情報の読み取りがある場合の `PrivacyUrl`
+
+- **根拠**: [ポリシー 1.5.1](https://learn.microsoft.com/windows/package-manager/package/windows-package-manager-policies#151) は、個人情報に「アクセス、収集、送信」する製品にプライバシーポリシーと `PrivacyUrl` を求めている。送信だけが対象ではない。
+  - 外部通信がなく、最後に使ったフォルダ・ウィンドウの状態・表示設定を `%APPDATA%` に保存するだけのアプリも、差し戻された（[#495143](https://github.com/microsoft/winget-pkgs/pull/495143)）。ウィンドウのタイトルとプロセスのパスをローカルに保存するアプリの例もある（[#494778](https://github.com/microsoft/winget-pkgs/pull/494778)）。
+  - 冒頭の根拠コーパス（11/26 まで）とは別の標本調査（2026-12-31 実施。2026-10-01〜12-31 起票の PR から検索で得た 400 件）では、1.5.1 を引く定型の指摘 289 件がすべて 12/13 以降の投稿だった。語句で理由を分類できた 152 件のうち、127 件がローカル保存に触れ、26 件はローカル保存だけが理由だった（語句による粗い分類）。
+- **該当するもの**: 次のどれかを端末に保存する、または読み取るアプリ。
+  - 最近使ったファイルやフォルダのパス、操作や閲覧の履歴、検索の索引
+  - 設定、ウィンドウの状態、ログ、キャッシュ、データベース
+  - クリップボード、マイク、カメラ、画面、入力内容、ほかのアプリの情報
+- **対策**:
+  - プライバシーポリシーを固定の URL で公開し、`defaultLocale.yaml` に `PrivacyUrl` を記載する。リポジトリの Markdown をモデレーターが適切なポリシーと認めた例がある（[#480449](https://github.com/microsoft/winget-pkgs/pull/480449)）。README に「入力内容は端末内で処理する」とあるだけでは、差し戻された例がある（[#489571](https://github.com/microsoft/winget-pkgs/pull/489571)）。
+  - ポリシーには、実際のコードと保存されたファイルを確かめて、次の項目を書く。
+    1. ファイルやパスなどを、どこでどう処理するか
+    2. 保存する設定と履歴の項目（件数の上限も）
+    3. 保存先（例: `%APPDATA%\<アプリ名>`）
+    4. 保持期間と削除の方法
+    5. アンインストールで消えるもの、残るもの
+    6. 通信とテレメトリの有無（更新の確認、リンクを開く動作も含む）
+    7. 利用者ができる操作（確認、削除、保存の停止）
+  - README やヘルプの記述と矛盾しないようにする（「設定ファイルを使わない」など、古い説明が残っていないか）。
+  - 個人情報になり得るデータを読み取りも保存もしない場合は、その旨を PR 本文に書く。verify-gate は保存の有無を判定できないため、この場合も `warn` を出す（提出は止めない）。
 
 ---
 
@@ -333,7 +358,7 @@
 | **1. 静的マニフェスト・URL 検査** `[機械検査可]`        | `CMN-02`, `CMN-03`, `CMN-04`, `CMN-06`, `PKG-PORT-02`, `PKG-PORT-05`, `PKG-INST-02`, `APP-CLI-03`                                         | `winget validate`、現行 `ManifestVersion` 検査、HTTP HEAD/GET 到達性・SHA-256 照合、不変 URL パターン検査、単体 `portable` の `Commands` 検査、`zip` 内実体に応じた `NestedInstallerType` / `RelativeFilePath` 分岐検証（`NestedInstallerType: portable` 時のみ `NestedInstallerFiles[].PortableCommandAlias` 検査、非 `portable` 時はインストーラー系ルール適用）、`LicenseUrl`/`PrivacyUrl`/`UpgradeBehavior` 検査、`Policy-Test` 誤検知語句スキャン |
 | **2. PE バイナリ静的検査** `[機械検査可]`               | `PKG-PORT-01`, `PKG-PORT-05`, `PKG-INST-05`, `CMN-07`                                                                                     | PE ヘッダの Machine（`x64`/`arm64`/`x86`）照合、Import Table の `VCRUNTIME140.dll` / `MSVCP140.dll` 等未同梱 DLL 依存検出、Authenticode 署名有無確認                                                                                                                                                                                                                                                                                                   |
 | **3. Windows Sandbox クリーン VM 検証** `[Sandbox検証]` | `PKG-PORT-03`, `PKG-INST-01`, `PKG-INST-03`, `PKG-INST-04`, `APP-CLI-01`, `APP-CLI-02`, `APP-GUI-01`, `APP-GUI-02`, `APP-GUI-03`, `NG-03` | [§7.1 の手順](#71-windows-sandbox-クリーン環境での検証手順)（`Tools/SandboxTest.ps1` または `LocalManifestFiles` 有効化後の `winget install -m`）で導入 → レジストリ ARP 値抽出・マニフェスト突き合わせ → CLI 引数なし終了コード & `--version` 検証 → GUI 起動・解像度確認 → `winget uninstall` 残骸確認                                                                                                                                               |
-| **4. 先回り PR 本文作成 & CLA** `[自己確認]`            | `CMN-01`, `CMN-05`, `CMN-07`, `PKG-PORT-04`, `APP-NET-01`〜`03`, `NG-01`, `NG-02`, `NG-04`                                                | [先回り PR 本文テンプレート](templates/winget-pkgs-pr-template.md) を記入して提出し、直後に `@microsoft-github-policy-service agree` をコメント                                                                                                                                                                                                                                                                                                        |
+| **4. 先回り PR 本文作成 & CLA** `[自己確認]`            | `CMN-01`, `CMN-05`, `CMN-07`, `PKG-PORT-04`, `APP-NET-01`〜`03`, `APP-DATA-01`, `NG-01`, `NG-02`, `NG-04`                                 | [先回り PR 本文テンプレート](templates/winget-pkgs-pr-template.md) を記入して提出し、直後に `@microsoft-github-policy-service agree` をコメント                                                                                                                                                                                                                                                                                                        |
 
 ### 7.1 Windows Sandbox クリーン環境での検証手順
 

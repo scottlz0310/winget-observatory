@@ -84,7 +84,13 @@ describe("manifest-rules and gate-runner", () => {
     try {
       const payload = Buffer.from("zip-release-payload");
       const sha = createHash("sha256").update(payload).digest("hex").toUpperCase();
-      writeManifestFixture(tmpDir, makeCleanPortableZipFixture({ installerSha: sha }));
+      writeManifestFixture(
+        tmpDir,
+        makeCleanPortableZipFixture({
+          installerSha: sha,
+          localeYamlExtra: "PrivacyUrl: https://github.com/example/mycli/blob/main/PRIVACY.md",
+        }),
+      );
 
       const exePath = join(tmpDir, "mycli.exe");
       writeFileSync(
@@ -136,6 +142,54 @@ describe("manifest-rules and gate-runner", () => {
       rmSync(tmpDir, { recursive: true, force: true });
     }
   });
+
+  test.each([
+    {
+      name: "通信の語も PrivacyUrl もない",
+      description: "Local command line utility",
+      localeYamlExtra: "",
+      net: "pass",
+      data: "warn",
+    },
+    {
+      name: "通信の語があり PrivacyUrl がない",
+      description: "AI assistant with OpenAI API key support",
+      localeYamlExtra: "",
+      net: "warn",
+      data: "warn",
+    },
+    {
+      name: "通信の語はなく PrivacyUrl がある",
+      description: "Local command line utility",
+      localeYamlExtra: "PrivacyUrl: https://github.com/example/mycli/blob/main/PRIVACY.md",
+      net: "pass",
+      data: "pass",
+    },
+    {
+      name: "PrivacyUrl が空文字",
+      description: "Local command line utility",
+      localeYamlExtra: 'PrivacyUrl: ""',
+      net: "pass",
+      data: "warn",
+    },
+  ] as const)(
+    "PrivacyUrl の要否: $name → APP-NET-01=$net / APP-DATA-01=$data",
+    async ({ description, localeYamlExtra, net, data }) => {
+      const tmpDir = mkdtempSync(join(tmpdir(), "vg-manifest-privacy-"));
+      try {
+        writeManifestFixture(tmpDir, makeCleanPortableZipFixture({ description, localeYamlExtra }));
+        const report = await runManifestGate({ manifestDir: tmpDir, offline: true });
+        const statusOf = (id: string) =>
+          report.findings.filter((f) => f.id === id).map((f) => f.status);
+
+        expect(statusOf("APP-NET-01")).toEqual([net]);
+        expect(statusOf("APP-DATA-01")).toEqual([data]);
+        expect(report.passed).toBe(true);
+      } finally {
+        rmSync(tmpDir, { recursive: true, force: true });
+      }
+    },
+  );
 
   test.each([
     {

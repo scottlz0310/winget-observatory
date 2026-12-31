@@ -608,7 +608,7 @@ export function evaluateManifestRules(
     }
   }
 
-  // 4. Locale メタデータルール (CMN-04, CMN-06, APP-NET-01)
+  // 4. Locale メタデータルール (CMN-04, CMN-06, APP-NET-01, APP-DATA-01)
   const localeHost = getLocaleHostFile(bundle);
   if (localeHost) {
     const license = asString(localeHost.data.License);
@@ -721,7 +721,7 @@ export function evaluateManifestRules(
         title: "外部通信・AI・認証の示唆があるが PrivacyUrl が未設定",
         detail: `説明文に "${netMatch[0]}" が含まれますが、PrivacyUrl が未設定です（差し戻し 2 位の頻出要因）。`,
         remediation:
-          "外部送信・認証・AI API 通信を行う場合は PrivacyUrl を設定し、ローカル完結の場合は PR 本文にオフライン動作である旨を明記してください。",
+          "外部送信・認証・AI API 通信を行う場合は PrivacyUrl を設定してください。通信しない場合は PR 本文にオフライン動作である旨を明記し、ローカル保存の有無を APP-DATA-01 で確認してください。",
         file: localeHost.fileName,
         guideRef: "APP-NET-01",
       });
@@ -729,12 +729,37 @@ export function evaluateManifestRules(
       findings.push({
         id: "APP-NET-01",
         status: "pass",
-        title: "PrivacyUrl 要件チェックを通過",
+        title: privacyUrl ? "PrivacyUrl を設定済み" : "メタデータに外部通信・AI・認証の示唆なし",
         detail: privacyUrl
           ? `PrivacyUrl="${privacyUrl}" が設定されています。`
-          : "メタデータ上に外部通信・認証の示唆は検出されませんでした（通信がある場合は PrivacyUrl を明記してください）。",
+          : "説明文の語句だけを見た結果です。通信の有無は確認していません（通信がある場合は PrivacyUrl を設定してください）。",
         file: localeHost.fileName,
         guideRef: "APP-NET-01",
+      });
+    }
+
+    // APP-DATA-01: ローカル保存の有無は静的検査では分からないため、PrivacyUrl がなければ語句に関係なく warn にする
+    if (privacyUrl) {
+      findings.push({
+        id: "APP-DATA-01",
+        status: "pass",
+        title: "PrivacyUrl を設定済み（内容は自己確認）",
+        detail:
+          "リンク先のポリシーが、保存する項目・保存先・保持と削除・アンインストール時の動作を説明しているか確認してください。",
+        file: localeHost.fileName,
+        guideRef: "APP-DATA-01",
+      });
+    } else {
+      findings.push({
+        id: "APP-DATA-01",
+        status: "warn",
+        title: "PrivacyUrl が未設定（ローカル保存だけでも求められることがある）",
+        detail:
+          "外部通信がなくても、設定・履歴・最近使ったパス・ログなどを端末に保存するアプリは、ポリシー 1.5.1 を理由に PrivacyUrl を求められることがあります。保存の有無は静的検査では判定できません。",
+        remediation:
+          "個人情報になり得るデータを読み取る、または保存する場合は、プライバシーポリシーを公開して PrivacyUrl を設定してください。どちらもない場合は、その旨を PR 本文に明記してください。",
+        file: localeHost.fileName,
+        guideRef: "APP-DATA-01",
       });
     }
   }
