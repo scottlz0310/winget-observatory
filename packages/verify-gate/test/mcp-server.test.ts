@@ -258,7 +258,7 @@ describe("MCP STDIO server (io.modelcontextprotocol/skills) & CLI", () => {
       writeFileSync(
         join(tmpDir, "App.yaml"),
         [
-          "# yaml-language-server: $schema=https://aka.ms/winget-manifest.singleton.1.12.0.schema.json",
+          "# yaml-language-server: $schema=https://aka.ms/winget-manifest.singleton.1.28.0.schema.json",
           "PackageIdentifier: Example.App",
           "PackageVersion: 1.0.0",
           "PackageLocale: en-US",
@@ -273,7 +273,7 @@ describe("MCP STDIO server (io.modelcontextprotocol/skills) & CLI", () => {
           "    InstallerUrl: https://github.com/example/app/releases/download/v1.0.0/app.exe",
           `    InstallerSha256: ${"B".repeat(64)}`,
           "ManifestType: singleton",
-          "ManifestVersion: 1.12.0",
+          "ManifestVersion: 1.28.0",
         ].join("\n"),
       );
       expect(

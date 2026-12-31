@@ -35,7 +35,7 @@ function writeInstallerManifest(
 ): void {
   const installerType = options.installerType ?? "inno";
   const lines = [
-    "# yaml-language-server: $schema=https://aka.ms/winget-manifest.installer.1.12.0.schema.json",
+    "# yaml-language-server: $schema=https://aka.ms/winget-manifest.installer.1.28.0.schema.json",
     "PackageIdentifier: Example.MyApp",
     "PackageVersion: 1.2.3",
     "Installers:",
@@ -58,18 +58,18 @@ function writeInstallerManifest(
     "    InstallerUrl: https://github.com/example/myapp/releases/download/v1.2.3/myapp-setup.exe",
     `    InstallerSha256: ${VALID_SHA}`,
     "ManifestType: installer",
-    "ManifestVersion: 1.12.0",
+    "ManifestVersion: 1.28.0",
     "",
   ];
   writeFileSync(
     join(dir, "Example.MyApp.yaml"),
     [
-      "# yaml-language-server: $schema=https://aka.ms/winget-manifest.version.1.12.0.schema.json",
+      "# yaml-language-server: $schema=https://aka.ms/winget-manifest.version.1.28.0.schema.json",
       "PackageIdentifier: Example.MyApp",
       "PackageVersion: 1.2.3",
       "DefaultLocale: en-US",
       "ManifestType: version",
-      "ManifestVersion: 1.12.0",
+      "ManifestVersion: 1.28.0",
       "",
     ].join("\n"),
     "utf8",
@@ -78,7 +78,7 @@ function writeInstallerManifest(
   writeFileSync(
     join(dir, "Example.MyApp.locale.en-US.yaml"),
     [
-      "# yaml-language-server: $schema=https://aka.ms/winget-manifest.defaultLocale.1.12.0.schema.json",
+      "# yaml-language-server: $schema=https://aka.ms/winget-manifest.defaultLocale.1.28.0.schema.json",
       "PackageIdentifier: Example.MyApp",
       "PackageVersion: 1.2.3",
       "PackageLocale: en-US",
@@ -90,7 +90,7 @@ function writeInstallerManifest(
       "LicenseUrl: https://github.com/example/myapp/blob/main/LICENSE",
       "ShortDescription: Example desktop application",
       "ManifestType: defaultLocale",
-      "ManifestVersion: 1.12.0",
+      "ManifestVersion: 1.28.0",
       "",
     ].join("\n"),
     "utf8",
@@ -528,7 +528,7 @@ describe("Windows Sandbox integration (sandbox-plan & sandbox-evaluator)", () =>
       writeFileSync(
         join(tmpDir, "Example.MyApp.installer.yaml"),
         [
-          "# yaml-language-server: $schema=https://aka.ms/winget-manifest.installer.1.12.0.schema.json",
+          "# yaml-language-server: $schema=https://aka.ms/winget-manifest.installer.1.28.0.schema.json",
           "PackageIdentifier: Example.MyApp",
           "PackageVersion: 1.2.3",
           "Installers:",
@@ -553,7 +553,7 @@ describe("Windows Sandbox integration (sandbox-plan & sandbox-evaluator)", () =>
           "    InstallerUrl: https://github.com/example/myapp/releases/download/v1.2.3/myapp-arm64.exe",
           `    InstallerSha256: ${VALID_SHA}`,
           "ManifestType: installer",
-          "ManifestVersion: 1.12.0",
+          "ManifestVersion: 1.28.0",
           "",
         ].join("\n"),
         "utf8",
@@ -579,7 +579,7 @@ describe("Windows Sandbox integration (sandbox-plan & sandbox-evaluator)", () =>
       writeFileSync(
         join(tmpDir, "Example.MyApp.installer.yaml"),
         [
-          "# yaml-language-server: $schema=https://aka.ms/winget-manifest.installer.1.12.0.schema.json",
+          "# yaml-language-server: $schema=https://aka.ms/winget-manifest.installer.1.28.0.schema.json",
           "PackageIdentifier: Example.MyApp",
           "PackageVersion: 1.2.3",
           "Installers:",
@@ -604,7 +604,7 @@ describe("Windows Sandbox integration (sandbox-plan & sandbox-evaluator)", () =>
           "    InstallerUrl: https://github.com/example/myapp/releases/download/v1.2.3/myapp-neutral.exe",
           `    InstallerSha256: ${VALID_SHA}`,
           "ManifestType: installer",
-          "ManifestVersion: 1.12.0",
+          "ManifestVersion: 1.28.0",
           "",
         ].join("\n"),
         "utf8",
@@ -622,7 +622,7 @@ describe("Windows Sandbox integration (sandbox-plan & sandbox-evaluator)", () =>
       writeFileSync(
         join(tmpDir, "Example.MyApp.installer.yaml"),
         [
-          "# yaml-language-server: $schema=https://aka.ms/winget-manifest.installer.1.12.0.schema.json",
+          "# yaml-language-server: $schema=https://aka.ms/winget-manifest.installer.1.28.0.schema.json",
           "PackageIdentifier: Example.MyApp",
           "PackageVersion: 1.2.3",
           "Installers:",
@@ -637,7 +637,7 @@ describe("Windows Sandbox integration (sandbox-plan & sandbox-evaluator)", () =>
           "    InstallerUrl: https://github.com/example/myapp/releases/download/v1.2.3/myapp-x86.exe",
           `    InstallerSha256: ${VALID_SHA}`,
           "ManifestType: installer",
-          "ManifestVersion: 1.12.0",
+          "ManifestVersion: 1.28.0",
           "",
         ].join("\n"),
         "utf8",
@@ -654,7 +654,7 @@ describe("Windows Sandbox integration (sandbox-plan & sandbox-evaluator)", () =>
       writeFileSync(
         join(tmpDir, "Example.MyApp.installer.yaml"),
         [
-          "# yaml-language-server: $schema=https://aka.ms/winget-manifest.installer.1.12.0.schema.json",
+          "# yaml-language-server: $schema=https://aka.ms/winget-manifest.installer.1.28.0.schema.json",
           "PackageIdentifier: Example.MyApp",
           "PackageVersion: 1.2.3",
           "Installers:",
@@ -681,7 +681,7 @@ describe("Windows Sandbox integration (sandbox-plan & sandbox-evaluator)", () =>
           "    InstallerUrl: https://github.com/example/myapp/releases/download/v1.2.3/myapp-x86.exe",
           `    InstallerSha256: ${"B".repeat(64)}`,
           "ManifestType: installer",
-          "ManifestVersion: 1.12.0",
+          "ManifestVersion: 1.28.0",
           "",
         ].join("\n"),
         "utf8",
@@ -729,7 +729,7 @@ describe("Windows Sandbox integration (sandbox-plan & sandbox-evaluator)", () =>
       writeFileSync(
         join(tmpDir, "Example.MyApp.installer.yaml"),
         [
-          "# yaml-language-server: $schema=https://aka.ms/winget-manifest.installer.1.12.0.schema.json",
+          "# yaml-language-server: $schema=https://aka.ms/winget-manifest.installer.1.28.0.schema.json",
           "PackageIdentifier: Example.MyApp",
           "PackageVersion: 1.2.3",
           "Installers:",
@@ -756,7 +756,7 @@ describe("Windows Sandbox integration (sandbox-plan & sandbox-evaluator)", () =>
           "    InstallerUrl: https://github.com/example/myapp/releases/download/v1.2.3/myapp-x86.exe",
           `    InstallerSha256: ${"B".repeat(64)}`,
           "ManifestType: installer",
-          "ManifestVersion: 1.12.0",
+          "ManifestVersion: 1.28.0",
           "",
         ].join("\n"),
         "utf8",
@@ -774,7 +774,7 @@ describe("Windows Sandbox integration (sandbox-plan & sandbox-evaluator)", () =>
       writeFileSync(
         join(tmpDir, "Example.MyApp.installer.yaml"),
         [
-          "# yaml-language-server: $schema=https://aka.ms/winget-manifest.installer.1.12.0.schema.json",
+          "# yaml-language-server: $schema=https://aka.ms/winget-manifest.installer.1.28.0.schema.json",
           "PackageIdentifier: Example.MyApp",
           "PackageVersion: 1.2.3",
           "Installers:",
@@ -799,7 +799,7 @@ describe("Windows Sandbox integration (sandbox-plan & sandbox-evaluator)", () =>
           "    InstallerUrl: https://example.invalid/App.exe",
           `    InstallerSha256: ${"B".repeat(64)}`,
           "ManifestType: installer",
-          "ManifestVersion: 1.12.0",
+          "ManifestVersion: 1.28.0",
           "",
         ].join("\n"),
         "utf8",
