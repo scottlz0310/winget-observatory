@@ -911,7 +911,12 @@ export function evaluateSandboxResult(
 
   // 6. ローカル保存の検出 (APP-DATA-01)
   if (result.install.exitCode === 0) {
-    findings.push(evaluateFileChanges(bundle, result.fileChanges, sourceFile));
+    // アンインストールに失敗すると本体が残るため、残ったファイルは評価に使わない
+    const fileChanges =
+      result.fileChanges && result.uninstall?.exitCode !== 0
+        ? { ...result.fileChanges, remainingAfterUninstall: undefined }
+        : result.fileChanges;
+    findings.push(evaluateFileChanges(bundle, fileChanges, sourceFile));
   }
 
   return findings;

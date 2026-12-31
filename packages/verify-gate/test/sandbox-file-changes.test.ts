@@ -9,6 +9,7 @@ import {
   MAX_RECORDED_PATHS,
   parseFileChanges,
 } from "../src/sandbox-file-changes";
+import { buildInsideSandboxScript } from "../src/sandbox-plan";
 import type { ManifestBundle, SandboxFileChanges } from "../src/types";
 
 function makeBundle(privacyUrl?: string): ManifestBundle {
@@ -110,6 +111,74 @@ describe("sandbox-file-changes", () => {
     });
     expect(findings.filter((f) => f.id === "APP-DATA-01")).toHaveLength(expected);
   });
+
+  test.each([
+    { name: "失敗・実行中 0 件", exitCode: 1, created: NONE, status: "skip", detail: "未計測" },
+    { name: "失敗・実行中 1 件", exitCode: 1, created: ONE, status: "warn", detail: "未計測" },
+    {
+      name: "成功・実行中 0 件",
+      exitCode: 0,
+      created: NONE,
+      status: "warn",
+      detail: "Example.exe",
+    },
+    { name: "成功・実行中 1 件", exitCode: 0, created: ONE, status: "warn", detail: "Example.exe" },
+  ])("残ったファイルはアンインストール成功時だけ評価する: $name", (c) => {
+    const findings = evaluateSandboxResult(makeBundle(), {
+      schemaVersion: 1,
+      executedAt: "2027-01-01T00:00:00.000Z",
+      localManifestFilesEnabled: true,
+      install: { command: "winget install", exitCode: 0 },
+      uninstall: { command: "winget uninstall", exitCode: c.exitCode },
+      arpBefore: [],
+      arpAfterInstall: [],
+      fileChanges: {
+        createdDuringRun: c.created,
+        remainingAfterUninstall: {
+          total: 1,
+          paths: ["%LOCALAPPDATA%\\Programs\\Example\\Example.exe"],
+        },
+      },
+    });
+    const finding = findings.find((f) => f.id === "APP-DATA-01");
+    expect(finding?.status).toBe(c.status as "skip" | "warn");
+    expect(finding?.detail).toContain(c.detail);
+    expect(finding?.detail.includes("Example.exe")).toBe(c.exitCode === 0);
+  });
+
+  test.skipIf(process.platform !== "win32")(
+    "Sandbox 内スクリプトは、アンインストールの成功時だけ残ったファイルを記録する",
+    () => {
+      const script = buildInsideSandboxScript({
+        packageIdentifier: "Example.MyApp",
+        packageVersion: "1.2.3",
+        probeCommands: [],
+      });
+      const line = script
+        .split("\n")
+        .find((l) => l.includes("$fileChanges.remainingAfterUninstall"));
+      const probe = [
+        "function Get-FileSnapshot { }",
+        "function Get-NewFileList { 'recorded' }",
+        "foreach ($o in @($null, @{ exitCode = 0 }, @{ exitCode = 1 })) {",
+        "  $uninstallOutcome = $o",
+        "  $fileChanges = [ordered]@{ createdDuringRun = 'kept' }",
+        `  ${line}`,
+        "  Write-Output ($fileChanges.Values -join ',')",
+        "}",
+      ].join("\n");
+      const proc = Bun.spawnSync(["powershell.exe", "-NoProfile", "-Command", probe], {
+        stdout: "pipe",
+        stderr: "pipe",
+      });
+      expect(proc.stderr.toString()).toBe("");
+      expect(proc.stdout.toString().trim().split(/\r?\n/)).toEqual([
+        "kept",
+        "kept,recorded",
+        "kept",
+      ]);
+    },
+  );
 
   test("parseFileChanges は、項目のない旧版と、アンインストールを省いた結果を読める", () => {
     expect(parseFileChanges(undefined)).toBeUndefined();

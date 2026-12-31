@@ -106,7 +106,7 @@ export interface SandboxFileList {
 export interface SandboxFileChanges {
   /** 導入後からコマンド実行後までに増えたファイル */
   createdDuringRun: SandboxFileList;
-  /** 導入前にはなく、アンインストール後に残ったファイル */
+  /** 導入前にはなく、アンインストールの成功後に残ったファイル（失敗時は記録しない） */
   remainingAfterUninstall?: SandboxFileList;
 }
 
