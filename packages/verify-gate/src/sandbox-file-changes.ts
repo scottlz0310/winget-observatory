@@ -13,6 +13,7 @@ const MAX_DISPLAYED_PATHS = 5;
  */
 export const EXCLUDED_PATH_PREFIXES: readonly string[] = [
   "%LOCALAPPDATA%\\D3DSCache\\",
+  "%LOCALAPPDATA%\\Microsoft\\input\\",
   "%LOCALAPPDATA%\\Microsoft\\Windows\\WebCache\\",
   "%LOCALAPPDATA%\\Packages\\Microsoft.DesktopAppInstaller_8wekyb3d8bbwe\\",
   "%LOCALAPPDATA%\\Packages\\MicrosoftWindows.Client.",

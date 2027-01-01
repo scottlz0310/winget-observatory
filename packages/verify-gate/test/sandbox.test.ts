@@ -265,6 +265,16 @@ describe("Windows Sandbox integration (sandbox-plan & sandbox-evaluator)", () =>
           "$queryCandidates = @('https://example.invalid/dl?token=abc', 'https://example.invalid/dl?Token=AbC')",
           '$dlQuery = "Downloading https://example.invalid/dl?token=abc`nSuccessfully installed"',
           "$r6 = Select-ManifestInstallerUrl -InstallOutput $dlQuery -KnownManifestUrls $queryCandidates",
+          "$multi = @('https://example.invalid/x64.exe', 'https://example.invalid/x86.exe')",
+          "function Test-Select([string]$Name, [string]$Text) { $r = Select-ManifestInstallerUrl -InstallOutput $Text -KnownManifestUrls $multi; Write-Output ($Name + '=' + $(if ($null -eq $r) { 'NULL' } else { $r }) + ';') }",
+          'Test-Select "JA" "見つかりました App`r`nダウンロード中 https://example.invalid/x86.exe`r`nインストールが完了しました`r`n"',
+          'Test-Select "DE" "Wird heruntergeladen https://example.invalid/x64.exe`nErfolgreich"',
+          'Test-Select "ZH" "正在下载 https://example.invalid/x64.exe`n已成功安装"',
+          'Test-Select "JADEP" "ダウンロード中 https://aka.ms/vs/17/release/vc_redist.x64.exe`r`nダウンロード中 https://example.invalid/x64.exe`r`n"',
+          'Test-Select "REPEAT" "ダウンロード中 https://example.invalid/x64.exe`r`nダウンロード中 https://example.invalid/x64.exe`r`n"',
+          'Test-Select "AMBIGUOUS" "ダウンロード中 https://example.invalid/x64.exe`r`n32 ビット版: https://example.invalid/x86.exe`r`n"',
+          'Test-Select "MIDLINE" "ダウンロード中 https://example.invalid/x64.exe`r`n32 ビット版は https://example.invalid/x86.exe を参照`r`n"',
+          'Test-Select "NOLABEL" "https://example.invalid/x64.exe`r`n"',
           'Write-Output ("R1=" + $r1)',
           "Write-Output (\"R2=\" + ($(if ($null -eq $r2) { 'NULL' } else { $r2 })))",
           'Write-Output ("R3=" + $r3)',
@@ -286,6 +296,13 @@ describe("Windows Sandbox integration (sandbox-plan & sandbox-evaluator)", () =>
         expect(psOut).toContain("R4=https://example.invalid/App.exe");
         expect(psOut).toContain("R5=https://example.invalid/app.exe");
         expect(psOut).toContain("R6=https://example.invalid/dl?token=abc");
+        // 表示言語に依存しないこと、決められないときは推測しないこと
+        expect(psOut).toContain("JA=https://example.invalid/x86.exe;");
+        for (const name of ["DE", "ZH", "JADEP", "REPEAT", "MIDLINE"]) {
+          expect(psOut).toContain(`${name}=https://example.invalid/x64.exe;`);
+        }
+        expect(psOut).toContain("AMBIGUOUS=NULL;");
+        expect(psOut).toContain("NOLABEL=NULL;");
 
         // 生成した 2 つの PowerShell スクリプトに Windows PowerShell 5.1 構文エラーがないこと
         const parseCheck = [
