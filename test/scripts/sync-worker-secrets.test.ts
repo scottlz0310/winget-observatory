@@ -8,7 +8,7 @@ import {
   DEFAULT_CLIENT_ID_VAR,
   DEFAULT_SOURCE_REPO,
   DEFAULT_WORKER_CONFIG,
-  defaultWranglerRunner,
+  defaultCommandRunner,
   parseCliArgs,
   putWorkerSecrets,
   resolveClientId,
@@ -128,7 +128,7 @@ describe("resolveClientId", () => {
   });
 });
 
-describe("putWorkerSecrets & defaultWranglerRunner", () => {
+describe("putWorkerSecrets & defaultCommandRunner", () => {
   it("Bun バイナリを直接呼び出し、shell を介さず単一引数として渡す", () => {
     const runner = mock().mockReturnValue({ status: 0, stdout: "Success", stderr: "" });
     const output = putWorkerSecrets('{"key":"value"}', DEFAULT_WORKER_CONFIG, runner);
@@ -158,9 +158,9 @@ describe("putWorkerSecrets & defaultWranglerRunner", () => {
     );
   });
 
-  it("defaultWranglerRunner は shell: false で実行する", () => {
-    // 実際に安全な引数（--help）で defaultWranglerRunner を呼び、shell: false の動作を確認
-    const res = defaultWranglerRunner(process.execPath, ["--version"], "");
+  it("defaultCommandRunner は shell: false で実行する", () => {
+    // 実際に安全な引数（--help）で defaultCommandRunner を呼び、shell: false の動作を確認
+    const res = defaultCommandRunner(process.execPath, ["--version"], "");
     expect(res.status).toBe(0);
   });
 });
@@ -282,7 +282,25 @@ describe("runSync", () => {
 });
 
 describe("runGh", () => {
-  it("gh CLI が失敗した場合は例外をスローする", () => {
-    expect(() => runGh(["invalid-subcommand-xyz"])).toThrow("gh invalid-subcommand-xyz failed");
+  it("gh に引数を渡し、標準出力を返す", () => {
+    const runner = mock().mockReturnValue({ status: 0, stdout: "client-id\n", stderr: "" });
+    expect(runGh(["variable", "get", "NAME"], runner)).toBe("client-id\n");
+    expect(runner).toHaveBeenCalledWith("gh", ["variable", "get", "NAME"], "");
+  });
+
+  it.each([
+    {
+      name: "gh が失敗した場合は標準エラーの内容を含める",
+      result: { status: 1, stdout: "", stderr: "not found\n" },
+      message: "gh variable get failed: not found",
+    },
+    {
+      name: "gh を起動できない場合は起動エラーの内容を含める",
+      result: { status: null, stdout: "", stderr: "", error: new Error("spawnSync gh ENOENT") },
+      message: "gh variable get failed: spawnSync gh ENOENT",
+    },
+  ])("$name", ({ result, message }) => {
+    const runner = mock().mockReturnValue(result);
+    expect(() => runGh(["variable", "get"], runner)).toThrow(message);
   });
 });
