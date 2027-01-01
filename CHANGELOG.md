@@ -25,6 +25,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- `runGh` のテストが本物の `gh` を起動し、応答が遅いと CI が失敗していたのを直した (#306)
 - 提出ガイドの `NG-02` が `Policy-Test-1.5` を即却下の条件としていたのを直した。プライバシーの手動確認の印で、マージされた例もあるため、`APP-NET-01` へ移した (#294)
 - `collect-review-feedback` の分類で、ポリシー 1.5 の引用を `security-signing` に、スキーマの URL の `defaultLocale` を `locale-language` に数えていたのを直した (#294)
 - verify-gate の Sandbox 検証で、Windows の日本語入力が作るファイル（`%LOCALAPPDATA%\Microsoft\input\`）を、アプリが保存したファイルに数えていたのを直した (#293)

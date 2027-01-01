@@ -84,10 +84,14 @@ export function resolveClientId(
   );
 }
 
-export function runGh(args: string[]): string {
-  const result = spawnSync("gh", args, {
-    encoding: "utf8",
-  });
+export type CommandRunner = (
+  cmd: string,
+  args: string[],
+  input: string,
+) => { status: number | null; stdout: string; stderr: string; error?: Error };
+
+export function runGh(args: string[], runner: CommandRunner = defaultCommandRunner): string {
+  const result = runner("gh", args, "");
   if (result.status !== 0) {
     throw new Error(
       `gh ${args.join(" ")} failed: ${(result.stderr || result.error?.message || "").trim()}`,
@@ -99,11 +103,7 @@ export function runGh(args: string[]): string {
 export function putWorkerSecrets(
   secretsJson: string,
   configPath: string = DEFAULT_WORKER_CONFIG,
-  runner: (
-    cmd: string,
-    args: string[],
-    input: string,
-  ) => { status: number | null; stdout: string; stderr: string } = defaultWranglerRunner,
+  runner: CommandRunner = defaultCommandRunner,
 ): string {
   // Windows でも cmd.exe の再解釈やシェルメタ文字の誤解釈を防ぐため、
   // shell: false で Bun 実行バイナリ (process.execPath x wrangler ...) を直接呼び出す
@@ -116,7 +116,7 @@ export function putWorkerSecrets(
   return result.stdout;
 }
 
-export function defaultWranglerRunner(cmd: string, args: string[], input: string) {
+export function defaultCommandRunner(cmd: string, args: string[], input: string) {
   return spawnSync(cmd, args, {
     input,
     encoding: "utf8",
