@@ -2,7 +2,7 @@
 
 `microsoft/winget-pkgs` への初回パッケージ提出 PR を作成する前に、マニフェスト・配布 URL・SHA-256・Windows PE バイナリ（CRT DLL 依存／署名）・Windows Sandbox 検証結果（ARP 4 ハイブ突き合わせ／CLI 終了コード）を機械検証するための **STDIO CLI ＋ MCP サーバー（`io.modelcontextprotocol/skills` 対応）** です。
 
-90 日窓 3,603 件の `microsoft/winget-pkgs` 実 PR コーパス分析から抽出した差し戻しブロッカーを、PR 提出前に一括検出します。
+90 日窓 7,191 件の `microsoft/winget-pkgs` 実 PR コーパス分析から抽出した差し戻しブロッカーを、PR 提出前に一括検出します。
 
 ## 導入方法（Bun / pnpm / Node.js / 単体バイナリ）
 

@@ -502,6 +502,26 @@ describe("review-feedback domain logic", () => {
       expected: ["security-signing"],
     },
     {
+      name: "ポリシー 1.5.1 の引用はプライバシーだけに数える",
+      body: "This is required by Windows Package Manager repository policy 1.5.1. Please add PrivacyUrl.",
+      expected: ["privacy-policy"],
+    },
+    {
+      name: "ほかのポリシー条項の引用はポリシー制約に数える",
+      body: "This is required by Windows Package Manager repository policy 2.12.",
+      expected: ["security-signing"],
+    },
+    {
+      name: "スキーマ URL の defaultLocale は言語の指摘に数えない",
+      body: "# yaml-language-server: $schema=https://aka.ms/winget-manifest.defaultLocale.1.28.0.schema.json\nManifestVersion: 1.28.0",
+      expected: ["manifest-installer"],
+    },
+    {
+      name: "DefaultLocale の値の指摘は言語の指摘に数える",
+      body: "Please change DefaultLocale: en-US to match the app.",
+      expected: ["locale-language"],
+    },
+    {
       name: "未分類（その他）",
       body: "Please follow the community naming convention for package description.",
       expected: ["uncategorized"],

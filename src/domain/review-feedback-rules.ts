@@ -124,7 +124,8 @@ export const FEEDBACK_CATEGORY_RULES: readonly FeedbackCategoryRule[] = [
     label: "UI 言語・Locale 不一致",
     patterns: [
       { keyword: "PackageLocale", regex: /\bPackageLocale\b/i },
-      { keyword: "DefaultLocale", regex: /\bDefaultLocale\b/i },
+      // スキーマの URL（winget-manifest.defaultLocale.*.json）とファイル種別の defaultLocale は言語の指摘ではない
+      { keyword: "DefaultLocale", regex: /\bDefaultLocale`?\s*:/i },
       {
         keyword: "UI language",
         regex:
@@ -149,7 +150,8 @@ export const FEEDBACK_CATEGORY_RULES: readonly FeedbackCategoryRule[] = [
         keyword: "Scripted-Application",
         regex: /\b(?:Scripted-Application|scripted\s+applications?)\b/i,
       },
-      { keyword: "Policy-Test", regex: /\bPolicy(?:-Test-|\s+\d+\.\d+)\b/i },
+      // ポリシー 1.5（プライバシー）の条項の引用は privacy-policy で数える
+      { keyword: "Policy-Test", regex: /\bPolicy(?:-Test-|\s+(?!1\.5\b)\d+\.\d+\b)/i },
     ],
   },
 ] as const;
