@@ -35,6 +35,7 @@
 - [ ] 全件数と `CLOSED` の総件数（指摘なしを含む）はレポートに出力されないため、`data/review-feedback.jsonl` を対象窓で絞って数える
 - [ ] 配布形式別の未マージ脱落率と、状態別のカテゴリ件数を集計する（`--states merged` と `--states closed` を分けて実行します）
 - [ ] 前回の値と比べ、増減の大きいカテゴリと `uncategorized` の新しい論点を確認する
+- [ ] 急に増えたカテゴリは、`categoryMatches[].matchedKeywords` と本文を見て、定型文による誤分類でないか確かめる。分類規則を直したら、前回の期間も同じ規則で数え直して比べる（`--reclassify`）
 
 ## 3. 再構成
 

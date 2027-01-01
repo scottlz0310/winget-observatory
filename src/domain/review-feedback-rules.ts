@@ -27,6 +27,7 @@ export const FEEDBACK_CATEGORY_RULES: readonly FeedbackCategoryRule[] = [
     patterns: [
       { keyword: "PrivacyUrl", regex: /\bPrivacyUrl\b/i },
       { keyword: "privacy policy", regex: /\bprivacy\s+polic(?:y|ies)\b/i },
+      { keyword: "Policy 1.5", regex: /\bPolicy(?:-Test-|\s+)1\.5\b/i },
       { keyword: "sends data", regex: /\bsends?\s+data\b/i },
       { keyword: "telemetry", regex: /\btelemetry\b/i },
       {
@@ -124,7 +125,12 @@ export const FEEDBACK_CATEGORY_RULES: readonly FeedbackCategoryRule[] = [
     label: "UI 言語・Locale 不一致",
     patterns: [
       { keyword: "PackageLocale", regex: /\bPackageLocale\b/i },
-      { keyword: "DefaultLocale", regex: /\bDefaultLocale\b/i },
+      {
+        // 値の指定か変更の依頼だけを拾う。実データの大半は、スキーマの URL かファイルの呼び名（defaultLocale manifest）
+        keyword: "DefaultLocale",
+        regex:
+          /\bDefaultLocale`?\s*[:=]|\bDefaultLocale`?,?\s+(?:which\s+)?(?:is|to|from|as|should\s+be|must\s+be)\s+`?[a-z]{2,3}-|\b(?:change|update|set|correct|fix)\s+(?:the\s+)?`?DefaultLocale\b(?!\.\d|`?\s+(?:manifest|file|schema|yaml)\b)/i,
+      },
       {
         keyword: "UI language",
         regex:
@@ -149,7 +155,8 @@ export const FEEDBACK_CATEGORY_RULES: readonly FeedbackCategoryRule[] = [
         keyword: "Scripted-Application",
         regex: /\b(?:Scripted-Application|scripted\s+applications?)\b/i,
       },
-      { keyword: "Policy-Test", regex: /\bPolicy(?:-Test-|\s+\d+\.\d+)\b/i },
+      // ポリシー 1.5（プライバシー）は privacy-policy で数える
+      { keyword: "Policy-Test", regex: /\bPolicy(?:-Test-|\s+)(?!1\.5\b)\d+\.\d+\b/i },
     ],
   },
 ] as const;

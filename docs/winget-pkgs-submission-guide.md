@@ -1,8 +1,8 @@
 # `microsoft/winget-pkgs` 初回パッケージ提出 実践ガイド＆チェックリスト
 
-> **根拠コーパス**: `winget-observatory`（`collect-review-feedback` `schemaVersion = 2`）により収集・精製した、`microsoft/winget-pkgs` 直近 90 日窓（2026-08-30〜2026-11-26）の初回提出（`New package:`）PR **全 3,603 件**（`MERGED` 1,462 件 + `CLOSED` 2,141 件、うち差し戻し・却下 **943 件**［ブロッキング 890 / 非ブロッキング助言のみ 53］、指摘コメント **1,783 件**）。
+> **根拠コーパス**: `winget-observatory`（`collect-review-feedback` `schemaVersion = 2`）で収集した、`microsoft/winget-pkgs` の初回提出（`New package:`）PR **全 7,191 件**（`MERGED` 3,477 件 + `CLOSED` 3,714 件、うち差し戻し・却下 **2,128 件**［ブロッキング 2,068 / 非ブロッキング助言のみ 60］、指摘コメント **4,310 件**）。期間は 2026-10-03〜2026-12-31 の 90 日で、`MERGED` はマージ日、`CLOSED` は最終更新日で絞った。
 >
-> **追加の調査**: 上のコーパスは、2026-12-13 に始まった詳細レビューを含まない。この時期の傾向は [§1.4](#14-2026-12-13-以降の詳細レビューの傾向) に分けて示す。
+> **件数の数え方**: 分類は、指摘と投稿者の返信に含まれる語句による。`Policy-Test-*` などのラベルは、過去に付いて外されたものも含む。1 件の PR を複数の項目に数えることがある。審査中の PR は含まず、[§1.4](#14-2026-12-13-以降の詳細レビューの傾向) で扱う。
 >
 > **併用テンプレート**: PR 作成時は [先回り PR 本文テンプレート](templates/winget-pkgs-pr-template.md) を併用し、メンテナの質問往復を初回から潰してください。
 
@@ -10,46 +10,50 @@
 
 ## 1. 実データから見る全体傾向と差し戻し・却下の実態
 
-### 1.1 マージ済み PR の観測上の中央値差（`MERGED` 1,462 件実測）
+### 1.1 マージ済み PR の観測上の中央値差（`MERGED` 3,477 件実測）
 
-| 区分                                                 |     件数 | 起票→マージ中央値 | 差し戻しなしとの差 |
-| ---------------------------------------------------- | -------: | ----------------: | -----------------: |
-| 差し戻しなし（無傷 PR / 定型運用ノイズのみ含む）     | 1,076 件 |       **30.3 日** |               基準 |
-| 差し戻しあり全体（`feedback` 全体）                  |   386 件 |       **46.4 日** |       **+16.1 日** |
-| うちブロッキング差し戻しあり                         |   333 件 |       **44.7 日** |       **+14.4 日** |
-| うち非ブロッキング助言のみ（長期滞留後の最終確認等） |    53 件 |       **53.4 日** |       **+23.1 日** |
+| 区分                                             |     件数 | 起票→マージ中央値 | 差し戻しなしとの差 |
+| ------------------------------------------------ | -------: | ----------------: | -----------------: |
+| 差し戻しなし（無傷 PR / 定型運用ノイズのみ含む） | 2,521 件 |       **33.5 日** |               基準 |
+| 差し戻しあり全体（`feedback` 全体）              |   956 件 |       **53.3 日** |       **+19.8 日** |
+| うちブロッキング差し戻しあり                     |   896 件 |       **53.4 日** |       **+19.9 日** |
+| うち非ブロッキング助言のみ                       |    60 件 |       **53.2 日** |       **+19.7 日** |
 
-マージ済み PR を差し戻し・助言の有無で比較すると、`feedback` あり全体（386 件）の起票→マージ中央値は **46.4 日**、なし（1,076 件）は **30.3 日** で、観測上 **+16.1 日の中央値差** があります。なお、本集計には差し戻し時刻やキュー順位の前後比較が含まれていないため、差し戻しが待ち時間を延ばしたのか、長く滞留した PR ほど後から指摘・助言を受けたのかの因果関係まではこの表だけで切り分けられません（特に非ブロッキング助言のみの中央値が 53.4 日と高い点も長期滞留後の確認を反映している可能性があります）。一方で、未マージで終了（`CLOSED`）した差し戻し・却下 PR も **557 件** 観測されており、初回提出前に頻出論点を潰しておく実務的価値は明確です。
+差し戻しのあった PR は、なかった PR より、起票からマージまでの中央値が **19.8 日** 長い。ただし、差し戻しの時刻やキュー順位の前後は比べていないため、差し戻しが待ち時間を延ばしたのか、長く待った PR ほど指摘を受けやすいのかは、この表だけでは分からない。未マージで終了（`CLOSED`）した差し戻し・却下 PR も **1,172 件** あり、よくある論点を提出前に潰しておく価値は大きい。
 
-### 1.2 カテゴリ別発生頻度（統合 943 件・マルチタグ集計）
+### 1.2 カテゴリ別発生頻度（統合 2,128 件・マルチタグ集計）
 
-| 順位 | カテゴリ                                                          |    統合 (943件) | `MERGED` (386件) | `CLOSED` (557件) | 主な論点                                                                           |
-| ---: | ----------------------------------------------------------------- | --------------: | ---------------: | ---------------: | ---------------------------------------------------------------------------------- |
-|    1 | マニフェスト構造・インストーラー・ARP 整合 (`manifest-installer`) | **320** (33.9%) |      150 (38.9%) |      170 (30.5%) | ARP 値不一致、`UpgradeBehavior`、`Scope`、非推奨 `ManifestVersion`、サイレント失敗 |
-|    2 | プライバシーポリシー・データ開示 (`privacy-policy`)               | **265** (28.1%) |      157 (40.7%) |      108 (19.4%) | 外部通信・テレメトリ・認証・AI API 利用時の `PrivacyUrl` 欠落                      |
-|    3 | セキュリティ / 署名 / ポリシー制約 (`security-signing`)           | **237** (25.1%) |      151 (39.1%) |       86 (15.4%) | `Policy-Test-*` 検知、未署名/Defender 誤検知、`Scripted-Application`、来歴不明     |
-|    4 | メタデータ・URL・ライセンス不備 (`metadata-url`)                  | **200** (21.2%) |      114 (29.5%) |       86 (15.4%) | 404/ハッシュ不一致、`LicenseUrl`/`PackageUrl` 欠落、不変 URL 違反                  |
-|    5 | DLL / ランタイム欠損 (`dll-runtime`)                              | **137** (14.5%) |       75 (19.4%) |       62 (11.1%) | クリーン VM での `VCRUNTIME140.dll` 欠損（`0xC0000135` / `STATUS_DLL_NOT_FOUND`）  |
-|    6 | 起動・コマンド・VM 動作不良 (`launch-command`)                    | **134** (14.2%) |       87 (22.5%) |        47 (8.4%) | CLI 引数なし終了コード、OpenGL 1.1 制約、画面外描画、起動直後終了                  |
-|    7 | UI 言語・Locale 不一致 (`locale-language`)                        |   **62** (6.6%) |       40 (10.4%) |        22 (3.9%) | 実アプリ UI 言語と `PackageLocale: en-US` の不一致                                 |
-|    — | 未分類（事務的クローズ含む）(`uncategorized`)                     |     296 (31.4%) |       53 (13.7%) |      243 (43.6%) | **`CLOSED` 243 件中 191 件は `Needs-CLA` (124) と `Duplicate` (67) の事務却下**    |
+| 順位 | カテゴリ                                                          |    統合 (2,128件) | `MERGED` (956件) | `CLOSED` (1,172件) | 主な論点                                                                          |
+| ---: | ----------------------------------------------------------------- | ----------------: | ---------------: | -----------------: | --------------------------------------------------------------------------------- |
+|    1 | プライバシーポリシー・データ開示 (`privacy-policy`)               | **1,166** (54.8%) |      622 (65.1%) |        544 (46.4%) | 外部通信・ローカル保存・認証・AI API 利用時の `PrivacyUrl` 欠落                   |
+|    2 | マニフェスト構造・インストーラー・ARP 整合 (`manifest-installer`) |   **818** (38.4%) |      415 (43.4%) |        403 (34.4%) | 古い `ManifestVersion`、ARP 値不一致、`UpgradeBehavior`、`Scope`、サイレント失敗  |
+|    3 | メタデータ・URL・ライセンス不備 (`metadata-url`)                  |   **628** (29.5%) |      299 (31.3%) |        329 (28.1%) | 404/ハッシュ不一致、`LicenseUrl`/`PackageUrl` 欠落、不変 URL 違反                 |
+|    4 | セキュリティ / 署名 / ポリシー制約 (`security-signing`)           |   **305** (14.3%) |      188 (19.7%) |        117 (10.0%) | `Policy-Test-*` 検知、未署名/Defender 誤検知、`Scripted-Application`              |
+|    5 | DLL / ランタイム欠損 (`dll-runtime`)                              |   **289** (13.6%) |      136 (14.2%) |        153 (13.1%) | クリーン VM での `VCRUNTIME140.dll` 欠損（`0xC0000135` / `STATUS_DLL_NOT_FOUND`） |
+|    6 | 起動・コマンド・VM 動作不良 (`launch-command`)                    |   **258** (12.1%) |      155 (16.2%) |         103 (8.8%) | CLI 引数なし終了コード、OpenGL 1.1 制約、画面外描画、起動直後終了                 |
+|    7 | UI 言語・Locale 不一致 (`locale-language`)                        |     **32** (1.5%) |        22 (2.3%) |          10 (0.9%) | 実アプリ UI 言語と `PackageLocale: en-US` の不一致                                |
+|    — | 未分類（事務的クローズ含む）(`uncategorized`)                     |       373 (17.5%) |        81 (8.5%) |        292 (24.9%) | `CLOSED` 292 件中 211 件は `Needs-CLA` か `Resolution-Duplicate` の事務却下       |
 
-### 1.3 配布形式別の未マージ脱落率（`feedback` 943 件内訳）
+前回の期間（2026-08-30〜11-26、差し戻し 942 件）を同じ規則で数え直して比べると、`privacy-policy` が 28.1% から 54.8% へほぼ倍増し、1 位になった。`metadata-url` は 21.2% から 29.5%、`manifest-installer` は 34.0% から 38.4% に増えた。12/13 に始まった詳細レビュー（§1.4）の影響とみられる。
+
+> **訂正**: このガイドの以前の版は、`security-signing` を 25.1%、`locale-language` を 6.6% としていた。ポリシー 1.5（プライバシー）の引用と、スキーマの URL に含まれる `defaultLocale` を誤って数えていたためで、正しくは 17.3% と 1.3% だった。
+
+### 1.3 配布形式別の未マージ脱落率（`feedback` 2,128 件内訳）
 
 | 配布形式          | `MERGED` | `CLOSED` | 未マージ脱落率 | 最頻出リスク                                                                  |
 | ----------------- | -------: | -------: | -------------: | ----------------------------------------------------------------------------- |
-| `portable`        |       30 |   **84** |      **73.7%** | DLL 欠損、Defender/未署名、CLI 挙動、`Scripted-Application`                   |
-| `wix`             |       37 |   **66** |      **64.1%** | `Scope`・`ProductCode`/`UpgradeCode`・`UpgradeBehavior`                       |
-| `zip`             |       77 |  **108** |      **58.4%** | `NestedInstallerType`/`RelativeFilePath`、DLL 欠損、ビルド来歴                |
-| `exe`             |       30 |   **42** |      **58.3%** | `InstallerSwitches` 不備（`Validation-Unattended-Failed`）、`UpgradeBehavior` |
-| `inno`            |       98 |  **131** |      **57.2%** | ARP 値不一致、`UpgradeBehavior: install`、VCRedist 依存                       |
-| `nullsoft` (NSIS) |      110 |  **109** |      **49.8%** | `Publisher`/`DisplayVersion`/`ProductCode` 不一致、`UpgradeBehavior`          |
+| `portable`        |       81 |  **177** |      **68.6%** | DLL 欠損、Defender/未署名、CLI 挙動、`Scripted-Application`                   |
+| `zip`             |      195 |  **273** |      **58.3%** | `NestedInstallerType`/`RelativeFilePath`、DLL 欠損、ビルド来歴                |
+| `inno`            |      245 |  **266** |      **52.1%** | ARP 値不一致、`UpgradeBehavior: install`、VCRedist 依存                       |
+| `exe`             |       77 |   **80** |      **51.0%** | `InstallerSwitches` 不備（`Validation-Unattended-Failed`）、`UpgradeBehavior` |
+| `wix`             |       84 |   **81** |      **49.1%** | `Scope`・`ProductCode`/`UpgradeCode`・`UpgradeBehavior`                       |
+| `nullsoft` (NSIS) |      271 |  **259** |      **48.9%** | `Publisher`/`DisplayVersion`/`ProductCode` 不一致、`UpgradeBehavior`          |
 
-> **最重要示唆**: 差し戻しを受けた **`portable` PR の 73.7%**・**`wix` の 64.1%**・**`zip` の 58.4%** がマージに至らず `CLOSED` になっています。特に Portable / ZIP 系は「開発機では動くがクリーン VM で落ちる」罠を提出前に潰しておくことが決定的に重要です。
+> **最重要示唆**: 差し戻しを受けた **`portable` PR の 68.6%**・**`zip` の 58.3%** がマージに至らず `CLOSED` になっている。ほかの形式は 49〜52% で大きな差がない。Portable / ZIP 系は「開発機では動くがクリーン VM で落ちる」罠を提出前に潰しておくことが特に重要になる。
 
 ### 1.4 2026-12-13 以降の詳細レビューの傾向
 
-2026-12-13 から、モデレーターが Copilot で下書きした詳細レビューを、審査中の PR へ一斉に付け始めた。§1.1〜1.3 とは審査の様子が違うので、**いま提出するなら、まずこの表の上位 2 つを確認する**。
+2026-12-13 から、モデレーターが Copilot で下書きした詳細レビューを、審査中の PR へ一斉に付け始めた。§1.1〜1.3 は 10 月からの期間全体の集計なので、**いま提出するなら、まずこの表の上位 2 つを確認する**。
 
 - **対象**: 12/1 以降に更新された `New package` の PR 9,366 件のうち、12/13〜12/31 に詳細レビューを受けた 2,082 件（審査中 1,071 / マージ済み 511 / クローズ 500）。
 - **数え方**: コメントの投稿日で絞り、語句で数えた粗い分類。重複を含む。§1.2 とは対象も数え方も違うため、割合を直接比べられない。
@@ -94,14 +98,14 @@
 
 ### `CMN-01` `[自己確認]` CLA 同意と重複 PR の禁止
 
-- **根拠**: `CLOSED` コーパスで **`Needs-CLA` / `Stale CLA` が 124 件**（例: [#474352](https://github.com/microsoft/winget-pkgs/pull/474352), [#474182](https://github.com/microsoft/winget-pkgs/pull/474182)）、**`Resolution-Duplicate` が 67 件**（例: [#486146](https://github.com/microsoft/winget-pkgs/pull/486146), [#474368](https://github.com/microsoft/winget-pkgs/pull/474368)）。
+- **根拠**: `CLOSED` コーパスで **`Needs-CLA` / `Stale CLA` が 158 件**（例: [#474352](https://github.com/microsoft/winget-pkgs/pull/474352), [#474182](https://github.com/microsoft/winget-pkgs/pull/474182)）、**`Resolution-Duplicate` が 86 件**（例: [#486146](https://github.com/microsoft/winget-pkgs/pull/486146), [#474368](https://github.com/microsoft/winget-pkgs/pull/474368)）。
 - **対策**:
   - 初回提出直後に CLA Bot の案内が出たら、即座に `@microsoft-github-policy-service agree` を単独コメントする。
   - バージョン更新や修正時は**別 PR を作り直さず、既存 PR のブランチへ追加コミット**する（出し直しは重複クローズされ、キュー順位も振り出しに戻る）。
 
 ### `CMN-02` `[機械検査可]` 最新 `ManifestVersion` とスキーマヘッダの一致
 
-- **根拠**: 12/13 以降の詳細レビューで 688 件（33.0%、[§1.4](#14-2026-12-13-以降の詳細レビューの傾向)）。冒頭のコーパスでは、非推奨 `ManifestVersion` 関連指摘 125 件（`MERGED` 33 / `CLOSED` 92）。旧版のまま滞留すると `Close with reason: Stale with ManifestVersion Deprecated;` で一括クローズされる（例: [#448664](https://github.com/microsoft/winget-pkgs/pull/448664), [#448445](https://github.com/microsoft/winget-pkgs/pull/448445), [#448272](https://github.com/microsoft/winget-pkgs/pull/448272)）。PR チェックボックスだけチェックして旧スキーマを出し直すと差し戻される（例: [#436234](https://github.com/microsoft/winget-pkgs/pull/436234)）。
+- **根拠**: 12/13 以降の詳細レビューで 688 件（33.0%、[§1.4](#14-2026-12-13-以降の詳細レビューの傾向)）。冒頭のコーパスでは、`ManifestVersion` に触れる指摘が 546 件（`MERGED` 284 / `CLOSED` 262）、`Manifest-Version-Deprecated` ラベルが 102 件（`MERGED` 5 / `CLOSED` 97）。旧版のまま滞留すると `Close with reason: Stale with ManifestVersion Deprecated;` で一括クローズされる（例: [#448664](https://github.com/microsoft/winget-pkgs/pull/448664), [#448445](https://github.com/microsoft/winget-pkgs/pull/448445), [#448272](https://github.com/microsoft/winget-pkgs/pull/448272)）。PR チェックボックスだけチェックして旧スキーマを出し直すと差し戻される（例: [#436234](https://github.com/microsoft/winget-pkgs/pull/436234)）。
 - **対策**:
   - `ManifestVersion` と `# yaml-language-server: $schema=...` を、全 YAML で `1.28.0` にそろえる（PR テンプレートの指定。2026-11-04 に 1.28 へ変更された）。提出直前に [PR テンプレート](https://github.com/microsoft/winget-pkgs/blob/master/.github/PULL_REQUEST_TEMPLATE.md) で最新の指定を確認する。
   - `1.12` 未満は更新を求められる（[#454428](https://github.com/microsoft/winget-pkgs/pull/454428)）。verify-gate は `fail` にする。
@@ -110,7 +114,7 @@
 
 ### `CMN-03` `[機械検査可]` 不変・バージョン固定 `InstallerUrl` と `InstallerSha256` 一致
 
-- **根拠**: URL 404・ハッシュ不一致 84 件（`MERGED` 42 / `CLOSED` 42。例: [#446873](https://github.com/microsoft/winget-pkgs/pull/446873), [#414628](https://github.com/microsoft/winget-pkgs/pull/414628), [#444016](https://github.com/microsoft/winget-pkgs/pull/444016), [#447522](https://github.com/microsoft/winget-pkgs/pull/447522)）。
+- **根拠**: URL 404・ハッシュ不一致 160 件（`MERGED` 49 / `CLOSED` 111。例: [#446873](https://github.com/microsoft/winget-pkgs/pull/446873), [#414628](https://github.com/microsoft/winget-pkgs/pull/414628), [#444016](https://github.com/microsoft/winget-pkgs/pull/444016), [#447522](https://github.com/microsoft/winget-pkgs/pull/447522)）。
 - **対策**:
   - `releases/latest/download/...` のような**可変 URL は禁止**。必ずタグ固定（`releases/download/v1.2.3/...`）の不変 URL を使用する。
   - PR 待機中にリリース資産を差し替えたり削除したりしない（審査到達時に 404 や `Error-Hash-Mismatch` になると即差し戻し）。
@@ -119,7 +123,7 @@
 
 ### `CMN-04` `[機械検査可]` `License` / `LicenseUrl` / `PackageUrl` / `Copyright` の整備
 
-- **根拠**: `metadata-url` カテゴリ 200 件（21.2%。例: [#441771](https://github.com/microsoft/winget-pkgs/pull/441771), [#446873](https://github.com/microsoft/winget-pkgs/pull/446873)）。
+- **根拠**: `metadata-url` カテゴリ 628 件（29.5%。例: [#441771](https://github.com/microsoft/winget-pkgs/pull/441771), [#446873](https://github.com/microsoft/winget-pkgs/pull/446873)）。
 - **対策**:
   - `License` を書いたら対応する `LicenseUrl`（リポジトリ内の `LICENSE` ファイルへの永続 URL）も必ず記載する。
   - `PackageUrl`・`PublisherUrl`・`Copyright`・`ShortDescription` を実態と一致させ、誇大宣伝や他社ブランド名の混入を避ける。
@@ -127,20 +131,20 @@
 
 ### `CMN-05` `[自己確認]` `PackageLocale` とアプリ実 UI 言語の一致
 
-- **根拠**: `locale-language` カテゴリ 62 件（6.6%。例: [#446569](https://github.com/microsoft/winget-pkgs/pull/446569), [#445832](https://github.com/microsoft/winget-pkgs/pull/445832)）。
+- **根拠**: `locale-language` カテゴリ 32 件（1.5%。例: [#446569](https://github.com/microsoft/winget-pkgs/pull/446569), [#445832](https://github.com/microsoft/winget-pkgs/pull/445832)）。
 - **対策**:
   - 既定マニフェスト（`defaultLocale`）は通常 `en-US` で作成されるが、アプリ本体の UI が日本語・中国語・ポーランド語等のみの場合は、UI 言語に合わせた `PackageLocale`（例: `ja-JP`）にするか、英語 UI フォールバックを用意する。
 
 ### `CMN-06` `[機械検査可]` `Policy-Test-*` 誤検知ワードの事前回避と先回り説明
 
-- **根拠**: `Policy-Test-*` 関連 124 件（`MERGED` 39 / `CLOSED` 85）、うち `Waived-Policy-Test-*` による誤検知解除 31 件（例: `Policy-Test-1.2` Targeted Brand [#453065](https://github.com/microsoft/winget-pkgs/pull/453065)・[#446381](https://github.com/microsoft/winget-pkgs/pull/446381)、`Policy-Test-2.7` Adult/Algo Speak [#448498](https://github.com/microsoft/winget-pkgs/pull/448498)、`Policy-Test-2.9` Profanity [#448248](https://github.com/microsoft/winget-pkgs/pull/448248)、命名却下 [#464837](https://github.com/microsoft/winget-pkgs/pull/464837)）。
+- **根拠**: `Policy-Test-*` のラベルが付いた PR 196 件（`MERGED` 45 / `CLOSED` 151。うち 81 件は `Policy-Test-1.5` で、`APP-NET-01` で扱う）、`Waived-Policy-Test-*` による誤検知解除 91 件（例: `Policy-Test-1.2` Targeted Brand [#453065](https://github.com/microsoft/winget-pkgs/pull/453065)・[#446381](https://github.com/microsoft/winget-pkgs/pull/446381)、`Policy-Test-2.7` Adult/Algo Speak [#448498](https://github.com/microsoft/winget-pkgs/pull/448498)、`Policy-Test-2.9` Profanity [#448248](https://github.com/microsoft/winget-pkgs/pull/448248)、命名却下 [#464837](https://github.com/microsoft/winget-pkgs/pull/464837)）。
 - **対策**:
   - `PackageIdentifier` / `PackageName` / `ShortDescription` / `Description` / `Tags` に、無関係な大手ブランド名（例: `Microsoft`, `Adobe`, `Google`, `Apple` 等）や攻撃的・俗語的表現を含めない。
   - 技術用語（例: `PrtScr`、`agentbus`、`PDF` 等）が自動ポリシー検査に誤検知され得る場合は、PR 本文の「Policy-Test Notes」欄に無害な由来を先回り明記する。
 
 ### `CMN-07` `[自己確認]` コード署名状況・ビルド来歴・Defender 誤検知への備え
 
-- **根拠**: 署名・Defender・VirusTotal 関連 181 件（`MERGED` 103 / `CLOSED` 78。例: [#450926](https://github.com/microsoft/winget-pkgs/pull/450926), [#460148](https://github.com/microsoft/winget-pkgs/pull/460148), [#442694](https://github.com/microsoft/winget-pkgs/pull/442694)）。
+- **根拠**: 署名・Defender・VirusTotal 関連 176 件（`MERGED` 124 / `CLOSED` 52。例: [#450926](https://github.com/microsoft/winget-pkgs/pull/450926), [#460148](https://github.com/microsoft/winget-pkgs/pull/460148), [#442694](https://github.com/microsoft/winget-pkgs/pull/442694)）。
 - **対策**:
   - 個人開発で未署名バイナリを出す場合でも、**公開リポジトリ + CI（GitHub Actions 等）でビルドされた公式リリース資産**であることを PR 本文に明記する（手元ビルドのブラックボックスバイナリより信頼性評価が明確に高い）。
   - 提出前に VirusTotal およびローカル Windows Defender でスキャンし、`Validation-Defender-Error` が出た場合は Microsoft Security Intelligence へ誤検知報告（Submit a file for malware analysis）を行う。
@@ -160,11 +164,11 @@
 
 ### 4.1 Portable / ポータブル内包 ZIP 系（`portable` / `zip` + `NestedInstallerType: portable`）
 
-> 差し戻し 299 件（`MERGED` 107 / `CLOSED` 192、`zip` 内包インストーラー含む集計）。`portable` 単独の未マージ脱落率は **73.7%** と全配布形式中で最悪。なお、ZIP 内に MSI / Inno 等のインストーラーを含む場合は `PKG-PORT-02` で `NestedInstallerType` を一致させた上で §4.2 のインストーラー系チェックを適用してください。
+> 差し戻し 726 件（`MERGED` 276 / `CLOSED` 450、`zip` 内包インストーラー含む集計）。`portable` 単独の未マージ脱落率は **68.6%** と全配布形式中で最悪。なお、ZIP 内に MSI / Inno 等のインストーラーを含む場合は `PKG-PORT-02` で `NestedInstallerType` を一致させた上で §4.2 のインストーラー系チェックを適用してください。
 
 #### `PKG-PORT-01` `[機械検査可]` VC++ ランタイム（`VCRUNTIME140.dll` 等）の静的リンクまたは依存宣言
 
-- **根拠**: DLL / ランタイム欠損カテゴリ 137 件（うち `portable`/`zip` 49 件）、`VCRUNTIME140` / `STATUS_DLL_NOT_FOUND`（`0xC0000135` / `-1073741515`）明示 34 件（例: 静的リンクで解消 [#434000](https://github.com/microsoft/winget-pkgs/pull/434000)、`Microsoft.VCRedist.2015+.x64` 追加で通過 [#442135](https://github.com/microsoft/winget-pkgs/pull/442135)、クリーン VM 起動失敗 [#442875](https://github.com/microsoft/winget-pkgs/pull/442875)・[#428137](https://github.com/microsoft/winget-pkgs/pull/428137)）。
+- **根拠**: DLL / ランタイム欠損カテゴリ 289 件（うち `portable`/`zip` 116 件）、`VCRUNTIME140` / `STATUS_DLL_NOT_FOUND`（`0xC0000135` / `-1073741515`）明示 21 件（例: 静的リンクで解消 [#434000](https://github.com/microsoft/winget-pkgs/pull/434000)、`Microsoft.VCRedist.2015+.x64` 追加で通過 [#442135](https://github.com/microsoft/winget-pkgs/pull/442135)、クリーン VM 起動失敗 [#442875](https://github.com/microsoft/winget-pkgs/pull/442875)・[#428137](https://github.com/microsoft/winget-pkgs/pull/428137)）。
 - **対策（優先順）**:
   1. **最優先（推奨）**: C/C++・Rust（`+crt-static`）・Go（CGO なし）等で CRT を**静的リンク**し、外部 DLL 依存をゼロにする。
   2. 動的リンクが避けられない場合、`.installer.yaml` に以下を必ず宣言する:
@@ -195,7 +199,7 @@
 
 #### `PKG-PORT-04` `[自己確認]` ビルド来歴の透明性確保
 
-- **根拠**: ビルド来歴・ミラー・非公式配布に関する確認 46 件（`MERGED` 21 / `CLOSED` 25。例: [#460148](https://github.com/microsoft/winget-pkgs/pull/460148), [#442694](https://github.com/microsoft/winget-pkgs/pull/442694)）。
+- **根拠**: ビルド来歴・ミラー・非公式配布に関する確認 56 件（`MERGED` 22 / `CLOSED` 34。例: [#460148](https://github.com/microsoft/winget-pkgs/pull/460148), [#442694](https://github.com/microsoft/winget-pkgs/pull/442694)）。
 - **対策**:
   - ソースコード公開先、ビルドワークフロー（GitHub Actions 等）、およびリリース同梱の `SHA256SUMS` / `checksums.txt` URL を PR 本文へ記載する。
 
@@ -208,11 +212,11 @@
 
 ### 4.2 インストーラー系（Inno / NSIS / WiX / MSI / EXE・ZIP 内包インストーラー含む）
 
-> 差し戻し 653 件（Inno 229 / NSIS 219 / WiX・MSI・Burn 133 / カスタム EXE 72）。`InstallerType: zip` で `NestedInstallerType` が `inno` / `nullsoft` / `wix` / `msi` / `exe` 等のアーカイブ内包インストーラーも本節の対象です。最大の地雷は **ARP レジストリ不一致**・**`UpgradeBehavior` 欠落/誤設定**・**サイレント実行失敗**。
+> 差し戻し 1,385 件（NSIS 530 / Inno 511 / WiX・MSI・Burn 224 / カスタム EXE 157。重複あり）。`InstallerType: zip` で `NestedInstallerType` が `inno` / `nullsoft` / `wix` / `msi` / `exe` 等のアーカイブ内包インストーラーも本節の対象です。最大の地雷は **ARP レジストリ不一致**・**`UpgradeBehavior` 欠落/誤設定**・**サイレント実行失敗**。
 
 #### `PKG-INST-01` `[Sandbox検証]` ARP（アプリと機能 / レジストリ）値の完全一致
 
-- **根拠**: ARP / レジストリ整合指摘 119 件（`MERGED` 73 / `CLOSED` 46。例: `Publisher` 不一致 [#450891](https://github.com/microsoft/winget-pkgs/pull/450891)、`DisplayVersion` 表記揺れ [#445940](https://github.com/microsoft/winget-pkgs/pull/445940)、`ProductCode` に表示名を誤記 [#438961](https://github.com/microsoft/winget-pkgs/pull/438961)、Inno `ProductCode` 欠落 [#446565](https://github.com/microsoft/winget-pkgs/pull/446565)）。
+- **根拠**: ARP / レジストリ整合指摘 231 件（`MERGED` 137 / `CLOSED` 94。例: `Publisher` 不一致 [#450891](https://github.com/microsoft/winget-pkgs/pull/450891)、`DisplayVersion` 表記揺れ [#445940](https://github.com/microsoft/winget-pkgs/pull/445940)、`ProductCode` に表示名を誤記 [#438961](https://github.com/microsoft/winget-pkgs/pull/438961)、Inno `ProductCode` 欠落 [#446565](https://github.com/microsoft/winget-pkgs/pull/446565)）。
 - **対策**:
   - [§7.1 Windows Sandbox クリーン環境での検証手順](#71-windows-sandbox-クリーン環境での検証手順)で実際にインストールした直後、レジストリの以下 3 パスから実測値を取得し、マニフェストと **1 文字単位で一致**させる:
     - `HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\*`
@@ -240,7 +244,7 @@
 
 #### `PKG-INST-04` `[Sandbox検証]` 完全サイレント（非対話）インストール・アンインストール
 
-- **根拠**: `Validation-Unattended-Failed` 18 件、`Validation-Shell-Execute` 19 件（例: [#463296](https://github.com/microsoft/winget-pkgs/pull/463296), [#456090](https://github.com/microsoft/winget-pkgs/pull/456090)）。
+- **根拠**: `Validation-Unattended-Failed` 15 件、`Validation-Shell-Execute` 5 件（例: [#463296](https://github.com/microsoft/winget-pkgs/pull/463296), [#456090](https://github.com/microsoft/winget-pkgs/pull/456090)）。
 - **対策**:
   - インストール完了後にアプリやブラウザを自動起動しない（検証 VM でプロセスが残ると検証がタイムアウトまたは失敗する）。
   - UAC・確認ダイアログ・ライセンス同意画面を出さず終了コード `0` で完結することを確認する。
@@ -269,7 +273,7 @@
 
 #### `APP-CLI-01` `[Sandbox検証]` 引数なし実行時の終了コードと検証コマンド明示
 
-- **根拠**: 起動・コマンド・終了コード関連指摘 134 件（`MERGED` 87 / `CLOSED` 47。例: [#446386](https://github.com/microsoft/winget-pkgs/pull/446386), [#439314](https://github.com/microsoft/winget-pkgs/pull/439314), [#445063](https://github.com/microsoft/winget-pkgs/pull/445063)）。
+- **根拠**: 起動・コマンド・終了コード関連指摘 258 件（`MERGED` 155 / `CLOSED` 103。例: [#446386](https://github.com/microsoft/winget-pkgs/pull/446386), [#439314](https://github.com/microsoft/winget-pkgs/pull/439314), [#445063](https://github.com/microsoft/winget-pkgs/pull/445063)）。
 - **背景**: `winget-pkgs` の手動検証・自動検証では、インストール直後に**引数なしで実行ファイル（または `Commands` / `NestedInstallerFiles[].PortableCommandAlias` で登録されたコマンド）を 1 回起動**して生存確認を行う。`clap` / `cobra` / `argparse` 等の一般的な CLI フレームワークは引数不足時に `exit code 2`（または `1`）を返すため、事前説明がないと「起動エラー（クラッシュ）」と誤認されやすい。
 - **対策**:
   1. 可能な場合は、引数なし実行時に Usage / ヘルプを表示して `exit code 0` を返す設計にする。
@@ -293,7 +297,7 @@
 
 #### `APP-GUI-01` `[Sandbox検証]` クリーン VM の OpenGL 1.1 / ハードウェア GPU 非搭載制約への対応
 
-- **根拠**: OpenGL / GPU / クリーン VM 起動失敗 25 件（`MERGED` 12 / `CLOSED` 13。例: OpenGL 2.0+ 要求で検証 VM の OpenGL 1.1 環境にて exit code 1 → Direct3D 12 フォールバックで通過 [#444709](https://github.com/microsoft/winget-pkgs/pull/444709)・[#444703](https://github.com/microsoft/winget-pkgs/pull/444703)）。
+- **根拠**: OpenGL / 基本ディスプレイアダプターに触れる指摘 12 件（`MERGED` 7 / `CLOSED` 5。例: OpenGL 2.0+ 要求で検証 VM の OpenGL 1.1 環境にて exit code 1 → Direct3D 12 フォールバックで通過 [#444709](https://github.com/microsoft/winget-pkgs/pull/444709)・[#444703](https://github.com/microsoft/winget-pkgs/pull/444703)）。
 - **対策**:
   - `winget-pkgs` の検証 VM は **Microsoft Basic Display Adapter（GPU なし・OpenGL 1.1 のみ）** で動作する。
   - OpenGL 2.0+ / Vulkan 専用アプリはそのままでは即終了するため、**Direct3D (WARP) / ANGLE / ソフトウェアレンダリングへのフォールバック**を実装するか、GPU 必須で起動できない場合はエラーメッセージを表示して終了する仕様と必要要件を PR 本文に明記する。
@@ -315,7 +319,7 @@
 
 #### `APP-NET-01` `[自己確認]` 外部データ送信・テレメトリ・認証・AI API 利用時の `PrivacyUrl` 必須化
 
-- **根拠**: **`privacy-policy` カテゴリ 265 件（全体 2 位・`MERGED` では 40.7% で 1 位）**。デバイス外へデータ送信・クラウド同期・OAuth 認証・AI/LLM API 通信を行うのに `PrivacyUrl` がない PR は極めて高確率で差し戻される（例: [#450926](https://github.com/microsoft/winget-pkgs/pull/450926), [#440393](https://github.com/microsoft/winget-pkgs/pull/440393)）。
+- **根拠**: **`privacy-policy` カテゴリ 1,166 件（54.8% で 1 位）**。`Policy-Test-1.5` ラベルは、個人情報やプライバシーポリシーの手動確認が必要という印で、81 件に付いた。`CLOSED` が 77 件と多いが、`PrivacyUrl` を記載した PR がマージされた例もある（[#446584](https://github.com/microsoft/winget-pkgs/pull/446584)）。デバイス外へデータ送信・クラウド同期・OAuth 認証・AI/LLM API 通信を行うのに `PrivacyUrl` がない PR は極めて高確率で差し戻される（例: [#450926](https://github.com/microsoft/winget-pkgs/pull/450926), [#440393](https://github.com/microsoft/winget-pkgs/pull/440393)）。
 - **対策**:
   - 以下のいずれかに 1 つでも該当する場合は、**必ず公式のプライバシーポリシーページを公開し、`defaultLocale.yaml` に `PrivacyUrl` を記載**する:
     - アカウント作成・ログイン・OAuth 連携（GitHub / Google / Microsoft 等）
@@ -352,7 +356,7 @@
 
 - **根拠**: [ポリシー 1.5.1](https://learn.microsoft.com/windows/package-manager/package/windows-package-manager-policies#151) は、個人情報に「アクセス、収集、送信」する製品にプライバシーポリシーと `PrivacyUrl` を求めている。送信だけが対象ではない。
   - 外部通信がなく、最後に使ったフォルダ・ウィンドウの状態・表示設定を `%APPDATA%` に保存するだけのアプリも、差し戻された（[#495143](https://github.com/microsoft/winget-pkgs/pull/495143)）。ウィンドウのタイトルとプロセスのパスをローカルに保存するアプリの例もある（[#494778](https://github.com/microsoft/winget-pkgs/pull/494778)）。
-  - 冒頭の根拠コーパス（11/26 まで）とは別の標本調査（2026-12-31 実施。2026-10-01〜12-31 起票の PR から検索で得た 400 件）では、1.5.1 を引く定型の指摘 289 件がすべて 12/13 以降の投稿だった。語句で理由を分類できた 152 件のうち、127 件がローカル保存に触れ、26 件はローカル保存だけが理由だった（語句による粗い分類）。
+  - 冒頭の根拠コーパスとは別の標本調査（2026-12-31 実施。2026-10-01〜12-31 起票の PR から検索で得た 400 件）では、1.5.1 を引く定型の指摘 289 件がすべて 12/13 以降の投稿だった。語句で理由を分類できた 152 件のうち、127 件がローカル保存に触れ、26 件はローカル保存だけが理由だった（語句による粗い分類）。
 - **該当するもの**: 次のどれかを端末に保存する、または読み取るアプリ。
   - 最近使ったファイルやフォルダのパス、操作や閲覧の履歴、検索の索引
   - 設定、ウィンドウの状態、ログ、キャッシュ、データベース
@@ -379,23 +383,23 @@
 
 ### `NG-01` `[自己確認]` `Scripted-Application`（スクリプト主体のアプリは受入不可）
 
-- **根拠**: `CLOSED` 8 件・**`MERGED` 0 件（却下率 100%）**（例: [#441274](https://github.com/microsoft/winget-pkgs/pull/441274), [#436234](https://github.com/microsoft/winget-pkgs/pull/436234), [#434699](https://github.com/microsoft/winget-pkgs/pull/434699), [#434282](https://github.com/microsoft/winget-pkgs/pull/434282)）。
+- **根拠**: `CLOSED` 10 件・**`MERGED` 0 件（却下率 100%）**（例: [#441274](https://github.com/microsoft/winget-pkgs/pull/441274), [#436234](https://github.com/microsoft/winget-pkgs/pull/436234), [#434699](https://github.com/microsoft/winget-pkgs/pull/434699), [#434282](https://github.com/microsoft/winget-pkgs/pull/434282)）。
 - **メンテナ見解（[#436234](https://github.com/microsoft/winget-pkgs/pull/436234) 実引用）**: _"Unfortunately, we're not currently accepting scripted applications. Were it ported to another language and compiled, it would pass this check."_
 - **対策**: PowerShell (`.ps1`) / バッチ (`.bat` / `.cmd`) / シェルスクリプト主体のツール（MSI や Inno で包んだだけのものを含む）は提出せず、Go / Rust / C# (NativeAOT / コンパイル済み) / C++ 等のコンパイル言語へ移植してから提出する。
 
-### `NG-02` `[自己確認]` `Policy-Test-1.5`・`Blocking-Issue`・有害/不適切名称
+### `NG-02` `[自己確認]` `Blocking-Issue`・有害/不適切名称
 
-- **根拠**: `Policy-Test-1.5` (`CLOSED` 36 件・`MERGED` 0 件)、`Blocking-Issue` (`CLOSED` 11 件・`MERGED` 0 件。例: 名称に `Criminal` を含み Policy 2.3 / 2.8 抵触 [#444942](https://github.com/microsoft/winget-pkgs/pull/444942)、不適切語を含む識別子 [#464837](https://github.com/microsoft/winget-pkgs/pull/464837))。
+- **根拠**: `Blocking-Issue` (`CLOSED` 11 件・`MERGED` 0 件。例: 名称に `Criminal` を含み Policy 2.3 / 2.8 抵触 [#444942](https://github.com/microsoft/winget-pkgs/pull/444942)、不適切語を含む識別子 [#464837](https://github.com/microsoft/winget-pkgs/pull/464837))。
 - **対策**: [Windows Package Manager Policies](https://learn.microsoft.com/en-us/windows/package-manager/package/windows-package-manager-policies) に抵触する機能・名称・配布形態でないことを事前に確認する。一度ポリシー却下されたパッケージの単純再提出は繰り返さない。
 
 ### `NG-03` `[Sandbox検証]` 特定ハードウェア必須・検証 VM でインストール不能なパッケージ
 
-- **根拠**: `Hardware` + `Blocking-Issue`（例: [#436487](https://github.com/microsoft/winget-pkgs/pull/436487)）、`Validation-Installation-Error`（6 件）。
+- **根拠**: `Hardware` + `Blocking-Issue`（例: [#436487](https://github.com/microsoft/winget-pkgs/pull/436487)）、`Validation-Installation-Error`（5 件）。
 - **対策**: 特定ベンダーの物理デバイスやドライバが無いとインストーラー自体がエラー終了するパッケージは、自動・手動検証を通過できない。
 
 ### `NG-04` `[自己確認]` 来歴不明バイナリ・非公式リパック・別ドメインホスト
 
-- **根拠**: `Validation-Domain`（`CLOSED` 11 件、`MERGED` でも要理由説明 [#412167](https://github.com/microsoft/winget-pkgs/pull/412167)）。第三者が置き直した ZIP に、開発元の許諾の根拠を求めた例（ポリシー 1.1.4、[#471928](https://github.com/microsoft/winget-pkgs/pull/471928)）、同梱物の権利の根拠を求めた例（ポリシー 2.2、[#456514](https://github.com/microsoft/winget-pkgs/pull/456514)、[#450369](https://github.com/microsoft/winget-pkgs/pull/450369)）。
+- **根拠**: `Validation-Domain`（`CLOSED` 18 件、`MERGED` でも要理由説明 [#412167](https://github.com/microsoft/winget-pkgs/pull/412167)）。第三者が置き直した ZIP に、開発元の許諾の根拠を求めた例（ポリシー 1.1.4、[#471928](https://github.com/microsoft/winget-pkgs/pull/471928)）、同梱物の権利の根拠を求めた例（ポリシー 2.2、[#456514](https://github.com/microsoft/winget-pkgs/pull/456514)、[#450369](https://github.com/microsoft/winget-pkgs/pull/450369)）。
 - **対策**: `PublisherUrl` と異なるドメイン（CDN / Object Storage / 個人ストレージ等）から `InstallerUrl` を配信する場合は、公式サイトからその URL へリンクされている根拠を PR 本文に明記する。公式リリース外の非公式リパックは原則不可。音声・画像・スクリプトなど、同梱する第三者の素材は、ライセンスと出典を公開文書で示せるようにしておく。
 
 ---

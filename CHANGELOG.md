@@ -17,6 +17,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- 提出ガイドの統計と各チェックの根拠件数を、2026-10-03〜12-31 の 7,191 件（差し戻し 2,128 件）で更新した (#294)
 - 四半期ごとの再取得の手順に、審査中の PR と、コメントの投稿日による集計を加えた (#294)
 - 提出ガイドの課金・配布元・第三者の素材・説明文の項目に、12 月以降の指摘の実例を加えた (#294)
 - verify-gate の Sandbox 検証で、時間切れになった GUI アプリを強制終了する前に、通常の終了を試すようにした。終了時に保存する設定も記録するため (#292)
@@ -24,6 +25,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- 提出ガイドの `NG-02` が `Policy-Test-1.5` を即却下の条件としていたのを直した。プライバシーの手動確認の印で、マージされた例もあるため、`APP-NET-01` へ移した (#294)
+- `collect-review-feedback` の分類で、ポリシー 1.5 の引用を `security-signing` に、スキーマの URL の `defaultLocale` を `locale-language` に数えていたのを直した (#294)
 - verify-gate の Sandbox 検証で、Windows の日本語入力が作るファイル（`%LOCALAPPDATA%\Microsoft\input\`）を、アプリが保存したファイルに数えていたのを直した (#293)
 - verify-gate の Sandbox 検証で、WinGet の表示が英語以外のとき `selectedInstallerUrl` を記録できなかったのを直した。見出しの語ではなくマニフェストの URL との一致で選び、複数の URL が一致したときは推測せず記録しない (#293)
 - verify-gate の `CMN-02` が、審査で更新を求められる 1.10 の `ManifestVersion` を合格にしていたのを直した。1.12 未満は `fail`、1.12 以上 1.28 未満は `warn` にし、1.28.0 を案内する (#298)

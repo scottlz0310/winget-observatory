@@ -502,6 +502,56 @@ describe("review-feedback domain logic", () => {
       expected: ["security-signing"],
     },
     {
+      name: "ポリシー 1.5.1 の引用だけでもプライバシーに数える",
+      body: "This is required by Windows Package Manager repository policy 1.5.1.",
+      expected: ["privacy-policy"],
+    },
+    {
+      name: "Policy-Test-1.5 の検知もプライバシーに数える",
+      body: "Automatic validation reported Policy-Test-1.5 for this package.",
+      expected: ["privacy-policy"],
+    },
+    {
+      name: "1.5 以外の Policy-Test の検知はポリシー制約に数える",
+      body: "Automatic validation reported Policy-Test-2.7 for this package.",
+      expected: ["security-signing"],
+    },
+    {
+      name: "ほかのポリシー条項の引用はポリシー制約に数える",
+      body: "This is required by Windows Package Manager repository policy 2.12.",
+      expected: ["security-signing"],
+    },
+    {
+      name: "スキーマ URL の defaultLocale は言語の指摘に数えない",
+      body: "# yaml-language-server: $schema=https://aka.ms/winget-manifest.defaultLocale.1.28.0.schema.json\nManifestVersion: 1.28.0",
+      expected: ["manifest-installer"],
+    },
+    {
+      name: "ManifestType の defaultLocale は言語の指摘に数えない",
+      body: "ManifestType: defaultLocale\nManifestVersion: 1.28.0",
+      expected: ["manifest-installer"],
+    },
+    {
+      name: "defaultLocale マニフェストへの追記の依頼は言語の指摘に数えない",
+      body: "Please update the defaultLocale manifest and add its URL as PrivacyUrl.",
+      expected: ["privacy-policy"],
+    },
+    {
+      name: "DefaultLocale の変更を文で求める指摘は言語の指摘に数える",
+      body: "Please change DefaultLocale to fr-FR to match the app.",
+      expected: ["locale-language"],
+    },
+    {
+      name: "DefaultLocale の更新だけを求める指摘は言語の指摘に数える",
+      body: "Please update `DefaultLocale` in App.App.yaml accordingly.",
+      expected: ["locale-language"],
+    },
+    {
+      name: "DefaultLocale の値の指摘は言語の指摘に数える",
+      body: "Please change DefaultLocale: en-US to match the app.",
+      expected: ["locale-language"],
+    },
+    {
       name: "未分類（その他）",
       body: "Please follow the community naming convention for package description.",
       expected: ["uncategorized"],
