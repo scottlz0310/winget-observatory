@@ -25,7 +25,7 @@
 
 | 順位 | カテゴリ                                                          |    統合 (2,128件) | `MERGED` (956件) | `CLOSED` (1,172件) | 主な論点                                                                          |
 | ---: | ----------------------------------------------------------------- | ----------------: | ---------------: | -----------------: | --------------------------------------------------------------------------------- |
-|    1 | プライバシーポリシー・データ開示 (`privacy-policy`)               | **1,164** (54.7%) |      622 (65.1%) |        542 (46.2%) | 外部通信・ローカル保存・認証・AI API 利用時の `PrivacyUrl` 欠落                   |
+|    1 | プライバシーポリシー・データ開示 (`privacy-policy`)               | **1,166** (54.8%) |      622 (65.1%) |        544 (46.4%) | 外部通信・ローカル保存・認証・AI API 利用時の `PrivacyUrl` 欠落                   |
 |    2 | マニフェスト構造・インストーラー・ARP 整合 (`manifest-installer`) |   **818** (38.4%) |      415 (43.4%) |        403 (34.4%) | 古い `ManifestVersion`、ARP 値不一致、`UpgradeBehavior`、`Scope`、サイレント失敗  |
 |    3 | メタデータ・URL・ライセンス不備 (`metadata-url`)                  |   **628** (29.5%) |      299 (31.3%) |        329 (28.1%) | 404/ハッシュ不一致、`LicenseUrl`/`PackageUrl` 欠落、不変 URL 違反                 |
 |    4 | セキュリティ / 署名 / ポリシー制約 (`security-signing`)           |   **305** (14.3%) |      188 (19.7%) |        117 (10.0%) | `Policy-Test-*` 検知、未署名/Defender 誤検知、`Scripted-Application`              |
@@ -34,7 +34,7 @@
 |    7 | UI 言語・Locale 不一致 (`locale-language`)                        |     **32** (1.5%) |        22 (2.3%) |          10 (0.9%) | 実アプリ UI 言語と `PackageLocale: en-US` の不一致                                |
 |    — | 未分類（事務的クローズ含む）(`uncategorized`)                     |       373 (17.5%) |        81 (8.5%) |        292 (24.9%) | `CLOSED` 292 件中 211 件は `Needs-CLA` か `Resolution-Duplicate` の事務却下       |
 
-前回の期間（2026-08-30〜11-26、差し戻し 942 件）を同じ規則で数え直して比べると、`privacy-policy` が 28.1% から 54.7% へほぼ倍増し、1 位になった。`metadata-url` は 21.2% から 29.5%、`manifest-installer` は 34.0% から 38.4% に増えた。12/13 に始まった詳細レビュー（§1.4）の影響とみられる。
+前回の期間（2026-08-30〜11-26、差し戻し 942 件）を同じ規則で数え直して比べると、`privacy-policy` が 28.1% から 54.8% へほぼ倍増し、1 位になった。`metadata-url` は 21.2% から 29.5%、`manifest-installer` は 34.0% から 38.4% に増えた。12/13 に始まった詳細レビュー（§1.4）の影響とみられる。
 
 > **訂正**: このガイドの以前の版は、`security-signing` を 25.1%、`locale-language` を 6.6% としていた。ポリシー 1.5（プライバシー）の引用と、スキーマの URL に含まれる `defaultLocale` を誤って数えていたためで、正しくは 17.3% と 1.3% だった。
 
@@ -319,7 +319,7 @@
 
 #### `APP-NET-01` `[自己確認]` 外部データ送信・テレメトリ・認証・AI API 利用時の `PrivacyUrl` 必須化
 
-- **根拠**: **`privacy-policy` カテゴリ 1,164 件（54.7% で 1 位）**。`Policy-Test-1.5` ラベルは、個人情報やプライバシーポリシーの手動確認が必要という印で、81 件に付いた。`CLOSED` が 77 件と多いが、`PrivacyUrl` を記載した PR がマージされた例もある（[#446584](https://github.com/microsoft/winget-pkgs/pull/446584)）。デバイス外へデータ送信・クラウド同期・OAuth 認証・AI/LLM API 通信を行うのに `PrivacyUrl` がない PR は極めて高確率で差し戻される（例: [#450926](https://github.com/microsoft/winget-pkgs/pull/450926), [#440393](https://github.com/microsoft/winget-pkgs/pull/440393)）。
+- **根拠**: **`privacy-policy` カテゴリ 1,166 件（54.8% で 1 位）**。`Policy-Test-1.5` ラベルは、個人情報やプライバシーポリシーの手動確認が必要という印で、81 件に付いた。`CLOSED` が 77 件と多いが、`PrivacyUrl` を記載した PR がマージされた例もある（[#446584](https://github.com/microsoft/winget-pkgs/pull/446584)）。デバイス外へデータ送信・クラウド同期・OAuth 認証・AI/LLM API 通信を行うのに `PrivacyUrl` がない PR は極めて高確率で差し戻される（例: [#450926](https://github.com/microsoft/winget-pkgs/pull/450926), [#440393](https://github.com/microsoft/winget-pkgs/pull/440393)）。
 - **対策**:
   - 以下のいずれかに 1 つでも該当する場合は、**必ず公式のプライバシーポリシーページを公開し、`defaultLocale.yaml` に `PrivacyUrl` を記載**する:
     - アカウント作成・ログイン・OAuth 連携（GitHub / Google / Microsoft 等）
