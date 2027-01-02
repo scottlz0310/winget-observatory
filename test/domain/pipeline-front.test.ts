@@ -1,9 +1,9 @@
 import { describe, expect, test } from "bun:test";
 import {
+  buildLaneLabeledQuery,
   buildNewVersionMergedQuery,
-  buildUnlabeledQueueQuery,
   buildValidationPassedRecentQuery,
-  calculateUnlabeledLagHours,
+  collectLaneLabelHours,
   extractValidationCompletedDurationHours,
   summarizePipelineFrontMetrics,
 } from "../../src/domain/pipeline-front";
@@ -12,10 +12,9 @@ describe("Domain: pipeline-front", () => {
   const NOW = Date.parse("2026-12-17T06:00:00Z");
 
   test("検索クエリビルダーが適切な除外ラベル・レーン条件を含む", () => {
-    const unlabeled = buildUnlabeledQueueQuery("microsoft/winget-pkgs", NOW - 86_400_000);
-    expect(unlabeled).toContain('-label:"New-Package"');
-    expect(unlabeled).toContain('-label:"New-Manifest"');
-    expect(unlabeled).toContain('-label:"Validation-Completed"');
+    expect(buildLaneLabeledQuery("microsoft/winget-pkgs", NOW - 86_400_000)).toBe(
+      'repo:microsoft/winget-pkgs is:pr draft:false label:"New-Package","New-Manifest" created:>=2026-12-16T06:00:00Z',
+    );
 
     const validation = buildValidationPassedRecentQuery("microsoft/winget-pkgs", NOW - 86_400_000);
     expect(validation).toContain('label:"Validation-Completed"');
@@ -26,11 +25,53 @@ describe("Domain: pipeline-front", () => {
     expect(newVer).toContain("is:merged");
   });
 
-  test("calculateUnlabeledLagHours が経過時間・不正日時・null を正しく計算する", () => {
-    expect(calculateUnlabeledLagHours("2026-12-17T05:30:00Z", NOW)).toBe(0.5);
-    expect(calculateUnlabeledLagHours("2026-12-17T06:30:00Z", NOW)).toBe(0);
-    expect(calculateUnlabeledLagHours(null, NOW)).toBeNull();
-    expect(calculateUnlabeledLagHours("invalid-date", NOW)).toBeNull();
+  test.each([
+    {
+      name: "直近に付いたものは、起票が古くても含める",
+      createdAt: "2026-12-16T12:00:00Z",
+      labels: [["New-Manifest", "2026-12-17T05:00:00Z"]],
+      expected: [17],
+    },
+    {
+      name: "範囲の境界（12 時間前ちょうど）を含める",
+      createdAt: "2026-12-16T17:00:00Z",
+      labels: [["New-Package", "2026-12-16T18:00:00Z"]],
+      expected: [1],
+    },
+    {
+      name: "範囲より前に付いたものは除く",
+      createdAt: "2026-12-16T17:00:00Z",
+      labels: [["New-Package", "2026-12-16T17:59:59Z"]],
+      expected: [],
+    },
+    {
+      name: "付け直しは最初の付与で判定する",
+      createdAt: "2026-12-16T00:00:00Z",
+      labels: [
+        ["New-Package", "2026-12-17T05:00:00Z"],
+        ["New-Manifest", "2026-12-16T01:00:00Z"],
+      ],
+      expected: [],
+    },
+    {
+      name: "レーン以外のラベルは数えない",
+      createdAt: "2026-12-17T00:00:00Z",
+      labels: [["Needs-CLA", "2026-12-17T01:00:00Z"]],
+      expected: [],
+    },
+    {
+      name: "不正な起票日時は除く",
+      createdAt: "invalid-date",
+      labels: [["New-Package", "2026-12-17T01:00:00Z"]],
+      expected: [],
+    },
+  ])("collectLaneLabelHours: $name", ({ createdAt, labels, expected }) => {
+    const timeline = labels.map(([name, created_at]) => ({
+      event: "labeled",
+      created_at,
+      label: { name },
+    }));
+    expect(collectLaneLabelHours([{ createdAt, timeline }], NOW)).toEqual([...expected]);
   });
 
   test("extractValidationCompletedDurationHours が最も早い Validation-Completed 付与までの時間を抽出する", () => {
@@ -62,8 +103,7 @@ describe("Domain: pipeline-front", () => {
 
   test("summarizePipelineFrontMetrics が各前線指標の中央値・P75・サンプル数を算出する", () => {
     const metrics = summarizePipelineFrontMetrics({
-      nowMs: NOW,
-      oldestUnlabeledItem: { number: 509001, created_at: "2026-12-17T05:15:00Z" },
+      laneLabelHoursList: [18, 0.25, 6],
       validationPassHoursList: [2.5, 3.0, 4.5],
       mergedNewVersionItems: [
         {
@@ -85,8 +125,9 @@ describe("Domain: pipeline-front", () => {
       ],
     });
 
-    expect(metrics.UnlabeledLagHours).toBe(0.8);
-    expect(metrics.UnlabeledOldestPrNumber).toBe(509001);
+    expect(metrics.LaneLabelMedianHours).toBe(6);
+    expect(metrics.LaneLabelP75Hours).toBe(12);
+    expect(metrics.LaneLabelSampleCount).toBe(3);
     expect(metrics.ValidationPassHours).toBe(3);
     expect(metrics.ValidationSampleCount).toBe(3);
     expect(metrics.NewVersionMergeMedianHours).toBe(14);
@@ -96,14 +137,14 @@ describe("Domain: pipeline-front", () => {
 
   test("対象 PR が 0 件のときは null フォールバックを返す", () => {
     const empty = summarizePipelineFrontMetrics({
-      nowMs: NOW,
-      oldestUnlabeledItem: null,
+      laneLabelHoursList: [],
       validationPassHoursList: [],
       mergedNewVersionItems: [],
     });
     expect(empty).toEqual({
-      UnlabeledLagHours: null,
-      UnlabeledOldestPrNumber: null,
+      LaneLabelMedianHours: null,
+      LaneLabelP75Hours: null,
+      LaneLabelSampleCount: 0,
       ValidationPassHours: null,
       ValidationSampleCount: 0,
       NewVersionMergeMedianHours: null,

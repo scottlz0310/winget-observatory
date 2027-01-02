@@ -13,6 +13,11 @@ import {
   VALIDATION_COMPLETED_LABEL,
 } from "./labels";
 import {
+  LANE_LABEL_CANDIDATE_LIMIT,
+  LANE_LABEL_CREATED_LOOKBACK_DAYS,
+  LANE_LABEL_WINDOW_HOURS,
+} from "./pipeline-front";
+import {
   calculatePrLookupEstimate,
   DEFAULT_LOOKUP_REPO,
   evaluatePrHealth,
@@ -73,6 +78,17 @@ export function formatLookupJstDateTime(ms: number): string {
 function formatMonthDay(ms: number): string {
   const d = new Date(ms + JST_OFFSET_MS);
   return `${String(d.getUTCMonth() + 1).padStart(2, "0")}/${String(d.getUTCDate()).padStart(2, "0")}`;
+}
+
+/** 中央値〜P75 の目安。未観測や、項目がない旧形式の観測データでは null */
+function formatHoursRange(
+  median: number | null | undefined,
+  p75: number | null | undefined,
+): string | null {
+  if (typeof median !== "number") return null;
+  return typeof p75 === "number" && p75 > median
+    ? `約 ${median}〜${p75} 時間`
+    : `約 ${median} 時間`;
 }
 
 function formatEtaDays(days: number): string {
@@ -301,10 +317,8 @@ export function renderLookupResultHtml(
     bannerClass = "is-pending";
     if (evaluation.lane === "pending") {
       const pf = ctx.pipelineFront ?? null;
-      const lagHint =
-        pf && pf.UnlabeledLagHours !== null
-          ? `現在の投入ラグ目安: 約 ${pf.UnlabeledLagHours} 時間`
-          : "通常約 30 分前後で付与";
+      const labelRange = formatHoursRange(pf?.LaneLabelMedianHours, pf?.LaneLabelP75Hours);
+      const lagHint = `起票からラベル付与までの目安: ${labelRange ?? "算出中"}`;
       bannerTitle = "⏳ OPEN — 検証パイプライン待機中（ラベル未付与）";
       bannerSub = `起票直後の受付チェック待ち、またはトリアージラベル付与待機中です（${lagHint}）。自動処理待ちの中間状態であり、提出者側の修正は不要です。`;
     } else {
@@ -335,14 +349,8 @@ export function renderLookupResultHtml(
       const pf = ctx.pipelineFront ?? null;
       const passText =
         pf && pf.ValidationPassHours !== null ? `約 ${pf.ValidationPassHours} 時間` : "算出中";
-      let mergeText = "算出中";
-      if (pf && pf.NewVersionMergeMedianHours !== null) {
-        mergeText =
-          pf.NewVersionMergeP75Hours !== null &&
-          pf.NewVersionMergeP75Hours > pf.NewVersionMergeMedianHours
-            ? `約 ${pf.NewVersionMergeMedianHours}〜${pf.NewVersionMergeP75Hours} 時間`
-            : `約 ${pf.NewVersionMergeMedianHours} 時間`;
-      }
+      const mergeText =
+        formatHoursRange(pf?.NewVersionMergeMedianHours, pf?.NewVersionMergeP75Hours) ?? "算出中";
       const subNote =
         pf && (pf.ValidationPassHours !== null || pf.NewVersionMergeMedianHours !== null)
           ? `直近の前線観測に基づく動的目安です（検証サンプル ${pf.ValidationSampleCount} 件 / マージサンプル ${pf.NewVersionSampleCount} 件）。`
@@ -354,10 +362,11 @@ export function renderLookupResultHtml(
         "</div>";
     } else {
       const pf = ctx.pipelineFront ?? null;
+      const labelRange = formatHoursRange(pf?.LaneLabelMedianHours, pf?.LaneLabelP75Hours);
       const pendingDesc =
         evaluation.lane === "pending"
-          ? pf && pf.UnlabeledLagHours !== null
-            ? `現在の未着手前線（投入ラグ）は約 ${pf.UnlabeledLagHours} 時間です。パイプライン投入後に自動でレーン分類されます。`
+          ? pf && labelRange !== null
+            ? `標本 ${pf.LaneLabelSampleCount} 件では、起票から${labelRange}で付きました（中央値〜P75）。標本は、起票 ${LANE_LABEL_CREATED_LOOKBACK_DAYS} 日以内のラベル付き PR を更新の新しい順に最大 ${LANE_LABEL_CANDIDATE_LIMIT} 件調べ、直近 ${LANE_LABEL_WINDOW_HOURS} 時間に付いたものです（全件の集計ではありません）。付与後に自動でレーン分類されます。`
             : "ラベル未付与のためレーン判定保留中です。パイプライン投入後に自動でレーン分類されます。"
           : pf && pf.ValidationPassHours !== null
             ? `現在の検証通過目安は約 ${pf.ValidationPassHours} 時間です。検証完了後に待機列へ合流します（予想バンド対象外）。`

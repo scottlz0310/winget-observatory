@@ -17,6 +17,7 @@ import {
 } from "../../src/domain/pr-lookup-presenter";
 import { QUEUE_BASIS_GLOBAL } from "../../src/domain/progress-csv";
 import { initialFrontierObservation } from "../../src/domain/queue-frontiers";
+import type { PipelineFrontMetrics } from "../../src/models/progress";
 
 const baseContext: ObservatoryLookupContext = {
   repo: "microsoft/winget-pkgs",
@@ -492,8 +493,9 @@ describe("renderLookupResultHtml: レーン別表示・補足バッジ (#225)", 
     const ctxWithFront: ObservatoryLookupContext = {
       ...baseContext,
       pipelineFront: {
-        UnlabeledLagHours: 0.5,
-        UnlabeledOldestPrNumber: 509010,
+        LaneLabelMedianHours: 0.5,
+        LaneLabelP75Hours: 0.8,
+        LaneLabelSampleCount: 40,
         ValidationPassHours: 3.2,
         ValidationSampleCount: 5,
         NewVersionMergeMedianHours: 12.5,
@@ -550,8 +552,37 @@ describe("renderLookupResultHtml: レーン別表示・補足バッジ (#225)", 
     const res = renderLookupResultHtml(pr, baseContext, NOW);
     expect(res.highlightJstDate).toBeNull();
     expect(res.html).toContain("検証パイプライン待機中（ラベル未付与）");
+    expect(res.html).toContain("起票からラベル付与までの目安: 算出中");
     expect(res.html).not.toContain("着地目安（本命予想バンド）");
     expect(res.html).not.toContain("要対応");
+
+    const pipelineFront = {
+      LaneLabelMedianHours: 12.9,
+      LaneLabelP75Hours: 18.1,
+      LaneLabelSampleCount: 62,
+      ValidationPassHours: 16.4,
+      ValidationSampleCount: 5,
+      NewVersionMergeMedianHours: 22,
+      NewVersionMergeP75Hours: 24.6,
+      NewVersionSampleCount: 30,
+    };
+    const withFront = renderLookupResultHtml(pr, { ...baseContext, pipelineFront }, NOW);
+    expect(withFront.html).toContain("起票からラベル付与までの目安: 約 12.9〜18.1 時間");
+    expect(withFront.html).toContain("標本 62 件では、起票から約 12.9〜18.1 時間で付きました");
+    expect(withFront.html).toContain(
+      "起票 7 日以内のラベル付き PR を更新の新しい順に最大 100 件調べ、直近 12 時間に付いたものです（全件の集計ではありません）",
+    );
+
+    // 更新前に保存された観測データには、ラベル付与の項目がない
+    const { LaneLabelMedianHours: _m, LaneLabelP75Hours: _p, ...legacyFront } = pipelineFront;
+    const legacy = renderLookupResultHtml(
+      pr,
+      { ...baseContext, pipelineFront: legacyFront as PipelineFrontMetrics },
+      NOW,
+    );
+    expect(legacy.html).toContain("起票からラベル付与までの目安: 算出中");
+    expect(legacy.html).not.toContain("標本");
+    expect(legacy.html).not.toContain("undefined");
   });
 
   test("Merged / Closed / Draft+阻害 / Validation-Completed 待ちの各状態を描画できる", () => {

@@ -154,6 +154,43 @@ export interface GitHubApiClientOptions {
   retry?: GraphQLRetryOptions;
 }
 
+interface LabelTimelineNode {
+  number?: number;
+  createdAt?: string;
+  timelineItems?: {
+    nodes?: Array<{
+      createdAt?: string;
+      label?: { name?: string | null } | null;
+    } | null>;
+  };
+}
+
+interface LabelTimelineItem {
+  number: number;
+  createdAt: string;
+  timeline: ProgressTimelineEvent[];
+}
+
+function toLabelTimelineItems(
+  nodes: ReadonlyArray<LabelTimelineNode | null> | undefined,
+): LabelTimelineItem[] {
+  const items: LabelTimelineItem[] = [];
+  for (const node of nodes ?? []) {
+    if (!node || typeof node.number !== "number" || !node.createdAt) continue;
+    const timeline: ProgressTimelineEvent[] = [];
+    for (const ev of node.timelineItems?.nodes ?? []) {
+      if (!ev?.createdAt) continue;
+      timeline.push({
+        event: "labeled",
+        created_at: ev.createdAt,
+        ...(ev.label?.name ? { label: { name: ev.label.name } } : {}),
+      });
+    }
+    items.push({ number: node.number, createdAt: node.createdAt, timeline });
+  }
+  return items;
+}
+
 /**
  * GitHub GraphQL API と通信する純 TypeScript クライアント。
  * 外部ライブラリ非依存（Bun 標準 fetch）で動作し、モック注入可能。
@@ -481,74 +518,32 @@ export class GitHubApiClient {
   }
 
   /**
-   * 未着手前線・Validation-Completed 前線・New version マージ前線の 3 種類を
+   * ラベル付与の前線・Validation-Completed 前線・New version マージ前線の 3 種類を
    * 1 回の GraphQL クエリで一括取得する (#225)。
    */
   async searchPipelineFront(queries: {
-    unlabeledQuery: string;
+    laneLabeledQuery: string;
     validationQuery: string;
     newVersionQuery: string;
   }): Promise<{
-    oldestUnlabeledItem: { number: number; created_at: string } | null;
-    validationItems: Array<{
-      number: number;
-      createdAt: string;
-      timeline: ProgressTimelineEvent[];
-    }>;
+    laneLabeledItems: LabelTimelineItem[];
+    validationItems: LabelTimelineItem[];
     mergedNewVersionItems: Array<{
       created_at: string;
       pull_request?: { merged_at: string | null };
     }>;
   }> {
     const data = await this.graphql<{
-      unlabeled?: { nodes?: Array<{ number?: number; createdAt?: string } | null> } | null;
-      validation?: {
-        nodes?: Array<{
-          number?: number;
-          createdAt?: string;
-          timelineItems?: {
-            nodes?: Array<{
-              createdAt?: string;
-              label?: { name?: string | null } | null;
-            } | null>;
-          };
-        } | null>;
-      } | null;
+      laneLabeled?: { nodes?: Array<LabelTimelineNode | null> } | null;
+      validation?: { nodes?: Array<LabelTimelineNode | null> } | null;
       newVersion?: {
         nodes?: Array<{ number?: number; createdAt?: string; mergedAt?: string | null } | null>;
       } | null;
     }>(SEARCH_PIPELINE_FRONT_QUERY, {
-      unlabeledQuery: buildGraphQLSearchQuery(queries.unlabeledQuery, "created", "asc"),
+      laneLabeledQuery: buildGraphQLSearchQuery(queries.laneLabeledQuery, "updated", "desc"),
       validationQuery: buildGraphQLSearchQuery(queries.validationQuery, "created", "desc"),
       newVersionQuery: buildGraphQLSearchQuery(queries.newVersionQuery, "updated", "desc"),
     });
-
-    const firstUnlabeled = data.unlabeled?.nodes?.find(
-      (n): n is { number: number; createdAt: string } =>
-        Boolean(n && typeof n.number === "number" && n.createdAt),
-    );
-    const oldestUnlabeledItem = firstUnlabeled
-      ? { number: firstUnlabeled.number, created_at: firstUnlabeled.createdAt }
-      : null;
-
-    const validationItems: Array<{
-      number: number;
-      createdAt: string;
-      timeline: ProgressTimelineEvent[];
-    }> = [];
-    for (const node of data.validation?.nodes ?? []) {
-      if (!node || typeof node.number !== "number" || !node.createdAt) continue;
-      const timeline: ProgressTimelineEvent[] = [];
-      for (const ev of node.timelineItems?.nodes ?? []) {
-        if (!ev?.createdAt) continue;
-        timeline.push({
-          event: "labeled",
-          created_at: ev.createdAt,
-          ...(ev.label?.name ? { label: { name: ev.label.name } } : {}),
-        });
-      }
-      validationItems.push({ number: node.number, createdAt: node.createdAt, timeline });
-    }
 
     const mergedNewVersionItems: Array<{
       created_at: string;
@@ -562,7 +557,11 @@ export class GitHubApiClient {
       });
     }
 
-    return { oldestUnlabeledItem, validationItems, mergedNewVersionItems };
+    return {
+      laneLabeledItems: toLabelTimelineItems(data.laneLabeled?.nodes),
+      validationItems: toLabelTimelineItems(data.validation?.nodes),
+      mergedNewVersionItems,
+    };
   }
 
   /**

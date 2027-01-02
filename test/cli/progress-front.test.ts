@@ -12,10 +12,19 @@ describe("CLI: progress-front", () => {
 
     const mockClient: PipelineFrontClient = {
       searchPipelineFront: async () => ({
-        oldestUnlabeledItem: {
-          number: 509010,
-          created_at: "2026-12-17T05:30:00Z",
-        },
+        laneLabeledItems: [
+          {
+            number: 509010,
+            createdAt: "2026-12-17T05:00:00Z",
+            timeline: [
+              {
+                event: "labeled",
+                created_at: "2026-12-17T05:30:00Z",
+                label: { name: "New-Manifest" },
+              },
+            ],
+          },
+        ],
         validationItems: [
           {
             number: 509005,
@@ -50,14 +59,14 @@ describe("CLI: progress-front", () => {
     );
 
     expect(metrics).toBeDefined();
-    expect(metrics?.UnlabeledLagHours).toBe(0.5);
-    expect(metrics?.UnlabeledOldestPrNumber).toBe(509010);
+    expect(metrics?.LaneLabelMedianHours).toBe(0.5);
+    expect(metrics?.LaneLabelSampleCount).toBe(1);
     expect(metrics?.ValidationPassHours).toBe(3);
     expect(metrics?.ValidationSampleCount).toBe(1);
     expect(metrics?.NewVersionMergeMedianHours).toBe(15);
     expect(metrics?.NewVersionMergeP75Hours).toBe(16.5);
     expect(metrics?.NewVersionSampleCount).toBe(2);
-    expect(logs[0]).toContain("投入ラグ=0.5h");
+    expect(logs[0]).toContain("ラベル付与=中央値0.5h〜P75 0.5h (n=1)");
   });
 
   test("searchPipelineFront 未実装のモッククライアント時は undefined を返す", async () => {
@@ -76,8 +85,17 @@ describe("CLI: progress-front", () => {
         graphql: () => Promise<unknown>;
       }
     ).graphql = async () => ({
-      unlabeled: {
-        nodes: [{ number: 509100, createdAt: "2026-12-17T05:00:00Z" }],
+      laneLabeled: {
+        nodes: [
+          null,
+          {
+            number: 509100,
+            createdAt: "2026-12-17T05:00:00Z",
+            timelineItems: {
+              nodes: [{ createdAt: "2026-12-17T05:10:00Z", label: { name: "New-Package" } }],
+            },
+          },
+        ],
       },
       validation: {
         nodes: [
@@ -107,15 +125,24 @@ describe("CLI: progress-front", () => {
     });
 
     const result = await client.searchPipelineFront({
-      unlabeledQuery: "repo:microsoft/winget-pkgs is:pr",
+      laneLabeledQuery: "repo:microsoft/winget-pkgs is:pr",
       validationQuery: "repo:microsoft/winget-pkgs is:pr",
       newVersionQuery: "repo:microsoft/winget-pkgs is:pr",
     });
 
-    expect(result.oldestUnlabeledItem).toEqual({
-      number: 509100,
-      created_at: "2026-12-17T05:00:00Z",
-    });
+    expect(result.laneLabeledItems).toEqual([
+      {
+        number: 509100,
+        createdAt: "2026-12-17T05:00:00Z",
+        timeline: [
+          {
+            event: "labeled",
+            created_at: "2026-12-17T05:10:00Z",
+            label: { name: "New-Package" },
+          },
+        ],
+      },
+    ]);
     expect(result.validationItems).toHaveLength(1);
     expect(result.mergedNewVersionItems).toHaveLength(1);
   });
