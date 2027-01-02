@@ -6,11 +6,11 @@ import {
   buildValidationPassedRecentQuery,
   collectLaneLabelHours,
   extractValidationCompletedDurationHours,
+  LANE_LABEL_CREATED_LOOKBACK_DAYS,
   summarizePipelineFrontMetrics,
 } from "../domain/pipeline-front";
 import type { PipelineFrontMetrics } from "../models/progress";
 
-const LANE_LABEL_CREATED_LOOKBACK_DAYS = 7;
 const VALIDATION_LOOKBACK_DAYS = 7;
 const NEW_VERSION_MERGE_LOOKBACK_DAYS = 3;
 

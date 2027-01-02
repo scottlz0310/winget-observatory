@@ -12,7 +12,11 @@ import {
   NEW_PACKAGE_LABEL,
   VALIDATION_COMPLETED_LABEL,
 } from "./labels";
-import { LANE_LABEL_WINDOW_HOURS } from "./pipeline-front";
+import {
+  LANE_LABEL_CANDIDATE_LIMIT,
+  LANE_LABEL_CREATED_LOOKBACK_DAYS,
+  LANE_LABEL_WINDOW_HOURS,
+} from "./pipeline-front";
 import {
   calculatePrLookupEstimate,
   DEFAULT_LOOKUP_REPO,
@@ -362,7 +366,7 @@ export function renderLookupResultHtml(
       const pendingDesc =
         evaluation.lane === "pending"
           ? pf && labelRange !== null
-            ? `直近 ${LANE_LABEL_WINDOW_HOURS} 時間にラベルが付いた PR ${pf.LaneLabelSampleCount} 件は、起票から${labelRange}で付きました（中央値〜P75）。付与後に自動でレーン分類されます。`
+            ? `標本 ${pf.LaneLabelSampleCount} 件では、起票から${labelRange}で付きました（中央値〜P75）。標本は、起票 ${LANE_LABEL_CREATED_LOOKBACK_DAYS} 日以内のラベル付き PR を更新の新しい順に最大 ${LANE_LABEL_CANDIDATE_LIMIT} 件調べ、直近 ${LANE_LABEL_WINDOW_HOURS} 時間に付いたものです（全件の集計ではありません）。付与後に自動でレーン分類されます。`
             : "ラベル未付与のためレーン判定保留中です。パイプライン投入後に自動でレーン分類されます。"
           : pf && pf.ValidationPassHours !== null
             ? `現在の検証通過目安は約 ${pf.ValidationPassHours} 時間です。検証完了後に待機列へ合流します（予想バンド対象外）。`

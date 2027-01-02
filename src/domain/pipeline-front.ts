@@ -18,6 +18,10 @@ import {
 
 const HOUR_MS = 3_600_000;
 
+/** ラベル付与の目安の標本にする PR の、起票日の範囲（日） */
+export const LANE_LABEL_CREATED_LOOKBACK_DAYS = 7;
+/** ラベル付与の目安の標本として、更新の新しい順に調べる PR の上限（件） */
+export const LANE_LABEL_CANDIDATE_LIMIT = 100;
 /** ラベル付与の目安に使う、付与時刻の範囲（時間） */
 export const LANE_LABEL_WINDOW_HOURS = 12;
 

@@ -568,7 +568,10 @@ describe("renderLookupResultHtml: レーン別表示・補足バッジ (#225)", 
     };
     const withFront = renderLookupResultHtml(pr, { ...baseContext, pipelineFront }, NOW);
     expect(withFront.html).toContain("起票からラベル付与までの目安: 約 12.9〜18.1 時間");
-    expect(withFront.html).toContain("直近 12 時間にラベルが付いた PR 62 件は");
+    expect(withFront.html).toContain("標本 62 件では、起票から約 12.9〜18.1 時間で付きました");
+    expect(withFront.html).toContain(
+      "起票 7 日以内のラベル付き PR を更新の新しい順に最大 100 件調べ、直近 12 時間に付いたものです（全件の集計ではありません）",
+    );
 
     // 更新前に保存された観測データには、ラベル付与の項目がない
     const { LaneLabelMedianHours: _m, LaneLabelP75Hours: _p, ...legacyFront } = pipelineFront;
@@ -578,6 +581,7 @@ describe("renderLookupResultHtml: レーン別表示・補足バッジ (#225)", 
       NOW,
     );
     expect(legacy.html).toContain("起票からラベル付与までの目安: 算出中");
+    expect(legacy.html).not.toContain("標本");
     expect(legacy.html).not.toContain("undefined");
   });
 

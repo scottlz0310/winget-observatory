@@ -1,3 +1,5 @@
+import { LANE_LABEL_CANDIDATE_LIMIT } from "../domain/pipeline-front";
+
 /**
  * GitHub GraphQL API 用のクエリ文字列定数。
  * 各呼び出し用途で実際に計算・表示に使用するフィールドのみを要求する。
@@ -73,7 +75,7 @@ query SearchOpenQueue($query: String!, $first: Int!) {
 
 export const SEARCH_PIPELINE_FRONT_QUERY = `
 query SearchPipelineFront($laneLabeledQuery: String!, $validationQuery: String!, $newVersionQuery: String!) {
-  laneLabeled: search(query: $laneLabeledQuery, type: ISSUE, first: 100) {
+  laneLabeled: search(query: $laneLabeledQuery, type: ISSUE, first: ${LANE_LABEL_CANDIDATE_LIMIT}) {
     nodes {
       ... on PullRequest {
         number
