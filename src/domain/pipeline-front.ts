@@ -18,6 +18,9 @@ import {
 
 const HOUR_MS = 3_600_000;
 
+/** ラベル付与の目安に使う、付与時刻の範囲（時間） */
+export const LANE_LABEL_WINDOW_HOURS = 12;
+
 function formatSearchIso(ms: number): string {
   return new Date(ms).toISOString().replace(/\.\d{3}Z$/, "Z");
 }
@@ -32,19 +35,16 @@ function calcPercentile(sortedAsc: readonly number[], ratio: number): number | n
 }
 
 /**
- * 未着手前線（主要トリアージラベル未付与のオープン PR）検索クエリを構築する。
+ * レーンのラベル（New-Package / New-Manifest）が付いた PR の検索クエリを構築する。
+ * 付与までの時間は状態や阻害ラベルに関係しないため、オープン以外や阻害中の PR も含める。
  */
-export function buildUnlabeledQueueQuery(repository: string, sinceMs: number): string {
+export function buildLaneLabeledQuery(repository: string, sinceMs: number): string {
   return [
     `repo:${repository}`,
     "is:pr",
-    "is:open",
     "draft:false",
-    `-label:"${NEW_PACKAGE_LABEL}"`,
-    `-label:"${NEW_MANIFEST_LABEL}"`,
-    `-label:"${VALIDATION_COMPLETED_LABEL}"`,
+    `label:"${NEW_PACKAGE_LABEL}","${NEW_MANIFEST_LABEL}"`,
     `created:>=${formatSearchIso(sinceMs)}`,
-    ...buildExcludedLabelQueryParts(),
   ].join(" ");
 }
 
@@ -80,16 +80,24 @@ export function buildNewVersionMergedQuery(repository: string, sinceMs: number):
 }
 
 /**
- * 最古のラベル未付与オープン PR の経過時間（時間）を算出する。
+ * タイムラインから、起票後に対象ラベルのいずれかが最初に付いた時刻を返す。
  */
-export function calculateUnlabeledLagHours(
-  oldestCreatedAtIso: string | null | undefined,
-  nowMs: number,
+function findFirstLabeledMs(
+  createdMs: number,
+  timeline: readonly ProgressTimelineEvent[],
+  labelNames: readonly string[],
 ): number | null {
-  if (!oldestCreatedAtIso) return null;
-  const createdMs = Date.parse(oldestCreatedAtIso);
   if (!Number.isFinite(createdMs)) return null;
-  return Math.max(0, round1((nowMs - createdMs) / HOUR_MS));
+  let earliestMs: number | null = null;
+  for (const ev of timeline) {
+    if (ev.event !== "labeled" || !ev.label || !labelNames.includes(ev.label.name)) continue;
+    const evMs = Date.parse(ev.created_at);
+    if (!Number.isFinite(evMs) || evMs < createdMs) continue;
+    if (earliestMs === null || evMs < earliestMs) {
+      earliestMs = evMs;
+    }
+  }
+  return earliestMs;
 }
 
 /**
@@ -100,42 +108,47 @@ export function extractValidationCompletedDurationHours(
   timeline: readonly ProgressTimelineEvent[],
 ): number | null {
   const createdMs = Date.parse(createdAtIso);
-  if (!Number.isFinite(createdMs)) return null;
+  const labeledMs = findFirstLabeledMs(createdMs, timeline, [VALIDATION_COMPLETED_LABEL]);
+  return labeledMs === null ? null : round1((labeledMs - createdMs) / HOUR_MS);
+}
 
-  let earliestLabeledMs: number | null = null;
-  for (const ev of timeline) {
-    if (ev.event !== "labeled" || ev.label?.name !== VALIDATION_COMPLETED_LABEL) continue;
-    const evMs = Date.parse(ev.created_at);
-    if (!Number.isFinite(evMs) || evMs < createdMs) continue;
-    if (earliestLabeledMs === null || evMs < earliestLabeledMs) {
-      earliestLabeledMs = evMs;
+/**
+ * 直近 `LANE_LABEL_WINDOW_HOURS` 時間にレーンのラベルが付いた PR について、起票から付与までの時間（時間）を集める。
+ * 起票日時ではなく付与の時刻で選ぶ。起票の新しい順に選ぶと、早く付いた PR だけが入り、短く見えるため。
+ */
+export function collectLaneLabelHours(
+  items: readonly { createdAt: string; timeline: readonly ProgressTimelineEvent[] }[],
+  nowMs: number,
+): number[] {
+  const labeledSinceMs = nowMs - LANE_LABEL_WINDOW_HOURS * HOUR_MS;
+  const hours: number[] = [];
+  for (const item of items) {
+    const createdMs = Date.parse(item.createdAt);
+    const labeledMs = findFirstLabeledMs(createdMs, item.timeline, [
+      NEW_PACKAGE_LABEL,
+      NEW_MANIFEST_LABEL,
+    ]);
+    if (labeledMs !== null && labeledMs >= labeledSinceMs) {
+      hours.push((labeledMs - createdMs) / HOUR_MS);
     }
   }
-
-  if (earliestLabeledMs === null) return null;
-  return Math.max(0, round1((earliestLabeledMs - createdMs) / HOUR_MS));
+  return hours;
 }
 
 /**
  * 観測した前線データ一式から PipelineFrontMetrics を集計する。
  */
 export function summarizePipelineFrontMetrics(input: {
-  nowMs: number;
-  oldestUnlabeledItem: Pick<GitHubDetailedSearchItem, "number" | "created_at"> | null;
+  laneLabelHoursList: readonly number[];
   validationPassHoursList: readonly number[];
   mergedNewVersionItems: readonly {
     created_at: string;
     pull_request?: GitHubDetailedSearchItem["pull_request"];
   }[];
 }): PipelineFrontMetrics {
-  const unlabeledLagHours = calculateUnlabeledLagHours(
-    input.oldestUnlabeledItem?.created_at,
-    input.nowMs,
-  );
-  const unlabeledOldestPrNumber =
-    unlabeledLagHours !== null && input.oldestUnlabeledItem
-      ? input.oldestUnlabeledItem.number
-      : null;
+  const laneLabelSorted = [...input.laneLabelHoursList].sort((a, b) => a - b);
+  const laneLabelMedian = calcPercentile(laneLabelSorted, 0.5);
+  const laneLabelP75 = calcPercentile(laneLabelSorted, 0.75);
 
   const validPassSorted = input.validationPassHoursList
     .filter((h) => Number.isFinite(h) && h >= 0)
@@ -158,8 +171,9 @@ export function summarizePipelineFrontMetrics(input: {
   const mergeP75 = calcPercentile(mergeDurations, 0.75);
 
   return {
-    UnlabeledLagHours: unlabeledLagHours,
-    UnlabeledOldestPrNumber: unlabeledOldestPrNumber,
+    LaneLabelMedianHours: laneLabelMedian !== null ? round1(laneLabelMedian) : null,
+    LaneLabelP75Hours: laneLabelP75 !== null ? round1(laneLabelP75) : null,
+    LaneLabelSampleCount: laneLabelSorted.length,
     ValidationPassHours: validationMedian !== null ? round1(validationMedian) : null,
     ValidationSampleCount: validPassSorted.length,
     NewVersionMergeMedianHours: mergeMedian !== null ? round1(mergeMedian) : null,

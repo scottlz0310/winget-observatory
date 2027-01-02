@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- ラベル未付与の PR を照会したときの待ち時間の目安が、約 1 週間（検索範囲の上限）に張り付くのを直した。未処理で残った最古の PR の経過時間ではなく、直近 12 時間にラベルが付いた PR の、起票から付与までの時間（中央値〜P75）を表示する (#309)
+
 ## [0.20.0] - 2027-01-01
 
 ### Added

@@ -269,10 +269,12 @@ export interface InterventionSpeedSummary {
  * 固定値に頼らず「現在の前線」から動的算出するパイプライン・New version の待機目安メトリクス (#225)。
  */
 export interface PipelineFrontMetrics {
-  /** パイプライン投入ラグ（時間）: 主要トリアージラベル未付与のオープン PR 最古経過時間 */
-  UnlabeledLagHours: number | null;
-  /** 未着手前線の最古 PR 番号 */
-  UnlabeledOldestPrNumber: number | null;
+  /** ラベル付与の目安（時間）: 直近にレーンのラベルが付いた PR の、起票から付与までの中央値 */
+  LaneLabelMedianHours: number | null;
+  /** ラベル付与の目安 P75（時間） */
+  LaneLabelP75Hours: number | null;
+  /** ラベル付与の目安のサンプル数 */
+  LaneLabelSampleCount: number;
   /** パイプライン通過目安（時間）: 直近で Validation-Completed が付与された最新起票 PR 群の所要時間中央値 */
   ValidationPassHours: number | null;
   /** パイプライン通過目安のサンプル数 */

@@ -72,12 +72,22 @@ query SearchOpenQueue($query: String!, $first: Int!) {
 `;
 
 export const SEARCH_PIPELINE_FRONT_QUERY = `
-query SearchPipelineFront($unlabeledQuery: String!, $validationQuery: String!, $newVersionQuery: String!) {
-  unlabeled: search(query: $unlabeledQuery, type: ISSUE, first: 1) {
+query SearchPipelineFront($laneLabeledQuery: String!, $validationQuery: String!, $newVersionQuery: String!) {
+  laneLabeled: search(query: $laneLabeledQuery, type: ISSUE, first: 100) {
     nodes {
       ... on PullRequest {
         number
         createdAt
+        timelineItems(first: 20, itemTypes: [LABELED_EVENT]) {
+          nodes {
+            ... on LabeledEvent {
+              createdAt
+              label {
+                name
+              }
+            }
+          }
+        }
       }
     }
   }
